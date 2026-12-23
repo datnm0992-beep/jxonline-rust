@@ -48,10 +48,10 @@ def trunk(B, t, br, roll):
 def arm(B, s, S, wrist, pole, aim, curl, up, t):
     """A bare strong arm with thin black straps; the right one has a wide grey sleeve to the middle of the upper arm."""
     v, P, _ = limb(S, wrist, pole, 12.5, 11.7); m = 48; th = np.linspace(0, TAU, m, endpoint=False)[None]; w = v[:, None]; ref = ('carried', (0, 1., 0)); r = np.interp(w, (0, .10, .28, .46, .54, .66, .85, .95, 1), (2.7, 2.9, 2.75, 2.05, 2.0, 2.25, 1.65, 1.40, 1.35)) * (1 + .05 * np.sin(2 * th + 5 * w)); guard = (w > .60) & (w < .93); lines = guard & (np.abs(((w - .60) * 16 + .12 * np.sin(th)) % 1 - .5) < .26) | (np.abs(w - .40) < .014)
-    C = np.broadcast_to(SKIN, (len(v), m, 3)) * (1 + .10 * np.sin(2 * th + 9 * w))[..., None]; C = paint(C, guard, CREAM * .75); C = paint(C, lines, BLACK * 1.5); C = paint(C, (w < .355) & (s < 0), GREY * .8); B.tube(P, r * (1 + .07 * lines + .04 * guard), C, m, 1., ref); T = unit(P[-1] - P[-4]); hand(B, s, P[-1] + T * .1, aim, curl, up, SKIN)
+    C = np.broadcast_to(SKIN, (len(v), m, 3)) * (1 + .10 * np.sin(2 * th + 9 * w))[..., None]; C = paint(C, guard, CREAM * .75); C = paint(C, lines, BLACK * 1.5); C = paint(C, (w < .355) & (s < 0), GREY * .8); B.tube(P, r * (1 + .07 * lines + .04 * guard), C, m, 1., ref); T = unit(P[-1] - P[-4]); hold = easy_hand(B, s, P[-1] + T * .1, aim, curl, up, SKIN)
     if s < 0:
         j = v < .37; w = v[j][:, None]; f = .06 * np.sin(5 * th + 8 * w) + .06 * np.sin(48 * w + 1.8 * np.sin(th)); C = np.broadcast_to(GREY, (len(w), m, 3)) * (1 + 3 * f)[..., None]; C = paint(C, w > .355, GREY * .45); B.tube(P[j], np.interp(w, (0, .08, .22, .33, .37), (3.4, 4.1, 4.4, 4.1, 3.7)) * (1 + f), worn(C, 41, .34), m, 1., ref)
-    return P
+    return hold
 
 
 def guard(B, S, t):
@@ -82,8 +82,8 @@ def person(f):
     t = f / FRAMES; B = Body(); br = .5 - .5 * math.cos(TAU * t); roll = .012 * math.sin(TAU * t); at = np.array([0, 0, BELT]); idle = math.sin(TAU * t - .6)
     for k in (-1, 1): leg(B, k, t)
     trunk(B, t, br, roll); L, R = (turn(np.array([[s * 9.3, .2, 59.3 + .45 * br]]), at, 0, roll)[0] for s in (1, -1))
-    arm(B, 1, L, np.array((12.6 + .3 * idle, -8.6 + .5 * idle, 38.6 + .4 * br)), np.array((.45, 1, -.1)), np.array((.10, -.55, -.85)), .34 + .06 * idle, np.array((1., -.2, .15)), t); guard(B, L, t)
-    d = unit((-.700, -.660, -.265 + .030 * idle)); P = arm(B, -1, R, np.array((-13.6 - .2 * idle, 3.0, 39.6 + .5 * br)), np.array((-.5, 1, 0)), unit(np.array((-.12, -.35, -.93)) + .2 * d), 1.15, np.array((-.75, .60, .15)), t); T = unit(P[-1] - P[-5]); sabre(B, P[-1] + T * 2.5, d)
+    arm(B, 1, L, np.array((12.4 + .3 * idle, -7.6 + .5 * idle, 37.4 + .4 * br)), np.array((.45, 1, -.1)), np.array((.06, -.48, -.90)), .20 + .03 * idle, np.array((1., -.2, .15)), t); guard(B, L, t)
+    d = unit((-.700, -.660, -.265 + .030 * idle)); hold = arm(B, -1, R, np.array((-14.4 - .2 * idle, .6, 36.4 + .5 * br)), np.array((-.25, 1, 0)), unit(np.array((-.12, -.20, -.95)) + .1 * d), .85, np.array((-.75, .60, .15)), t); sabre(B, hold, d)
     top = turn(np.array([[0, -.3, 63.6 + .5 * br]]), at, 0, roll)[0]; head(B, top + (0, -.9, 4.6), .04 * math.sin(TAU * t), -.10 + .03 * math.sin(TAU * t + .5), f in (18, 19), t); return B
 
 

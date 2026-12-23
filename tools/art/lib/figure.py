@@ -80,6 +80,19 @@ def hand(B, s, h, aim, curl, up, skin):
     q = h + aim * .8 - side * 1.2 * s; B.tube([q, q + aim * 1.1 - side * .7 * s - nrm * .3, q + aim * 2.3 - side * .7 * s - nrm * .7], (.5, .46, .32), skin * 1.05, 8)
 
 
+def easy_hand(B, s, h, aim, bend, up, skin):
+    """A natural hand from the wrist h: the thumb is on the front side, each finger has three bones and bends in a soft arc, more at the little finger.
+    up is the side of the back of the hand. bend is the angle of one joint: about .2 for a loose hand, .85 for a hand round a grip. Returns the middle of the grip."""
+    aim = aim / np.linalg.norm(aim); side = np.cross(aim, up); side /= np.linalg.norm(side); nrm = np.cross(side, aim); thumb = side * s; ref = ('carried', nrm)
+    B.tube([h - aim * .9, h, h + aim * .9, h + aim * 2.0, h + aim * 2.7], (1.30, 1.30, 1.32, 1.36, 1.20), skin, 14, .68, ref)
+    for j, long in enumerate((2.55, 2.85, 2.65, 2.10)):
+        q = h + aim * (2.55 - .10 * abs(j - 1)) + thumb * (.96 - .64 * j); P, a = [q], 0.
+        for k, part in enumerate((.42, .32, .26)): a += bend * (.80 + .10 * j) * (.75, 1.1, .9)[k]; P.append(P[-1] + (aim * math.cos(a) - nrm * math.sin(a) - thumb * .05 * (j - 1)) * long * part)
+        B.tube(P, (.40, .38, .34, .25), skin * (1.0 - .06 * (j % 2)), 8)
+    q = h + aim * .7 + thumb * .95; k = min(bend, 1.); B.tube([q, q + aim * .95 + thumb * .55 - nrm * .25, q + aim * 1.9 + thumb * (.62 - .35 * k) - nrm * (.40 + .55 * k), q + aim * 2.5 + thumb * (.50 - .75 * k) - nrm * (.50 + .85 * k)], (.50, .48, .40, .28), skin * 1.04, 8)
+    return h + aim * 2.45 - nrm * .80
+
+
 def face(G, skin, brow, blink, white=(.42, .409, .36)):
     n, m = 90, 120; f, p = np.meshgrid(np.linspace(0, math.pi, n), np.linspace(0, TAU, m, endpoint=False), indexing='ij'); X, Y, Z = np.sin(f) * np.cos(p), np.sin(f) * np.sin(p), np.cos(f); g = lambda x, z, a, b: np.exp(-((X - x) / a) ** 2 - ((Z - z) / b) ** 2) * (Y < 0); two = lambda x, z, a, b: g(x, z, a, b) + g(-x, z, a, b)
     jaw = 1 - .30 * np.clip(-Z - .1, 0, 1) ** 1.3; r = 1 + .26 * g(0, -.10, .13, .20) + .10 * g(0, .12, .10, .22) - .10 * two(.36, .13, .20, .13) + .07 * two(.38, .36, .28, .09) + .06 * two(.50, -.12, .22, .18) - .05 * two(.52, -.45, .16, .22) + .05 * g(0, -.47, .24, .05) + .05 * g(0, -.60, .20, .06) + .10 * g(0, -.85, .25, .14)
@@ -88,15 +101,34 @@ def face(G, skin, brow, blink, white=(.42, .409, .36)):
     C = np.where((front & (np.abs(X) < .23) & (np.abs(Z + .52) < .055))[..., None], np.array((.26, .075, .055)), C); C = C * (1 - .22 * (front & (Z < -.62) & (np.abs(X) < .6)))[..., None]; G.grid(P, C)
 
 
-def man_face(G, skin, brow, blink):
-    """A natural face of a man: long, with a brow ridge, deep small eyes, a narrow nose bridge, cheekbones, a firm jaw and some stubble. It has no ears: let hair cover them, see "side_hair"."""
+def man_face(G, skin, brow, blink, stubble=1.):
+    """A natural face of a man: long, with a brow ridge, deep small eyes, a narrow nose bridge, cheekbones, a firm jaw and some stubble. It has no ears: let hair cover them, see "side_hair", or use "ears". stubble: 0 for a smooth face."""
     f, p = np.meshgrid(np.linspace(0, math.pi, 170), np.linspace(0, TAU, 220, endpoint=False), indexing='ij'); X, Y, Z = np.sin(f) * np.cos(p), np.sin(f) * np.sin(p), np.cos(f); front = Y < -.1; x = np.abs(X); g = lambda a, z, s, h: np.exp(-((x - a) / s) ** 2 - ((Z - z) / h) ** 2) * front
     nose = np.interp(Z, (-.30, -.235, -.17, .08, .26), (0, .10, .19, .075, 0)) * np.exp(-(X / np.interp(Z, (-.25, -.15, .1), (.16, .125, .07))) ** 2) * front; jaw = 1 - .10 * ease((-Z - .1) / .4) - .34 * np.clip(-Z - .45, 0, 1) ** 1.1
     r = 1 + nose + .055 * g(0, .30, .55, .07) - .085 * g(.34, .13, .17, .085) + .055 * g(.50, -.08, .16, .11) - .055 * g(.48, -.36, .16, .16) + .035 * g(0, -.455, .17, .03) + .04 * g(0, -.535, .15, .035) + .10 * g(0, -.80, .20, .12); P = xyz([X * 3.2 * jaw * r, Y * 3.75 * (1 - .07 * np.clip(-Z, 0, 1)) * r, Z * 5.0], -1)
     tone = 1 - .50 * g(.33, .13, .17, .085) - .24 * g(.13, .03, .05, .14) - .22 * g(.47, -.38, .15, .16) + .14 * g(.48, -.06, .15, .09) + .12 * g(0, -.04, .06, .16) - .30 * g(0, -.265, .13, .03) - .25 * g(0, -.63, .16, .04) - .28 * ease((x - .55) / .35) * front; C = np.broadcast_to(skin, P.shape) * tone[..., None]
-    beard = front * np.clip(ease((-Z - .36) / .16) * (1 - g(0, -.49, .24, .085)) + .8 * g(0, -.37, .24, .045), 0, 1); C = C * (1 - .36 * beard[..., None] * np.array((1.1, .95, .80)))
+    beard = front * np.clip(ease((-Z - .36) / .16) * (1 - g(0, -.49, .24, .085)) + .8 * g(0, -.37, .24, .045), 0, 1); C = C * (1 - .36 * stubble * beard[..., None] * np.array((1.1, .95, .80)))
     eye = front & (np.abs(x - .345) < .165) & (np.abs(Z - .105 - .05 * (x - .34)) < (.018 if blink else .050)); C = np.where(eye[..., None], np.asarray(skin) * .10 if blink else np.array((.21, .18, .155)), C); C = np.where((eye & (np.abs(x - .335) < .085))[..., None], np.array((.018, .012, .010)), C); lid = front & (np.abs(x - .35) < .20) & (np.abs(Z - .158 - .05 * (x - .34)) < .020); C = np.where(lid[..., None], np.asarray(skin) * .10, C)
     C = np.where((front & (np.abs(x - .37) < .24) & (np.abs(Z - .265 - .16 * (x - .35)) < .042 * np.clip(1.5 - 1.8 * np.abs(x - .30), .4, 1)))[..., None], brow, C); C = np.where((front & (x < .21) & (np.abs(Z + .495) < .065 * (1 - (x / .23) ** 2)))[..., None], np.asarray(skin) * np.array((.70, .42, .40)), C); C = np.where((front & (x < .23) & (np.abs(Z + .492) < .014))[..., None], np.asarray(skin) * .16, C); G.grid(P, C)
+
+
+def woman_face(G, skin, brow, blink):
+    """A natural face of a woman: a smooth oval with a small chin, soft cheeks, a small nose, thin curved brows, longer eyes and soft red lips. Same size and place as "man_face". Use a neck of less than half the width of the head."""
+    f, p = np.meshgrid(np.linspace(0, math.pi, 170), np.linspace(0, TAU, 220, endpoint=False), indexing='ij'); X, Y, Z = np.sin(f) * np.cos(p), np.sin(f) * np.sin(p), np.cos(f); front = Y < -.1; x = np.abs(X); g = lambda a, z, s, h: np.exp(-((x - a) / s) ** 2 - ((Z - z) / h) ** 2) * front
+    nose = np.interp(Z, (-.27, -.21, -.15, .06, .22), (0, .065, .12, .035, 0)) * np.exp(-(X / np.interp(Z, (-.22, -.12, .1), (.115, .09, .06))) ** 2) * front; jaw = 1 - .08 * ease((-Z - .05) / .5) - .22 * np.clip(-Z - .45, 0, 1) ** 1.1
+    r = 1 + nose - .045 * g(.34, .10, .17, .09) + .035 * g(.46, -.16, .20, .15) + .035 * g(0, -.44, .12, .03) + .035 * g(0, -.51, .11, .03) + .05 * g(0, -.78, .15, .10); P = xyz([X * 3.2 * jaw * r, Y * 3.75 * (1 - .10 * np.clip(-Z, 0, 1)) * r, Z * 5.0], -1)
+    tone = 1 - .22 * g(.34, .13, .18, .08) - .10 * g(.12, .0, .05, .12) + .08 * g(0, -.05, .05, .14) - .20 * g(0, -.245, .09, .025) - .14 * g(0, -.60, .13, .035) - .16 * ease((x - .62) / .3) * front; C = np.broadcast_to(skin, P.shape) * tone[..., None] * (1 + g(.46, -.20, .16, .12)[..., None] * np.array((.10, -.04, -.03)))
+    lift = .10 * (x - .34); eye = front & (np.abs(x - .345) < .155) & (np.abs(Z - .09 - lift) < (.014 if blink else .046)); C = np.where(eye[..., None], np.asarray(skin) * .12 if blink else np.array((.34, .30, .27)), C); C = np.where((eye & (np.abs(x - .335) < .078))[..., None], np.array((.022, .014, .012)), C)
+    C = np.where((front & (np.abs(x - .355) < .185) & (np.abs(Z - .148 - lift) < .026))[..., None], np.asarray(skin) * .10, C); C = np.where((front & (np.abs(x - .36) < .20) & (np.abs(Z - .215 - .10 * np.cos((x - .37) * 6)) < .030))[..., None], brow, C)
+    C = np.where((front & (x < .19) & (np.abs(Z + .475) < .075 * (1 - (x / .205) ** 2)))[..., None], np.asarray(skin) * np.array((.74, .30, .30)), C); C = np.where((front & (x < .15) & (np.abs(Z + .472) < .010))[..., None], np.asarray(skin) * np.array((.35, .13, .13)), C); G.grid(P, C)
+
+
+def ears(G, skin):
+    """Flat ears with a rim and a lobe, close to the head, for a person whose hair does not cover them. Use them together with "man_face"."""
+    q = np.linspace(0, 1, 22)
+    for s in (-1, 1):
+        rim = np.stack([s * (3.12 + .34 * np.sin(q * math.pi) + .10 * q), .15 + .78 * np.sin(q * 3.9 - .35), 1.15 - 2.55 * q + .25 * np.sin(q * math.pi)], -1); G.tube(rim, np.interp(q, (0, .15, .6, .9, 1), (.10, .22, .20, .27, .12)), np.asarray(skin) * .92, 8)
+        G.tube([(s * 3.05, .30, .95), (s * 3.20, .42, 0), (s * 3.10, .20, -1.0)], (.25, .52, .20), np.asarray(skin) * .62, 10, .35, (1, 0, 0))
 
 
 def side_hair(G, col, sway, wide=4.4, end=-6.4):

@@ -42,7 +42,9 @@ A version at the original size, with less detail than the original, was refused 
 |---|---|
 | `Body.grid`, `tube`, `ball` | the surfaces; give each point its own colour for patterns, edges and seams |
 | `worn(colour, seed)` | faded and stained cloth; the stains stay on the cloth when the person moves |
-| `limb`, `hand` | an arm that keeps its length, with the elbow to a side that you choose; an open or closed hand |
+| `limb`, `easy_hand` | an arm that keeps its length, with the elbow to a side that you choose; a natural hand, loose (`bend` .2) or round a grip (`bend` .85). `hand` is the older, stiffer hand |
+| `woman_face`, `ears` | the face of a woman; flat ears for a shaved head or tied hair. Look first if the NPC is a woman. A woman has a neck of less than half the width of the head, a visible gap between chin and collar, and narrower shoulders |
+| | A standing person has relaxed arms: put the wrist at 97 to 99 % of the arm length from the shoulder, and point the elbow to the back, not to the side |
 | `face`, `strands`, `hair_mass` | face with a blink; combed hair; long hair as one surface |
 | `man_face`, `side_hair`, `locks` | a natural face of a man; loose hair beside the face; fine locks over all hair |
 | `nod_and_turn`, `turn` | moves the head or the chest |

@@ -1,7 +1,7 @@
 id = "tang-men-di-zi-st"
 name = "Đệ tử Đường Môn"
 kind = "file"    # compared with the original file below
-active = "v1"   # change it with: art use tang-men-di-zi-st v1
+active = "v2"   # change it with: art use tang-men-di-zi-st v1
 script = "../tang-men-di-zi.py"   # the model; "art draft" and "art render" start it
 
 [install]

@@ -20,4 +20,5 @@
 
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
-| v1 | 2026-12-23 | Own model from `../tang-men-di-zi.py` with twice the pixels; 32 frames instead of 14: breathing, a blink, moving hair, laces and sabre tip. It has a ground shadow, which the original does not have | approved |
+| v1 | 2026-12-23 | Own model from `../tang-men-di-zi.py` with twice the pixels; 32 frames instead of 14: breathing, a blink, moving hair, laces and sabre tip. It has a ground shadow, which the original does not have | approved, then: the hands are not natural, too much curl |
+| v2 | 2026-12-23 | The arms hang almost straight like in the original, the fingers are loose, the right hand closes softly round the grip | approved |
