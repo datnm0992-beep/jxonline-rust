@@ -1,0 +1,36 @@
+# Công cụ nâng cấp hình
+
+Hình mới nằm trong `tools/art/res`. Hình gốc trong `data/` không bao giờ bị sửa.
+
+## Bật và tắt
+
+| Muốn dùng | Lệnh |
+|---|---|
+| Hình gốc (mặc định) | `./start.sh` |
+| Hình mới | `JX_NEW_RES=1 ./start.sh` |
+| Hình mới trên Windows | `set JX_NEW_RES=1`, rồi `start-client.cmd` |
+| Tắt riêng một hình | `tools/art/art use 357 old` |
+
+Hình nào chưa làm thì client tự dùng hình gốc. Chỉ client đọc công tắc này, server không đổi.
+
+## So sánh không cần mở game
+
+```bash
+tools/art/art see
+```
+
+Trang này đặt hình gốc và mọi phiên bản cạnh nhau, có chuyển động, hướng, phóng to và màu nền.
+
+## Làm một hình
+
+```bash
+tools/art/art todo              # còn những gì chưa làm
+tools/art/art todo skill        # danh sách của một nhóm
+tools/art/art task gaibang-359  # tạo file task trong tasks/
+```
+
+Sau đó đưa cho agent prompt trong `prompts/upgrade-res.md`. Vẽ tay cũng được: `art export` ghi khung hình ra PNG, `art png` đóng lại thành sprite.
+
+Muốn sửa một hình đã xong: `art copy 357 v1 v2`, sửa `v2/params.toml`, rồi `art build 357 v2`. Phiên bản cũ vẫn còn.
+
+Cần Python 3.11 trở lên. Cần thêm Blender cho `test`, `build` và `png`. Trên Windows, gọi `python tools/art/art`.

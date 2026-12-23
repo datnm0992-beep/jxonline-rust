@@ -1,0 +1,191 @@
+//! Optional new art from `tools/art/res`, on top of the original files of `data/client`.
+//!
+//! Off by default. `JX_NEW_RES=1` turns it on for one run; a path instead of `1` names another folder.
+//! Each resource folder holds an `active.tsv`, written by `tools/art/art use`:
+//!   `file <TAB> game path <TAB> sprite in the resource folder`
+//!   `cell <TAB> table <TAB> key column <TAB> key <TAB> column <TAB> value`
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use bevy::prelude::*;
+
+use crate::files::key;
+
+const DEFAULT_DIR: &str = "tools/art/res";
+
+struct Cell {
+    table: String,
+    key_col: String,
+    key: String,
+    col: String,
+    value: String,
+}
+
+#[derive(Default)]
+pub struct NewRes {
+    /// Game path (see [`key`]) -> sprite on disk.
+    pub files: HashMap<String, PathBuf>,
+    cells: Vec<Cell>,
+}
+
+/// The folder that a `JX_NEW_RES` value asks for.
+fn folder(value: Option<&str>) -> Option<PathBuf> {
+    match value.map(str::trim).unwrap_or_default() {
+        "" | "0" => None,
+        "1" => Some(PathBuf::from(DEFAULT_DIR)),
+        dir => Some(PathBuf::from(dir)),
+    }
+}
+
+impl NewRes {
+    /// Runs before Bevy starts its logger, so it reports on stderr.
+    pub fn from_env() -> Option<Self> {
+        let dir = folder(std::env::var("JX_NEW_RES").ok().as_deref())?;
+        let res = Self::load(&dir);
+        eprintln!("new art: {} sprites from {}", res.files.len(), dir.display());
+        Some(res)
+    }
+
+    pub fn load(dir: &Path) -> Self {
+        let mut out = Self::default();
+        let mut stack = vec![dir.to_path_buf()];
+        while let Some(d) = stack.pop() {
+            let Ok(rd) = std::fs::read_dir(&d) else {
+                eprintln!("new art: cannot read {}", d.display());
+                continue;
+            };
+            stack.extend(rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()));
+            if let Ok(text) = std::fs::read_to_string(d.join("active.tsv")) {
+                out.add(&d, &text);
+            }
+        }
+        out
+    }
+
+    /// Takes a resource whole or not at all, so a missing sprite leaves the original art.
+    fn add(&mut self, dir: &Path, text: &str) {
+        let (mut files, mut cells) = (Vec::new(), Vec::new());
+        for line in text.lines().filter(|l| !l.is_empty()) {
+            match line.split('\t').collect::<Vec<_>>()[..] {
+                ["file", game, sprite] if dir.join(sprite).is_file() => files.push((key(game), dir.join(sprite))),
+                ["cell", table, key_col, row, col, value] => cells.push(Cell {
+                    table: key(table),
+                    key_col: key_col.into(),
+                    key: row.into(),
+                    col: col.into(),
+                    value: value.into(),
+                }),
+                _ => {
+                    eprintln!("new art: {} is not used, bad line or missing sprite: {line}", dir.display());
+                    return;
+                }
+            }
+        }
+        self.files.extend(files);
+        self.cells.append(&mut cells);
+    }
+
+    /// `bytes` of the game file `file` (a [`key`]) with the new table cells in it.
+    pub fn patch(&self, file: &str, bytes: Vec<u8>) -> Vec<u8> {
+        if !self.cells.iter().any(|c| c.table == file) {
+            return bytes;
+        }
+        let text = jx_data::decode_text_utf8_first(&bytes);
+        let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
+        let head: Vec<String> = lines[0].trim_end_matches('\r').split('\t').map(str::to_owned).collect();
+        for c in self.cells.iter().filter(|c| c.table == file) {
+            let at = |name: &str| head.iter().position(|h| h == name);
+            let (Some(k), Some(i)) = (at(&c.key_col), at(&c.col)) else {
+                warn!("new art: {file} has no column {} or {}", c.key_col, c.col);
+                continue;
+            };
+            for line in lines.iter_mut().skip(1) {
+                let end = if line.ends_with('\r') { "\r" } else { "" };
+                let mut cells: Vec<&str> = line.trim_end_matches('\r').split('\t').collect();
+                if cells.len() > i && cells.get(k).is_some_and(|v| v.trim() == c.key) {
+                    cells[i] = &c.value;
+                    *line = cells.join("\t") + end;
+                }
+            }
+        }
+        lines.join("\n").into_bytes()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::files::Files;
+
+    const RES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/art/res");
+
+    fn temp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("jx-new-res-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("game/settings")).unwrap();
+        std::fs::create_dir_all(d.join("res/skill/1/v1")).unwrap();
+        d
+    }
+
+    #[test]
+    fn off_unless_asked() {
+        assert_eq!(folder(None), None);
+        assert_eq!(folder(Some("0")), None);
+        assert_eq!(folder(Some(" ")), None);
+        assert_eq!(folder(Some("1")), Some(PathBuf::from(DEFAULT_DIR)));
+        assert_eq!(folder(Some("x/y")), Some(PathBuf::from("x/y")));
+    }
+
+    #[test]
+    fn replaces_a_file_and_one_cell_only() {
+        let d = temp("swap");
+        let table = "\u{feff}Id\tName\tSpr\r\n1\tA\told.spr\r\n2\tB\told.spr\r\n";
+        std::fs::write(d.join("game/settings/T.txt"), table).unwrap();
+        std::fs::write(d.join("game/a.spr"), "old").unwrap();
+        std::fs::write(d.join("res/skill/1/v1/s.spr"), "new").unwrap();
+        let active = "file\tA.spr\tv1/s.spr\ncell\tsettings/T.txt\tId\t2\tSpr\tnew.spr\n";
+        std::fs::write(d.join("res/skill/1/active.tsv"), active).unwrap();
+
+        let old = Files::scan_with_pak(&d.join("game"), None);
+        assert_eq!(old.read(r"\a.spr").unwrap(), b"old");
+        let new = Files::scan_with_pak(&d.join("game"), None).with_new_res(NewRes::load(&d.join("res")));
+        assert_eq!(new.read(r"\a.spr").unwrap(), b"new");
+        assert_eq!(new.text("settings/t.txt").unwrap(), "Id\tName\tSpr\r\n1\tA\told.spr\r\n2\tB\tnew.spr\r\n");
+        assert_eq!(std::fs::read_to_string(d.join("game/settings/T.txt")).unwrap(), table);
+
+        std::fs::remove_file(d.join("res/skill/1/v1/s.spr")).unwrap();
+        let gone = NewRes::load(&d.join("res"));
+        assert!(gone.files.is_empty() && gone.cells.is_empty(), "a missing sprite keeps the original art");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn every_active_resource_of_the_repo_loads() {
+        let res = NewRes::load(Path::new(RES));
+        assert!(!res.files.is_empty());
+        for (game, file) in &res.files {
+            let spr = jx_spr::decode(&std::fs::read(file).unwrap()).unwrap_or_else(|e| panic!("{game}: {e}"));
+            assert!(!spr.frames.is_empty(), "{game}");
+        }
+    }
+
+    #[test]
+    fn skill_357_gets_the_new_dragon() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/client");
+        if !root.is_dir() {
+            return;
+        }
+        let load = |f: &Files| {
+            let m = crate::jx_features::MissleCatalog::load(f);
+            let fly = m.0[&166].fly_spr.clone();
+            let s = f.spr(&fly).expect("flight sprite");
+            (fly, s.directions, s.frames.len())
+        };
+        let old = load(&Files::scan_with_pak(&root, None));
+        let new = load(&Files::scan_with_pak(&root, None).with_new_res(NewRes::load(Path::new(RES))));
+        assert_eq!((old.1, old.2), (16, 80));
+        assert_eq!((new.1, new.2), (16, 160));
+        assert!(new.0.ends_with("@2x.spr"), "{}", new.0);
+    }
+}

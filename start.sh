@@ -49,6 +49,7 @@ Biến môi trường tùy chọn:
   JX_ADMIN_CARD_ACCOUNTS=gm    Tài khoản nhận Thẻ Admin, phân cách bằng dấu phẩy
   JX_GS_TIMEOUT=60             Số giây tối đa log GameServer được đứng yên khi chờ mở cổng
   JX_PUBLIC_HOST=127.0.0.1     IP công khai GameServer gửi cho Client qua Bishop
+  JX_NEW_RES=1                 Dùng hình mới trong tools/art/res. Mặc định dùng hình gốc.
   JX_PAK_ROOT=/path/to/Client  Gắn .pak khi đặt biến này. Mặc định dùng dữ liệu trong project.
 EOF
 }

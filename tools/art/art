@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""art - upgrade the game's art, one resource at a time. Needs Python 3.11+, and Blender for test, build and png.
+The new art is only seen with JX_NEW_RES=1. The original art and data/ never change.
+
+  art todo                  what is left, by group
+  art todo GROUP            the units of one group: skill, effect, npc, building, item
+  art todo NAME             the facts and the start commands of one unit
+  art task NAME             write one unit as a task file in tasks/
+
+  art new ID SLUG MISSILE   start a resource for the flight sprite of a skill missile (2x detail)
+  art new-file ID SLUG PATH start a resource for any other sprite, for example an NPC action or a building
+  art copy ID FROM TO       start a new version from an old one, for example: art copy 357 v1 v2
+  art test ID VER           quick render of 4 directions, 1 frame, to test.png
+  art build ID VER          full render, to sprite.spr
+  art export ID DIR         write the original frames as PNG files, as a reference or to paint on
+  art png ID VER DIR        make a version from PNG files (same count and size as the export), without a model
+
+  art see [ID]              compare old and new in the browser: animation, direction, zoom. No game needed
+  art use ID VER|old        choose the version that JX_NEW_RES=1 shows, or the original art
+  art list                  all resources, their versions and the active one
+  art find TEXT             skills/missiles that match an id or a name, their sprites, and who shares them
+"""
+import json, os, re, shutil, struct, subprocess, sys, tomllib, zlib
+from pathlib import Path
+ROOT = Path(__file__).resolve().parent
+CFG = tomllib.loads((ROOT / 'config.toml').read_text())
+GAME = ROOT.parents[1]; DATA = GAME / 'data/client'
+WORK = Path(CFG['work']).expanduser()
+SKILLS, MISSLES = 'settings/Skills.txt', 'settings/Missles.txt'
+
+def die(m): sys.exit('art: ' + m)
+def vpath(p): return p.strip().replace('\\', '/').strip('/')
+
+# ---------- resources ----------
+class Res:
+    def __init__(s, d):
+        s.dir = d; s.toml = d / 'res.toml'; s.c = tomllib.loads(s.toml.read_text()); s.id = str(s.c['id']); s.active = s.c['active']; s.file = s.c.get('kind') == 'file'
+    def versions(s): return sorted(p.name for p in s.dir.iterdir() if p.is_dir() and re.fullmatch(r'v\d+', p.name))
+    def ver(s, v):
+        if v not in s.versions(): die(f'{s.id} has no version {v}; it has {", ".join(s.versions())}')
+        return s.dir / v
+    def vtoml(s, v):
+        p = s.ver(v) / 'params.toml'; return tomllib.loads(p.read_text()) if p.exists() else {}
+    def sprite(s, v): return s.c['sprite'] | s.vtoml(v).get('sprite', {})
+    def cells(s, v):
+        if v == 'old': return dict(s.c['original'])
+        sp = s.sprite(v); return {k: t.format(total=sp['dirs'] * sp['frames'], dirs=sp['dirs']) for k, t in s.c['install']['cells'].items()}
+def all_res(): return [Res(p.parent) for p in sorted((ROOT / 'res').rglob('res.toml'))]
+def res(i):
+    r = [x for x in all_res() if x.id == i]
+    return r[0] if len(r) == 1 else die(f'{len(r)} resources have the id {i}; see: art list')
+
+# ---------- game tables ----------
+class Table:
+    def __init__(s, rel):
+        s.path = DATA / rel
+        if not s.path.exists(): die(f'no {s.path}; the runtime data is missing')
+        s.raw = s.path.read_bytes(); s.lines = s.raw.split(b'\r\n' if b'\r\n' in s.raw else b'\n'); s.nl = b'\r\n' if b'\r\n' in s.raw else b'\n'
+        try: s.raw.decode('utf-8'); s.enc = 'utf-8'
+        except UnicodeDecodeError: s.enc = 'gb18030'
+        s.head = s.lines[0].decode('utf-8-sig' if s.enc == 'utf-8' else s.enc).split('\t')
+    def rows(s): return [dict(zip(s.head, l.decode(s.enc, 'replace').split('\t'))) for l in s.lines[1:] if l]
+    def _find(s, col, key):
+        i = s.head.index(col); m = [k for k, l in enumerate(s.lines[1:], 1) if len(c := l.split(b'\t')) > i and c[i].strip() == key.encode()]
+        return m[0] if len(m) == 1 else die(f'{s.path.name}: {len(m)} rows with {col}={key}')
+    def get(s, col, key, names):
+        c = s.lines[s._find(col, key)].split(b'\t'); return {n: c[s.head.index(n)].decode(s.enc) for n in names}
+def activate(r, v):   # active.tsv is what the client reads
+    p = r.dir / 'active.tsv'
+    if v == 'old': p.unlink(missing_ok=True); return
+    if not (r.ver(v) / 'sprite.spr').exists(): die(f'{r.id} {v} is not built; run: art build {r.id} {v}')
+    rows = [('file', r.c['install']['file'], f'{v}/sprite.spr')]
+    if not r.file: t = r.c['target']; rows += [('cell', t['table'], t['key_col'], t['key'], k, x) for k, x in r.cells(v).items()]
+    p.write_text(''.join('\t'.join(x) + '\n' for x in rows), encoding='utf-8')
+
+# ---------- sprite preview ----------
+def load(p):
+    d = Path(p).read_bytes(); W, H, cx, cy, n, nc, dirs, _ = struct.unpack_from('<4x2H2h4H', d, 0); pal = d[32:32 + nc * 3]; t = 32 + nc * 3; base = t + 8 * n
+    def frame(i):
+        q = base + struct.unpack_from('<I', d, t + 8 * i)[0]; w, h, ox, oy = struct.unpack_from('<2H2h', d, q); q += 8; px = []
+        while len(px) < w * h:
+            c, a = d[q], d[q + 1]; q += 2
+            if a: px += [(pal[k * 3], pal[k * 3 + 1], pal[k * 3 + 2], a) for k in d[q:q + c]]; q += c
+            else: px += [None] * c
+        return w, h, ox - cx, oy - cy, px
+    return dict(n=n, dirs=max(dirs, 1), frame=frame, size=(W, H), ref=(cx, cy), interval=struct.unpack_from('<H', d, 18)[0])
+def sheet(out, cells, cols):   # cells: (frame, scale). Same reference spot in each cell, so sizes compare.
+    x0 = min(f[2] * s for f, s in cells); y0 = min(f[3] * s for f, s in cells); cw = max((f[2] + f[0]) * s for f, s in cells) - x0 + 8; ch = max((f[3] + f[1]) * s for f, s in cells) - y0 + 8
+    W, H = cw * cols, ch * -(-len(cells) // cols); bg = (62, 74, 54); b = bytearray(bytes(bg) * (W * H))
+    for k, ((w, h, ox, oy, px), s) in enumerate(cells):
+        X, Y = k % cols * cw + ox * s - x0 + 4, k // cols * ch + oy * s - y0 + 4
+        for j, c in enumerate(px):
+            if not c: continue
+            a = c[3]; v = bytes((c[m] * a + bg[m] * (255 - a)) // 255 for m in range(3)) * s; x = X + j % w * s
+            for yy in range(Y + j // w * s, Y + j // w * s + s): o = (yy * W + x) * 3; b[o:o + 3 * s] = v
+    ck = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d)); raw = b''.join(b'\0' + b[y * W * 3:(y + 1) * W * 3] for y in range(H))
+    Path(out).write_bytes(b'\x89PNG\r\n\x1a\n' + ck(b'IHDR', struct.pack('>IIBBBBB', W, H, 8, 2, 0, 0, 0)) + ck(b'IDAT', zlib.compress(raw, 6)) + ck(b'IEND', b'')); print('wrote', out)
+def pick(s, k):
+    if s['n'] % s['dirs'] or s['n'] < 2 * s['dirs']: return [s['frame'](i) for i in range(0, s['n'], max(1, -(-s['n'] // k)))]
+    fpd = s['n'] // s['dirs']; return [s['frame'](d * fpd + (d * 3) % fpd) for d in range(0, s['dirs'], max(1, s['dirs'] // k))]
+def real(path):   # the game's own spelling of a path; the game ignores upper and lower case
+    p = DATA
+    for part in Path(vpath(path)).parts:
+        p = next((e for e in (p.iterdir() if p.is_dir() else ()) if e.name.lower() == part.lower()), None) or die(f'not found in the game data: {path}')
+    return p
+def original(r):
+    if r.file: return real(r.c['install']['file'])
+    return real(next((v for v in r.c['original'].values() if v.lower().strip().endswith('.spr')), None) or die(f'{r.id}: no original sprite in res.toml'))
+# ---------- build ----------
+def build(r, v, test=False):
+    bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender'); d = r.ver(v); sp = r.sprite(v); (d / 'model.py').exists() or die(f'{r.id} {v} has no model.py; it was made from PNG files'); out = WORK / f'{r.dir.name}-{v}{"-test" if test else ""}'
+    out.mkdir(parents=True, exist_ok=True)
+    for p in out.glob('f_*.npy'): p.unlink()
+    dirs = list(range(0, sp['dirs'], max(1, sp['dirs'] // 4))) if test else list(range(sp['dirs'])); frames = [0] if test else list(range(sp['frames'])); n = 1 if test else CFG['parallel']; jobs = []
+    split = {'do_dirs': dirs} if len(dirs) >= n else {'do_frames': frames}
+    for k in range(n):
+        part = {'do_dirs': dirs, 'do_frames': frames} | {a: b[k::n] for a, b in split.items()}
+        if not (part['do_dirs'] and part['do_frames']): continue
+        env = os.environ | {'ART_JOB': json.dumps({'sprite': sp, 'params': r.vtoml(v).get('params', {}), 'out': str(out), 'model': str(d / 'model.py')} | part), 'PYTHONDONTWRITEBYTECODE': '1'}
+        log = open(out / f'log{k}.txt', 'w'); jobs.append((subprocess.Popen([bl, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(ROOT / 'lib/run.py')], env=env, stdout=log, stderr=log), log.name))
+    bad = [l for p, l in jobs if p.wait()]
+    if bad: print(Path(bad[0]).read_text()[-1500:]); die(f'render failed; full log: {bad[0]}')
+    if test:
+        spr = out / 'test.spr'; pack(r, v, out, spr, len(dirs), len(dirs)); sheet(d / 'test.png', [(f, 1) for f in pick(load(spr), 4)], 2)
+    else:
+        pack(r, v, out, d / 'sprite.spr', sp['dirs'] * sp['frames'], sp['dirs']); shutil.rmtree(out); finish(r, v)
+def pack(r, v, src, spr, n, dirs):
+    bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender'); sp = r.sprite(v); w, h = sp.get('size', [sp['canvas']] * 2); c = sp.get('center', sp['ref'])
+    job = dict(w=w, h=h, cx=c[0], cy=c[1], n=n, dirs=sp.get('header_dirs', dirs) if n == sp['dirs'] * sp['frames'] else dirs, interval=sp.get('interval', 50), margin=not r.file)
+    q = subprocess.run([bl, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(ROOT / 'lib/pack.py'), '--', str(spr), str(src), json.dumps(job)], capture_output=True, text=True)
+    if q.returncode: die('pack failed: ' + next((l for l in reversed((q.stdout + q.stderr).splitlines()) if 'Error' in l), (q.stdout + q.stderr)[-800:]))
+def finish(r, v):
+    print(f'built {r.id} {v}, {(r.ver(v) / "sprite.spr").stat().st_size / 1e6:.1f} MB. Compare: art see {r.id}')
+
+# ---------- compare in the browser ----------
+def see(want=''):
+    import http.server, webbrowser
+    if want: res(want)
+    def listing_json():
+        return [dict(id=r.id, name=r.c['name'], active=r.active, versions=[dict(name='old', density=1)] + [dict(name=v, density=r.sprite(v)['density'], note=r.vtoml(v).get('note', '')) for v in r.versions() if (r.dir / v / 'sprite.spr').exists()]) for r in all_res()]
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(s, *a): pass
+        def send(s, code, kind, body): s.send_response(code); s.send_header('Content-Type', kind); s.send_header('Content-Length', str(len(body))); s.send_header('Cache-Control', 'no-store'); s.end_headers(); s.wfile.write(body)
+        def do_GET(s):
+            from urllib.parse import unquote
+            p = [unquote(x) for x in s.path.split('?')[0].split('/') if x]
+            try:
+                if not p: return s.send(200, 'text/html; charset=utf-8', (ROOT / 'lib/see.html').read_bytes())
+                if p == ['list']: return s.send(200, 'application/json', json.dumps(listing_json()).encode())
+                if len(p) == 3 and p[0] == 'spr': r = res(p[1]); return s.send(200, 'application/octet-stream', (original(r) if p[2] == 'old' else r.ver(p[2]) / 'sprite.spr').read_bytes())
+            except (SystemExit, OSError) as e: return s.send(404, 'text/plain; charset=utf-8', str(e).encode())
+            s.send(404, 'text/plain', b'not found')
+    try: srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8357), H)
+    except OSError: srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+    url = f'http://127.0.0.1:{srv.server_port}/#{want}'; print(f'{url}\nReload the page after a build. Stop with Ctrl+C.', flush=True)
+    if not os.environ.get('ART_NO_BROWSER'): webbrowser.open(url)
+    try: srv.serve_forever()
+    except KeyboardInterrupt: pass
+
+# ---------- commands ----------
+def find(q):
+    sk, ms = Table(SKILLS).rows(), Table(MISSLES).rows(); ql = q.lower(); child = {}
+    for s in sk: child.setdefault(s.get('ChildSkillId', ''), []).append(f"{s.get('SkillId')} {s.get('SkillName', next(iter(s.values()))).strip()}")
+    use = {}
+    for m in ms:
+        for k, v in m.items():
+            if k.startswith('AnimFile') and v.strip().lower().endswith('.spr'): use.setdefault(vpath(v).lower(), set()).add(m['MissleId'])
+    hit = [s for s in sk if s.get('SkillId') == q or ql in s.get('SkillName', '').lower()]
+    for s in hit:
+        print(f"skill {s['SkillId']} {s['SkillName'].strip()}  missile {s.get('ChildSkillId')}  cast {s.get('PreCastSpr', '')}")
+        for m in (m for m in ms if m['MissleId'] == s.get('ChildSkillId')):
+            print(f"  missile {m['MissleId']} used by skills: {', '.join(child.get(m['MissleId'], []))}")
+            for k, v in m.items():
+                if k.startswith('AnimFile') and v.strip().lower().endswith('.spr'): print(f"  {k} = {v}  {m.get(k.replace('File', 'FileInfo'), '')}  shared with missiles: {', '.join(sorted(use[vpath(v).lower()] - {m['MissleId']}, key=int)) or 'none'}")
+    if not hit: print('no skill matches', q)
+def new(i, slug, missile):
+    if not re.fullmatch(r'[\w-]+', i) or not re.fullmatch(r'[a-z0-9-]+', slug): die('ID: letters and digits. SLUG: a-z, 0-9 and "-"')
+    if any(r.id == i for r in all_res()): die(f'{i} exists already')
+    row = Table(MISSLES).get('MissleId', missile, ['MissleName', 'AnimFile2', 'AnimFileInfo2']); old = row['AnimFile2']
+    if not old.strip(): die(f'missile {missile} has no flight sprite (AnimFile2)')
+    p = real(old)
+    s = load(p); (W, _), (cx, cy) = s['size'], s['ref']; folder = p.relative_to(DATA).parent; f = f'art_{i}_{slug.replace("-", "_")}@2x.spr'; d = ROOT / 'res/skill' / f'{i}-{slug}'; (d / 'v1').mkdir(parents=True)
+    tail = row['AnimFileInfo2'].strip().strip('"').split(',')[-1]
+    vp = '\\' + str(folder / f).replace('/', '\\')
+    (d / 'res.toml').write_text(f'''id = "{i}"
+name = "{row['MissleName'].strip()}"
+active = "old"   # change it with: art use {i} v1
+
+[target]
+table = "{MISSLES}"
+key_col = "MissleId"
+key = "{missile}"
+
+[original]   # the row before the upgrade; "art use {i} old" writes it back
+AnimFile2 = '{old}'
+AnimFileInfo2 = '{row['AnimFileInfo2']}'
+
+[install]
+file = "{folder / f}"
+[install.cells]
+AnimFile2 = '{vp}'
+AnimFileInfo2 = '"{{total}},{{dirs}},{tail}"'
+
+[sprite]   # canvas and ref are in sprite pixels
+canvas = {W * 2}
+ref = [{cx * 2}, {cy * 2}]
+density = 2
+dirs = {s['dirs']}
+frames = {s['n'] // s['dirs']}
+''')
+    (d / 'brief.md').write_text((ROOT / 'prompts/brief-template.md').read_text().replace('{ID}', i).replace('{NAME}', row['MissleName'].strip()))
+    (d / 'v1/params.toml').write_text('note = ""\n\n[params]\nsize = 1.0\nglow = 1.0\nfire = 1.0\nbrightness = 1.0\n'); (d / 'v1/model.py').write_text('from stage import *\n\ndef build(f):\n    raise NotImplementedError("make the meshes for frame f here")\n\nrun(build)\n')
+    sheet(d / 'original.png', [(x, 2) for x in pick(s, 16)], 4); print(f'made {d}\nNext: write brief.md, then v1/model.py')
+def new_file(i, slug, path):
+    if not re.fullmatch(r'[\w-]+', i) or not re.fullmatch(r'[a-z0-9-]+', slug): die('ID: letters, digits and "-". SLUG: a-z, 0-9 and "-"')
+    p = real(path); rel = p.relative_to(DATA)
+    for r in all_res():
+        if r.id == i or r.file and r.c['install']['file'] == rel.as_posix(): die(f'{r.id} {r.dir.name} exists already')
+    if p.suffix.lower() != '.spr': die('only .spr files')
+    s = load(p); (w, h), (cx, cy) = s['size'], s['ref']; top = rel.parts[1].lower() if rel.parts[0].lower() == 'spr' else 'map'
+    dirs = s['dirs'] if s['dirs'] in (8, 16, 32) and s['n'] % s['dirs'] == 0 else 1; ref = [cx, cy] if cx or cy else [160, 192] if w > 160 else [0, 0]
+    d = ROOT / 'res' / top / f'{i}-{slug}'; (d / 'v1').mkdir(parents=True)
+    (d / 'res.toml').write_text(f'''id = "{i}"
+name = "{slug}"
+kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
+active = "old"   # change it with: art use {i} v1
+
+[install]
+file = "{rel.as_posix()}"
+
+[sprite]   # the game needs the same size, center, frame count and frame order as the original
+canvas = {max(w, h)}
+size = [{w}, {h}]
+center = [{cx}, {cy}]
+ref = {ref}
+density = 1
+dirs = {dirs}
+header_dirs = {s['dirs']}
+frames = {s['n'] // dirs}
+interval = {s['interval']}
+''')
+    (d / 'brief.md').write_text((ROOT / 'prompts/brief-template.md').read_text().replace('{ID}', i).replace('{NAME}', slug))
+    (d / 'v1/params.toml').write_text('note = ""\n\n[params]\nsize = 1.0\nglow = 0.0\nfire = 0.0\nbrightness = 1.0\n')
+    sheet(d / 'original.png', [(x, 2 if w < 200 else 1) for x in pick(s, 16)], 4); print(f'made {d}: {s["n"]} frames of {w}x{h}\nNext: write brief.md, then v1/model.py for "art build", or use "art export" and "art png"')
+def export(i, folder):
+    s = load(original(res(i))); (W, H), (cx, cy) = s['size'], s['ref']; out = Path(folder).expanduser(); out.mkdir(parents=True, exist_ok=True)
+    ck = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    for k in range(s['n']):
+        w, h, ox, oy, px = s['frame'](k); b = bytearray(W * H * 4); ox += cx; oy += cy
+        for j, c in enumerate(px):
+            x, y = ox + j % w, oy + j // w
+            if c and 0 <= x < W and 0 <= y < H: b[(y * W + x) * 4:(y * W + x) * 4 + 4] = bytes(c)
+        raw = b''.join(b'\0' + b[y * W * 4:(y + 1) * W * 4] for y in range(H))
+        (out / f'frame_{k:03}.png').write_bytes(b'\x89PNG\r\n\x1a\n' + ck(b'IHDR', struct.pack('>IIBBBBB', W, H, 8, 6, 0, 0, 0)) + ck(b'IDAT', zlib.compress(raw, 6)) + ck(b'IEND', b''))
+    print(f'wrote {s["n"]} frames of {W}x{H} to {out}')
+def png(i, v, folder):
+    r = res(i); re.fullmatch(r'v\d+', v) or die('VER must be a name such as v1'); d = r.dir / v
+    if (d / 'model.py').exists(): die(f'{i} {v} has a model.py; choose a new version name')
+    d.mkdir(exist_ok=True); sp = r.sprite(v); pack(r, v, Path(folder).expanduser().resolve(), d / 'sprite.spr', sp['dirs'] * sp['frames'], sp['dirs']); finish(r, v)
+def use(i, v):
+    r = res(i); activate(r, v); t, n = re.subn(r'(?m)^active = "[^"]*"', f'active = "{v}"', r.toml.read_text(encoding='utf-8'), count=1); n or die(f'{r.toml}: no active line')
+    r.toml.write_text(t, encoding='utf-8'); print(f'{i} {r.c["name"]}: {v} is active. See it in game: JX_NEW_RES=1 ./start.sh -c')
+def copy(i, a, b):
+    r = res(i); src = r.ver(a); dst = r.dir / b
+    if not re.fullmatch(r'v\d+', b) or dst.exists(): die(f'{b} must be a new name such as v2')
+    dst.mkdir(); [shutil.copyfile(src / f, dst / f) for f in ('model.py', 'params.toml') if (src / f).exists()]; print(f'made {dst}\nEdit params.toml or model.py, then: art build {i} {b}')
+def listing():
+    for r in all_res(): print(f'{r.id:8} {r.c["name"]:28} active {r.active:5} versions: old, ' + ', '.join(v + ('' if (r.dir / v / 'sprite.spr').exists() else ' (not built)') for v in r.versions()))
+def units(): sys.path.insert(0, str(ROOT / 'lib')); sys.dont_write_bytecode = True; import backlog; return backlog, backlog.units(DATA, Table, vpath, all_res())
+def unit(name): b, us = units(); return b, next((u for u in us if u['name'] == name), None) or die(f'no unit {name}; see: art todo')
+def todo(what=''):
+    b, us = units(); groups = {}
+    for u in us: groups.setdefault(u['group'], []).append(u)
+    if not what:
+        for g, x in groups.items(): print(f'{g:9} {len(x):4} units, {sum(u["priority"] == 1 for u in x)} of priority 1')
+    elif what in groups:
+        for u in sorted(groups[what], key=lambda u: u['priority']): print(f'{u["name"]:16} p{u["priority"]} {u["title"]}')
+    else:
+        u = next((u for u in us if u['name'] == what), None) or die(f'no group or unit {what}'); print(u['title'], u['facts'], '', *u['start'], sep='\n')
+def task(name): b, u = unit(name); p, made = b.task_file(GAME / 'tasks', u, CFG['epic']); print('wrote' if made else 'exists already:', p.relative_to(GAME))
+CMDS = {'list': (listing, 0), 'find': (find, 1), 'new': (new, 3), 'new-file': (new_file, 3), 'export': (export, 2), 'png': (png, 3), 'copy': (copy, 3), 'test': (lambda i, v: build(res(i), v, True), 2), 'build': (lambda i, v: build(res(i), v), 2),
+        'todo': (todo, 1), 'task': (task, 1), 'use': (use, 2), 'see': (see, 1)}
+if __name__ == '__main__':
+    a = sys.argv[1:]
+    if not a or a[0] not in CMDS or len(a) - 1 != CMDS[a[0]][1] and not (a[0] in ('see', 'todo') and len(a) == 1): sys.exit(__doc__)
+    CMDS[a[0]][0](*a[1:])

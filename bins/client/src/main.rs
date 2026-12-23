@@ -1,6 +1,7 @@
 //! JX client (Bevy). Connects to Bishop (`127.0.0.1:5622`) by default, or directly to GameServer.
 //! Usage: client [data/client] [host:port]
 //! Env: JX_AUTOLOGIN=acct:pass, JX_SHOT=file.png (screenshot then exit),
+//! JX_NEW_RES=1 (new art from tools/art/res instead of the original),
 //! JX_WINDOW=800x600 (window instead of full screen),
 //! JX_PHASE=start|server|login|select (screen to photograph).
 
@@ -22,6 +23,7 @@ mod jx_features;
 mod minimap;
 mod options;
 mod options_ui;
+mod new_res;
 mod npcres;
 mod p0_ui;
 mod pathfind;
@@ -583,7 +585,10 @@ fn main() {
     let root = PathBuf::from(args.get(1).map(String::as_str).unwrap_or("data/client"));
     let addr = given_address().unwrap_or_else(|| "127.0.0.1:5622".into());
 
-    let files = Files::scan(&root);
+    let mut files = Files::scan(&root);
+    if let Some(res) = new_res::NewRes::from_env() {
+        files = files.with_new_res(res);
+    }
     vi::load_dict(&files);
     let (cmd_tx, cmd_rx) = channel::<String>();
     let (rep_tx, rep_rx) = channel::<String>();

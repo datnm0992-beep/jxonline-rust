@@ -2,6 +2,7 @@
 rem Start the game client. Double-click to run. Start the servers first (start-server.cmd).
 rem   JX_RELEASE=1                 run the --release build
 rem   JX_CLIENT_DATA=data/client   client data directory
+rem   JX_NEW_RES=1                 new art from tools/art/res (default: original art)
 rem   JX_BISHOP_CLIENT_PORT=5622   Bishop port on this machine
 rem   JX_SERVER_ADDR=host:port     Bishop address, when the servers run on another machine
 setlocal EnableExtensions

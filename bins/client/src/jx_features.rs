@@ -2685,6 +2685,11 @@ fn eval_cubic_bezier(p0: Vec2, c1: Vec2, c2: Vec2, p3: Vec2, u: f32) -> (Vec2, V
     (pos, tan)
 }
 
+/// Pixels per logical pixel of an effect sprite. A `@2x` file has twice the pixels on the same area.
+fn spr_density(spr_path: &str) -> f32 {
+    if spr_path.to_ascii_lowercase().ends_with("@2x.spr") { 2.0 } else { 1.0 }
+}
+
 fn position_spr_effect(
     files: &Files,
     cache: &mut crate::AnimCache,
@@ -2709,13 +2714,18 @@ fn position_spr_effect(
         if sp.image != img {
             sp.image = img;
         }
+        let density = spr_density(spr_path);
+        let size = (density != 1.0).then(|| Vec2::new(f.width as f32, f.height as f32) / density);
+        if sp.custom_size != size {
+            sp.custom_size = size;
+        }
         let (cx, cy) = spr.ref_spot();
         let base_x = scene_pos.x;
         let base_y = -scene_pos.y * 0.5 + (height as f32) * 0.866;
         let z = crate::world::depth(scene_pos.y * 0.5) + z_bias;
         tf.translation = Vec3::new(
-            base_x + (f.offset_x as i32 - cx) as f32,
-            base_y - (f.offset_y as i32 - cy) as f32,
+            base_x + (f.offset_x as i32 - cx) as f32 / density,
+            base_y - (f.offset_y as i32 - cy) as f32 / density,
             z,
         );
         *vis = Visibility::Visible;
@@ -3944,6 +3954,12 @@ pub fn _keep_hud_action_import(_: HudBtnAction) {}
 mod tests {
     use super::*;
     use std::path::Path;
+
+    #[test]
+    fn spr_density_reads_the_2x_suffix() {
+        assert_eq!(spr_density(r"\spr\skill\丐帮\mag_gb_357_phi_long@2x.spr"), 2.0);
+        assert_eq!(spr_density(r"\spr\skill\丐帮\mag_gb_05_亢龙有悔.spr"), 1.0);
+    }
 
     #[test]
     fn dir_from_screen_maps_1_8_16_directions() {

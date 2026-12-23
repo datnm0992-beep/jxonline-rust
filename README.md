@@ -28,6 +28,10 @@ JX_OUT_ROOT=$PWD/data JX_GAME_ROOT="$HOME/SHXT 2006" cargo run -p pak-export -- 
 cargo run -p client -- data/client
 ```
 
+## Hình mới
+
+Mặc định game dùng hình gốc. Để dùng hình nâng cấp: `JX_NEW_RES=1 ./start.sh`. Cách làm thêm hình: [`tools/art/README.md`](tools/art/README.md).
+
 ## Kiểm thử
 
 ```bash

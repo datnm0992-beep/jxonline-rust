@@ -11,6 +11,8 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use jx_pak::PakFile;
 use jx_spr::Spr;
 
+use crate::new_res::NewRes;
+
 /// Cheap to clone: region decoding runs on worker threads.
 #[derive(Resource, Clone)]
 pub struct Files(std::sync::Arc<FilesInner>);
@@ -29,6 +31,7 @@ pub struct FilesInner {
     paks: Vec<Mutex<PakFile>>,
     pak_id_map: HashMap<u32, usize>,
     sprites: RwLock<HashMap<String, Option<Arc<Spr>>>>,
+    new_res: NewRes,
 }
 
 pub fn key(vpath: &str) -> String {
@@ -182,7 +185,18 @@ impl Files {
             paks,
             pak_id_map,
             sprites: RwLock::new(HashMap::new()),
+            new_res: NewRes::default(),
         }))
+    }
+
+    /// Puts the new art on top. Call it before the first clone or read.
+    pub fn with_new_res(self, mut res: NewRes) -> Self {
+        let Ok(mut inner) = Arc::try_unwrap(self.0) else {
+            panic!("the new art must be set before the files are shared");
+        };
+        inner.index.extend(res.files.drain());
+        inner.new_res = res;
+        Self(Arc::new(inner))
     }
 }
 
@@ -216,12 +230,16 @@ impl FilesInner {
 
     pub fn read(&self, vpath: &str) -> Option<Vec<u8>> {
         let k = key(vpath);
-        if let Some(p) = self.index.get(&k) {
+        self.read_file(vpath, &k).map(|b| self.new_res.patch(&k, b))
+    }
+
+    fn read_file(&self, vpath: &str, k: &str) -> Option<Vec<u8>> {
+        if let Some(p) = self.index.get(k) {
             if let Ok(b) = std::fs::read(p) {
                 return Some(b);
             }
         }
-        if let Some(p) = self.pak_loose.get(&k) {
+        if let Some(p) = self.pak_loose.get(k) {
             if let Ok(b) = std::fs::read(p) {
                 return Some(b);
             }

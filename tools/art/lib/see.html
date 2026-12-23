@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>rjx art: old and new</title>
+<style>
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #1d211c; color: #e6e4dc; display: flex; height: 100vh; }
+  nav { width: 230px; overflow: auto; border-right: 1px solid #3a4038; padding: 8px; box-sizing: border-box; flex: none; }
+  nav input { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+  nav button { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; padding: 6px 8px; font: inherit; cursor: pointer; border-radius: 4px; }
+  nav button[aria-current=true] { background: #3d4a35; }
+  nav small { display: block; opacity: .7; }
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  header { display: flex; flex-wrap: wrap; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #3a4038; align-items: center; }
+  input, select, header button { font: inherit; }
+  #views { flex: 1; overflow: auto; display: flex; flex-wrap: wrap; gap: 12px; padding: 14px; align-content: flex-start; }
+  figure { margin: 0; }
+  figcaption { padding: 4px 0; }
+  canvas { display: block; border-radius: 4px; }
+  #note { padding: 6px 14px; opacity: .75; }
+</style>
+<nav><input id="q" type="search" placeholder="Filter" aria-label="Filter"><div id="list"></div></nav>
+<main>
+  <header>
+    <button id="play">Pause</button>
+    <label>Frame <input id="frame" type="range" min="0" value="0"></label>
+    <label>Direction <input id="dir" type="range" min="0" value="0"> <span id="dirn"></span></label>
+    <label>Frames per second <input id="fps" type="number" min="1" max="60" value="18" style="width:4em"></label>
+    <label>Zoom <select id="zoom"><option selected value="0">fit<option>1<option>2<option>3<option>4</select></label>
+    <label>Ground <select id="bg"><option value="#5c5a57">stone<option value="#4a5a35">grass<option value="#7a6a4a">sand<option value="#111">dark<option value="#ddd">light</select></label>
+    <label><input id="fly" type="checkbox"> Fly</label>
+    <label><input id="turn" type="checkbox"> Turn</label>
+  </header>
+  <div id="note" role="status"></div>
+  <div id="views"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let items = [], views = [], current = null, t = 0, last = 0, playing = true, travel = 0, turnT = 0;
+
+// The same format as crates/jx-spr: header, palette, table, runs of (count, alpha).
+function decode(buf) {
+  const d = new Uint8Array(buf), v = new DataView(buf);
+  const n = v.getUint16(12, true), nc = v.getUint16(14, true), table = 32 + nc * 3, base = table + n * 8;
+  const s = { w: v.getUint16(4, true), h: v.getUint16(6, true), cx: v.getInt16(8, true), cy: v.getInt16(10, true), n, dirs: Math.max(1, v.getUint16(16, true)), cache: [] };
+  if (n % s.dirs) s.dirs = 1;
+  s.frame = i => {
+    if (s.cache[i]) return s.cache[i];
+    let q = base + v.getUint32(table + i * 8, true);
+    const w = v.getUint16(q, true), h = v.getUint16(q + 2, true), x = v.getInt16(q + 4, true), y = v.getInt16(q + 6, true);
+    q += 8;
+    const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h);
+    const g = c.getContext('2d'), im = g.createImageData(c.width, c.height);
+    for (let p = 0; p < w * h && q < d.length;) {
+      const k = d[q], a = d[q + 1]; q += 2;
+      if (a) for (let j = 0; j < k; j++, q++) { const o = (p + j) * 4, e = 32 + d[q] * 3; im.data[o] = d[e]; im.data[o + 1] = d[e + 1]; im.data[o + 2] = d[e + 2]; im.data[o + 3] = a; }
+      p += k;
+    }
+    g.putImageData(im, 0, 0);
+    return s.cache[i] = { c, x: x - s.cx, y: y - s.cy, w, h };
+  };
+  return s;
+}
+
+async function open(item) {
+  current = item; location.hash = item.id; drawList(); $('views').textContent = ''; $('note').textContent = 'Loading...';
+  const got = await Promise.all(item.versions.map(async e => {
+    const r = await fetch(`/spr/${encodeURIComponent(item.id)}/${e.name}`);
+    return r.ok ? { ...e, s: decode(await r.arrayBuffer()) } : { ...e, error: await r.text() };
+  }));
+  if (current !== item) return;
+  // one box that holds every direction and frame of every version, so the sizes compare
+  let x0 = 0, y0 = 0, x1 = 1, y1 = 1;
+  for (const e of got) if (e.s) for (let i = 0; i < e.s.n; i++) {
+    const f = e.s.frame(i); if (!f.w) continue;
+    x0 = Math.min(x0, f.x / e.density); y0 = Math.min(y0, f.y / e.density); x1 = Math.max(x1, (f.x + f.w) / e.density); y1 = Math.max(y1, (f.y + f.h) / e.density);
+  }
+  views = got.map(e => {
+    const fig = document.createElement('figure'), cap = document.createElement('figcaption'), cv = document.createElement('canvas');
+    cap.textContent = (e.name === 'old' ? 'original' : e.name) + (e.name === item.active ? ' (active)' : '') + (e.note ? ': ' + e.note : '') + (e.error ? ': ' + e.error : '');
+    fig.append(cap, cv); $('views').append(fig); return { ...e, cv, box: [x0, y0, x1, y1] };
+  });
+  const s = views.find(e => e.s)?.s;
+  $('dir').max = s ? s.dirs - 1 : 0; $('dir').value = s ? Math.floor(s.dirs / 4) : 0;
+  $('frame').max = Math.max(0, ...views.filter(e => e.s).map(e => e.s.n / e.s.dirs - 1));
+  $('note').textContent = item.versions.length < 2 ? 'No new version is built yet.' : '';
+}
+
+function drawList() {
+  const q = $('q').value.toLowerCase(); $('list').textContent = '';
+  for (const i of items) if ((i.id + ' ' + i.name).toLowerCase().includes(q)) {
+    const b = document.createElement('button'), m = document.createElement('small');
+    b.textContent = `${i.id} ${i.name}`; m.textContent = `active: ${i.active}`; b.append(m); b.setAttribute('aria-current', i === current); b.onclick = () => open(i); $('list').append(b);
+  }
+}
+
+function tick(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (playing) { t += dt * $('fps').value; travel += dt; turnT += dt; $('frame').value = Math.floor(t) % (+$('frame').max + 1); } else t = +$('frame').value;
+  if ($('turn').checked && playing && turnT > .5) { turnT = 0; $('dir').value = (+$('dir').value + 1) % (+$('dir').max + 1); }
+  let z = +$('zoom').value; const shown = views.filter(e => e.s);
+  if (!z && shown.length) { const [a, b, c, d] = shown[0].box, W = $('views').clientWidth - 28 - 12 * shown.length; z = Math.max(.5, Math.min(4, Math.floor((W / shown.length - 16) / (c - a) * 4) / 4, Math.floor(($('views').clientHeight - 70) / (d - b) * 4) / 4)); }
+  const dir = +$('dir').value, dpr = devicePixelRatio || 1; $('dirn').textContent = `${dir + 1} of ${+$('dir').max + 1}`;
+  for (const e of views) {
+    if (!e.s) continue;
+    const [x0, y0, x1, y1] = e.box, pad = 8, W = Math.round((x1 - x0) * z) + pad * 2, H = Math.round((y1 - y0) * z) + pad * 2, g = e.cv.getContext('2d');
+    if (e.cv.width !== Math.round(W * dpr) || e.cv.height !== Math.round(H * dpr)) { e.cv.parentNode.style.width = W + 'px'; e.cv.width = Math.round(W * dpr); e.cv.height = Math.round(H * dpr); e.cv.style.width = W + 'px'; e.cv.style.height = H + 'px'; }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = $('bg').value; g.fillRect(0, 0, W, H);
+    const per = e.s.n / e.s.dirs, f = e.s.frame(Math.min(dir, e.s.dirs - 1) * per + Math.floor(t) % per), k = z / e.density;
+    let mx = 0, my = 0;
+    if ($('fly').checked) { const a = dir / e.s.dirs * 2 * Math.PI, p = (travel % 1.2) / 1.2 * 2 - 1, r = Math.hypot(W, H) / 2; mx = -Math.sin(a) * p * r; my = Math.cos(a) * p * r; }
+    g.imageSmoothingEnabled = k % 1 !== 0; g.drawImage(f.c, pad - x0 * z + f.x * k + mx, pad - y0 * z + f.y * k + my, f.c.width * k, f.c.height * k);
+  }
+  requestAnimationFrame(tick);
+}
+
+$('q').oninput = drawList;
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
+$('frame').oninput = () => { if (playing) $('play').click(); t = +$('frame').value; };
+(async () => {
+  items = await (await fetch('/list')).json(); drawList(); requestAnimationFrame(tick);
+  const want = items.find(i => i.id === decodeURIComponent(location.hash.slice(1))) || items[0];
+  if (want) open(want); else $('note').textContent = 'No resources yet.';
+})();
+</script>
+</html>

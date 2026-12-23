@@ -1,0 +1,79 @@
+# Prompt: upgrade one resource
+
+Copy the block below into your coding agent, started in the root of the repository. Replace the words in `<...>`.
+
+```text
+Upgrade the graphic of <skill, NPC, building or item>. Follow tools/art/prompts/upgrade-res.md.
+
+Keep (the "soul"): <for example: gold fire dragon, same colour, same flight path>
+Improve: <for example: body scales, mane, claws, more flame>
+Do not touch: <for example: hit effect, cast effect, sound>
+```
+
+To change a resource that exists:
+
+```text
+Change <id>: <for example: 20% smaller, less fire, darker scales>.
+Make a new version. Keep the old version.
+```
+
+---
+
+# Rules for the agent
+
+## Goal
+
+Make the art as detailed as possible, and keep its soul: a player must know the resource at once.
+Learn the subject, colours, size, direction and movement from the old sprite. A new model gives more detail than an upscale of the old pixels.
+
+## Steps
+
+1. **Find.** For a skill, run `tools/art/art find <id or name>`. Read which missile and sprites it uses, and which other missiles share them. For other art, find its `.spr` file in the game's `data/client`.
+2. **Start.** Run `tools/art/art new <id> <slug> <missile>` for a skill, or `tools/art/art new-file <id> <slug> <path>` for other art. It makes the folder, reads the old values, and writes `original.png`.
+3. **Look.** Open `original.png`. Write in `brief.md` what the soul is, what is weak, and what must not change. Ask the user only if the request does not say it.
+4. **Model.** Write `v1/model.py`. Use `tools/art/res/skill/357-phi-long-tai-thien/v1/model.py` as the example. For buildings, items and icons, PNG files are often easier: `tools/art/art export`, draw, then `tools/art/art png` (then skip steps 5 and 6).
+5. **Test.** Run `tools/art/art test <id> v1` and open `v1/test.png`, at most three times. Correct the model until the shape reads well at game size.
+6. **Build.** Run `tools/art/art build <id> v1`. Do not open the images: the user compares in `tools/art/art see`.
+7. **Choose.** Run `tools/art/art use <id> v1`. It writes `active.tsv`, which the client reads.
+8. **Compare.** Tell the user that it is ready in `tools/art/art see`. To see it in the game: `JX_NEW_RES=1 ./start.sh -c`.
+9. **Record.** Write the user's verdict in `brief.md` and in `note` of `params.toml`.
+
+Commit and push as the root `AGENTS.md` says. Commit the approved version only.
+
+## Use few tokens
+
+The user compares old and new in `tools/art/art see`, so images and long text in the chat are not necessary.
+
+- Look at `original.png` one time.
+- Look at `test.png` after a change of shape, at most three times for one version. Change several things between two looks.
+- Do not open `.spr` files or exported frames, and do not describe the art in the chat.
+- After a build, say only that `<id> <version>` is ready in `art see`, and one line about what changed.
+- For a change of size, glow, fire or brightness, edit `params.toml` and build. Do not look at an image.
+
+## Facts about the game
+
+- The camera is orthographic, 30 degrees above the ground. `lib/stage.py` sets it.
+- In the model, the head points to +X, up is +Z, and 1 unit is 1 logical pixel.
+- Direction 0 is down on the screen (south). Directions go clockwise. Direction 4 of 16 is left.
+- `ref` is the point of the sprite that sits on the ground position of the missile.
+- An SPR file has one palette of 256 colours, and an alpha value for each run of pixels. `lib/pack.py` makes it.
+- The game draws with normal alpha, not additive. A glow must be in the sprite itself.
+- The animation runs at 18 frames per second. The last frame must lead into the first one: use `ph=TAU*f/NF`.
+- A file name that ends in `@2x.spr` has double density. Only skill effects can use it (`spr_density` in `bins/client/src/jx_features.rs`).
+
+## NPCs, buildings, items and characters
+
+- `new-file` puts the new sprite in the place of the original file, for each map, NPC or item that uses it.
+- The size, center, frame count and frame order must stay as in the original. The tool checks the size and the count.
+- These sprites have normal density: the client draws 2x only for skill effects. More detail here means better drawing in the same pixels.
+- **NPC:** 8 directions, one file for each action, in `Spr/npcres/`. Upgrade all actions of one NPC together, or it changes its look when it moves.
+- **Building:** in `游戏资源/美术图素/`. Often one building is several files, and each frame is a part. The edges must still meet, so keep the outline.
+- **Character:** `Spr/npcres/man` and `woman`, about 8,300 files. Body, head, hands and weapon are separate layers that must match in each frame. Do these last.
+
+## Rules that prevent damage
+
+- For a skill, use a new file name (`tools/art/art new` does this). Many skills share one sprite, so an overwrite changes other skills.
+- Never edit the game's `data/` folder. The client puts the new art on top of it.
+- Upgrade one part at a time. Do not change damage, speed, missile count, flight path or sound.
+- Do not edit a version that the user approved. Run `tools/art/art copy <id> v1 v2` and edit the copy.
+- Stay in the SHXT era: no graphics for skills 120, 150 or later systems.
