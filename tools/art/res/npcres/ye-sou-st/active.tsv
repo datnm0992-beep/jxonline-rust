@@ -1,4 +1,4 @@
-file	Spr/npcres/enemy/enemy081/ye-sou-st@2x.spr	v1/sprite.spr
+file	Spr/npcres/enemy/enemy081/ye-sou-st@2x.spr	v2/sprite.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy081	FightStand	ye-sou-st@2x.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy081	NormalStand1	ye-sou-st@2x.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy081	SitDown	ye-sou-st@2x.spr

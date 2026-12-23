@@ -48,3 +48,7 @@
 ## Runtime data
 
 - Do not commit runtime data such as `data/client/skill_binds/` (already in `.gitignore`).
+
+## Art
+
+- To make or change a sprite, follow `tools/art/prompts/upgrade-res.md`. For an NPC, follow `tools/art/prompts/npc.md`.

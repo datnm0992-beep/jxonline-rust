@@ -1,7 +1,8 @@
 id = "ye-sou-st"
 name = "Bạch Bào Tẩu"
 kind = "file"    # compared with the original file below
-active = "v1"   # change it with: art use ye-sou-st v1
+active = "v2"   # change it with: art use ye-sou-st v1
+script = "../ye-sou.py"   # the model; "art draft" and "art render" start it
 
 [install]
 file = "Spr/npcres/enemy/enemy081/enemy081_st.spr"   # the original

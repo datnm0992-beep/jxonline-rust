@@ -1,8 +1,8 @@
 """Bạch Bào Tẩu (野叟), the old man in white in the brick yard, as an own model with twice the pixels of the original. No pixel of the original art is used.
 The original gives only the look to keep: white hair and beard, both hands behind the back, a white coat with teal edges, wide shoulder flaps,
 an open front with embroidery, a robe that lies in soft rolls on the ground. The right hand comes to the front with an open palm.
-  blender -b --factory-startup --python-exit-code 1 -P ye-sou.py -- OUT_FOLDER [samples] [directions, for example 0,1] [frames, for example 0,30]
-It writes OUT_FOLDER/ye-sou-st/frame_*.png, the input of "art png"."""
+  tools/art/art draft ye-sou-st         a fast look next to the original
+  tools/art/art render ye-sou-st VER    all frames, the sprite and the checks"""
 import sys
 from pathlib import Path
 sys.dont_write_bytecode = True
@@ -10,7 +10,7 @@ ART = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ART / 'lib'))
 from person3d import *
 
-RID, W, H, FOOT, FRAMES = 'ye-sou-st', 88, 90, (32, 78), 64      # one unit is one pixel of the original
+RID, SIZE, FOOT, FRAMES = spec(__file__)      # one unit is one pixel of the original
 GAMMA, GAIN = 1.75, (.98, .94, .94)                              # brings the mean colour to that of the original
 LINEN, SHADE, TEAL, DEEP, INNER = map(np.array, ((.540, .530, .495), (.400, .400, .395), (.075, .175, .200), (.034, .088, .110), (.235, .285, .300)))
 SKIN, HAIR, DARK = map(np.array, ((.500, .315, .225), (.600, .600, .585), (.030, .030, .032)))
@@ -39,13 +39,9 @@ def arm(B, s, S, wrist, pole, aim, curl, up, front):
 
 
 def head(B, at, yaw, nod, blink, t):
-    """An old, lined face, white hair to the neck, white brows, moustache and beard."""
+    """An old, lined face, combed white hair that ends in a point on the back, white brows, moustache and beard."""
     G = Body(); face(G, SKIN, SKIN * .72, blink, (.26, .24, .21)); sw = lambda lag: math.sin(TAU * 2 * t - lag)
-    f, p = np.meshgrid(np.linspace(0, math.pi, 90), np.linspace(0, TAU, 160, endpoint=False), indexing='ij'); X, Y, Z = np.sin(f) * np.cos(p), np.sin(f) * np.sin(p), np.cos(f); g = np.sin(26 * p + 5 * f); C = HAIR * (.88 + .22 * g + .10 * np.sin(61 * p))[..., None]; cut = np.where((Y < -.30) & (Z < .62), .80, 1)
-    G.grid(xyz([X * 3.85 * (1 + .03 * g) * cut, .85 + Y * 4.15 * (1 + .03 * g) * cut, .85 + Z * 4.75], -1), C)
-    v = np.linspace(0, 1, 24)
-    for j in range(11):                                                                                            # hair over the ears and on the neck
-        a = -.25 + (math.pi + .5) * j / 10; x, y = 3.55 * math.cos(a), 1.2 + 3.3 * math.sin(a); l = 7.6 + .9 * math.cos(j * 2.3); G.tube(xyz([x * (1 - .16 * v) + .22 * sw(1.3 + j * .2) * v ** 2, y + .7 * v + .2 * sw(1.5) * v ** 2, 1.6 - l * v], -1), np.interp(v, (0, .3, .8, 1), (.8, .95, .7, .12)), HAIR * (.80 + .16 * (j % 3)), 9, .8)
+    hair_mass(G, HAIR, sw); v = np.linspace(0, 1, 24)
     for s in (-1, 1):
         G.ball((s * 3.25, .3, -.3), (.55, .95, 1.35), SKIN * .95, 10); G.tube([(s * .6, -4.05, 1.65), (s * 1.6, -3.95, 1.95), (s * 2.3, -3.35, 1.55), (s * 2.6, -3.2, .8 + .06 * sw(1))], (.20, .30, .24, .08), HAIR * 1.1, 7)
         G.tube(xyz([s * (.35 + 1.9 * v), -4.35 + .7 * v, -1.75 - 3.6 * v ** 1.4], -1), np.interp(v, (0, .3, 1), (.42, .5, .1)), HAIR * 1.05, 8)
@@ -53,7 +49,7 @@ def head(B, at, yaw, nod, blink, t):
     for j in range(9):                                                                                             # the beard
         x = (j - 4) * .52; l = 8.6 - abs(j - 4) * .95; G.tube(xyz([x * (1 - .55 * v) + .55 * sw(1.0 + .1 * j) * v ** 2, -3.35 - 1.15 * np.sin(v * 1.7) + .35 * v + .3 * sw(1.6) * v ** 2, -3.0 - l * v], -1), np.interp(v, (0, .25, .7, 1), (.65, .8, .5, .08)), HAIR * (.86 + .13 * (j % 2)), 8)
     for V, C, F in zip(G.V, G.C, G.F):
-        V = V.copy(); c, s = math.cos(nod), math.sin(nod); V[:, 1], V[:, 2] = c * V[:, 1] - s * V[:, 2], s * V[:, 1] + c * V[:, 2]; B.V.append(turn(V, np.zeros(3), yaw) + at); B.C.append(C); B.F.append(F + B.n)
+        B.V.append(nod_and_turn(V, yaw, nod) + at); B.C.append(C); B.F.append(F + B.n)
     B.n += G.n
 
 
@@ -86,4 +82,4 @@ def person(f):
     top = turn(np.array([[0, -.3, 67.6 + .5 * br]]), at, 0, -bend)[0]; B.tube([top - (0, -.3, 3), top + (0, -.6, 3)], (2.4, 2.1), SKIN * .85, 14); head(B, top + (0, -1.0, 3.9), -.38 * look + .08 * math.sin(TAU * t) * (1 - look), -.13 + .03 * math.sin(TAU * 2 * t) + .06 * talk, f in (6, 7, 33, 34, 60, 61), t); return B
 
 
-render(RID, person, (W, H), FOOT, FRAMES, gamma=GAMMA, gain=GAIN, lift=-1.2)
+render(RID, person, SIZE, FOOT, FRAMES, gamma=GAMMA, gain=GAIN, lift=-1.2)

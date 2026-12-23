@@ -44,6 +44,16 @@ Sau đó đưa cho agent prompt trong `prompts/upgrade-res.md`. Vẽ tay cũng �
 
 Đặt tên thư mục, ID, script và đường dẫn hình mới bằng phiên âm (pinyin) của tên gốc, không dấu, chữ thường, nối bằng `-`: 丐帮 là `gai-bang`, 石狮大右 là `shi-shi-da-you`. Bảng chữ ở `lib/pinyin.tsv`. Tên tiếng Việt ghi ở `name` trong `res.toml`. Chữ Hán chỉ còn ở địa chỉ file gốc trong dữ liệu game.
 
+### Làm một NPC
+
+Đưa cho agent câu này: `Upgrade the NPC <tên>. Follow tools/art/prompts/npc.md.` Các lệnh agent sẽ dùng:
+
+```bash
+tools/art/art new-npc ye-sou-st enemy081 NormalStand1   # tạo thư mục, bảng và kích thước
+tools/art/art draft ye-sou-st 0,24                      # xem nhanh cạnh hình gốc, khoảng 20 giây
+tools/art/art render ye-sou-st v1                       # làm đủ khung hình, đóng gói và kiểm tra
+```
+
 Muốn sửa một hình đã xong: `art copy 357 v1 v2`, sửa `v2/params.toml`, rồi `art build 357 v2`. Phiên bản cũ vẫn còn.
 
-Cần Python 3.11 trở lên. Cần thêm Blender cho `test`, `build`, `png`, `map` và chế độ **on the map**. Trên Windows, gọi `python tools/art/art`.
+Cần Python 3.11 trở lên. Cần thêm Blender cho `test`, `build`, `draft`, `render`, `png`, `map` và chế độ **on the map**. Trên Windows, gọi `python tools/art/art`.

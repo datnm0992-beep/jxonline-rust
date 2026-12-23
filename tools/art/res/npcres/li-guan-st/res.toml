@@ -2,6 +2,7 @@ id = "li-guan-st"
 name = "Lễ Quan"
 kind = "file"    # compared with the original file below
 active = "v2"   # change it with: art use li-guan-st v2
+script = "../li-guan.py"   # the model; "art draft" and "art render" start it
 
 [install]
 file = "Spr/npcres/passerby/passerby181/passerby181_st.spr"   # the original

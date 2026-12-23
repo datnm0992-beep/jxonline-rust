@@ -3,7 +3,7 @@
 Copy this into your agent, started in the root of the repository. Change the last line.
 
 ```text
-Upgrade the art of one group, one unit at a time, priority 1 first. Follow tools/art/prompts/upgrade-res.md.
+Upgrade the art of one group, one unit at a time, priority 1 first. Follow tools/art/prompts/upgrade-res.md, and npc.md in the same folder for an NPC.
 Get the units with "tools/art/art todo <group>". For each unit: "tools/art/art task <unit>" writes the task file,
 then follow the task workflow of AGENTS.md. Skip a unit that has a branch or an open pull request.
 Tell me in one line that it is ready in "tools/art/art see", and wait for my yes before you finish it.

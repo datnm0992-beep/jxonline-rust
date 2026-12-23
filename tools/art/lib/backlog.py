@@ -82,9 +82,25 @@ def units(data, table, vpath, resources):
         q = k.split('/')
         if q[1].lower() == 'npcres' and q[2].lower() in ('enemy', 'animal', 'passerby', 'critter') and len(q) > 4:
             npcs[q[2].lower(), q[3]].append(k)
+    folders = {}     # folder of the sprites -> the sprite sets of the NPC tables
+    kinds = table('settings/NpcRes/人物类型.txt')
+    for line in kinds.lines[1:]:
+        c = line.decode(kinds.enc, 'replace').split('\t')
+        if len(c) > 2 and c[0].strip():
+            folders.setdefault(vpath(c[2]).lower(), []).append(c[0].strip())
+    actions = {r['NpcList'].strip(): r for r in table('settings/NpcRes/普通npc资源.txt').rows()}
     for (kind, npc), ks in npcs.items():
+        start, other = [], []
+        for k in ks:
+            folder, file = k.lower().rsplit('/', 1)
+            uses = [(s, a) for s in folders.get(folder, []) for a, f in actions.get(s, {}).items() if a != 'NpcList' and f.strip().lower() == file]
+            uses.sort(key=lambda u: u[1] != 'NormalStand1')
+            if not uses:
+                other.append(k)
+            elif k.lower() not in have and any(a != 'NormalStand2' for _, a in uses):     # the client never plays the second standing action
+                start.append(f'tools/art/art new-npc {slug(Path(k).stem)} {uses[0][0]} {uses[0][1]}')
         add('npc', slug(npc), f'NPC {npc} ({len(ks)} file)', {'enemy': 2, 'passerby': 2, 'animal': 3, 'critter': 4}[kind],
-            'Mọi file là động tác của cùng một NPC, nên hình dáng và màu phải khớp nhau.', ks)
+            'Làm theo `tools/art/prompts/npc.md`. Mọi file là động tác của cùng một NPC, nên hình dáng và màu phải khớp nhau. Nếu biết tên gốc của NPC thì dùng phiên âm của tên đó làm ID.', other, start=start)
     areas, n = collections.defaultdict(list), 0
     for k in names:
         q = k.split('/')

@@ -1,7 +1,7 @@
 """Shared kit for people: soft worn cloth, arms, hands, a face, and the render of all directions. Used by the NPC scripts in res/npcres.
 Units: one unit is one pixel of the original art. x is the left hand side of the person, y is behind the person, z is up; the person looks to -y.
-Command line of each script: OUT_FOLDER [samples] [directions, for example 0,1] [frames, for example 0,30]"""
-import sys
+"art draft" and "art render" start a script with: OUT_FOLDER [samples] [directions, for example 0,1] [frames, for example 0,30], and the resource in ART_ID."""
+import os, sys, tomllib
 from build3d import *
 
 xyz = lambda L, axis: np.stack(np.broadcast_arrays(*L), axis)
@@ -70,6 +70,36 @@ def face(G, skin, brow, blink, white=(.42, .409, .36)):
     C = np.where((front & (np.abs(X) < .23) & (np.abs(Z + .52) < .055))[..., None], np.array((.26, .075, .055)), C); C = C * (1 - .22 * (front & (Z < -.62) & (np.abs(X) < .6)))[..., None]; G.grid(P, C)
 
 
+def strands(p, v):
+    """Fine combed hair, from -1 to 1. p is the angle around the head, v goes along the hair. Uneven, so that it does not look like sticks."""
+    return .45 * np.sin(17 * p + 1.6 * v + .8 * np.sin(3 * p)) + .33 * np.sin(31 * p - 2.1 * v + 1.3 * np.sin(5 * p)) + .22 * np.sin(53 * p + 3 * v)
+
+
+LONG_HAIR = ((5.75, .1, .7, .1), (5.35, 1.9, .75, 2.1), (4.3, 3.1, .8, 3.4), (2.5, 3.8, .9, 4.1), (0, 4.0, 1.15, 4.25), (-3, 3.9, 1.8, 4.1), (-6, 3.65, 3.3, 3.9), (-9, 3.3, 4.8, 3.3), (-12, 2.8, 6.2, 2.5), (-15, 2.1, 7.1, 1.8), (-18, 1.25, 7.6, 1.1), (-20.5, .15, 7.8, .15))
+
+
+def hair_mass(G, col, sway, rows=LONG_HAIR, line=2.9):
+    """Long hair as one surface from the crown to the tip: no rim and no separate sticks. It leaves the face free below the hairline "line".
+    rows: height, half width, middle of the depth, half depth, all from the middle of the head. It must lie outside the collar and the back.
+    sway(lag) goes from -1 to 1."""
+    R = np.array(rows, float); n, m = 190, 260; v = np.linspace(0, 1, n)[:, None]; p = np.linspace(0, TAU, m, endpoint=False)[None]; k = np.linspace(0, 1, len(R)); ker = np.hanning(15)[1:-1]; at = lambda i: np.convolve(np.pad(np.interp(v[:, 0], k, R[:, i]), 6, 'reflect', reflect_type='odd'), ker / ker.sum(), 'valid')[:, None]
+    z = at(0); low = np.clip((-z - 1) / 17, 0, 1); g = strands(p, 5 * v); lock = np.sin(5 * p + 2.4 * v + .6) * low; q = 1 + .022 * g * np.clip(v * 5, 0, 1) + .085 * lock; b = np.array([[sway(.9 + 1.4 * x)] for x in v[:, 0]]); open_face = 1 - .72 * ease((line + .9 - z) / 1.6)
+    d = np.where(np.sin(p) < 0, at(3) * open_face, at(3)); P = xyz([at(1) * q * np.cos(p) + .9 * b * low ** 2, at(2) + d * q * np.sin(p) + .25 * b * low ** 2, z + (.9 * np.sin(5 * p + 1) + .5 * np.sin(11 * p)) * low ** 3], -1)
+    G.grid(P, np.asarray(col) * (.88 + .17 * g + .16 * lock)[..., None])
+
+
+def nod_and_turn(V, yaw, nod):
+    """Moves the head around its middle. Long hair hangs down: its lower part follows the head only a little, so it stays outside the back."""
+    x, y, z = V.T; k = 1 - .88 * ease((-z - 2) / 9) * ease((y - .5) / 2.5); c, s = np.cos(nod * k), np.sin(nod * k); y, z = c * y - s * z, s * y + c * z; c, s = np.cos(yaw * k), np.sin(yaw * k); return np.stack([c * x - s * y, s * x + c * y, z], -1)
+
+
+def spec(script):
+    """ID, size, foot point and frame count of the resource in ART_ID, from its res.toml. Sizes are in pixels of the original."""
+    i = os.environ.get('ART_ID') or sys.exit('start it with: art draft ID, or art render ID VER')
+    c = next(c for p in Path(script).resolve().parent.glob('*/res.toml') if (c := tomllib.loads(p.read_text(encoding='utf-8')))['id'] == i)['sprite']; k = c['density']
+    return i, (c['size'][0] // k, c['size'][1] // k), (c['center'][0] // k, c['center'][1] // k), c['frames']
+
+
 def use_gpu():
     """Cycles on the graphics chip when there is one; if not, the processor does the work."""
     try: p = bpy.context.preferences.addons['cycles'].preferences
@@ -85,7 +115,7 @@ def use_gpu():
 def render(rid, person, size, foot, frames, gamma=1., gain=(1, 1, 1), lift=0., tall=1., density=2, dirs=8):
     """Renders person(frame) in all directions into OUT_FOLDER/rid/frame_*.png, the input of "art png"."""
     argv = sys.argv[sys.argv.index('--') + 1:]; samples = int(argv[1]) if len(argv) > 1 else 16; pick = lambda i, n: [int(x) for x in argv[i].split(',')] if len(argv) > i else list(range(n)); OUT[0] = Path(argv[0]).resolve(); OUT[0].mkdir(parents=True, exist_ok=True); W, H = size
-    setup(W, H, samples); use_gpu(); w, h = W * density, H * density; SC.render.resolution_x, SC.render.resolution_y = w * SS, h * SS
+    setup(W, H, samples); os.environ.get('ART_CPU') or use_gpu(); w, h = W * density, H * density; SC.render.resolution_x, SC.render.resolution_y = w * SS, h * SS
     for o in SC.objects:
         if o.type == 'LIGHT': key = o.data.energy > 1; o.rotation_euler = Vector((-.62, -.50, 1.22) if key else (1, -1, .8)).to_track_quat('Z', 'Y').to_euler(); o.data.angle = math.radians(4 if key else 50); o.data.energy = 4.6 if key else .55
     bpy.ops.mesh.primitive_plane_add(size=900); bpy.context.object.is_shadow_catcher = True; mat = material('cloth', .78, .3); raw = []; tmp = f'{rid}-tmp-{"-".join(argv[2:]).replace(",", "_")[:40]}'

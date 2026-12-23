@@ -19,4 +19,5 @@
 
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
-| v1 | 2026-12-23 | Own model from `../ye-sou.py` with twice the pixels; 64 frames instead of 10: breathing, the open palm, a look to the side, nods, a blink, moving beard, coat and belt ends. It has a ground shadow, which the original does not have | waiting |
+| v1 | 2026-12-23 | Own model from `../ye-sou.py` with twice the pixels; 64 frames instead of 10: breathing, the open palm, a look to the side, nods, a blink, moving beard, coat and belt ends. It has a ground shadow, which the original does not have | back hair is not good |
+| v2 | 2026-12-23 | Long back hair as one soft, combed surface that ends in a point and moves; before, it was a row of short sticks | waiting |

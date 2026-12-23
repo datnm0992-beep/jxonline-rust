@@ -1,7 +1,7 @@
 """Lễ Quan (礼官), the official in the brick yard, as an own model with twice the pixels of the original. No pixel of the original art is used.
 The original gives only the look to keep: wide chest, narrow waist, draped dark blue apron that is open at the sides, soft cap with a bent tail, clean face.
-  blender -b --factory-startup --python-exit-code 1 -P li-guan.py -- OUT_FOLDER [samples] [directions, for example 0,1] [frames, for example 0,30]
-It writes OUT_FOLDER/li-guan-st/frame_*.png, the input of "art png"."""
+  tools/art/art draft li-guan-st         a fast look next to the original
+  tools/art/art render li-guan-st VER    all frames, the sprite and the checks"""
 import sys
 from pathlib import Path
 sys.dont_write_bytecode = True
@@ -9,7 +9,7 @@ ART = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ART / 'lib'))
 from person3d import *
 
-RID, W, H, FOOT, FRAMES = 'li-guan-st', 72, 80, (24, 70), 64      # one unit is one pixel of the original
+RID, SIZE, FOOT, FRAMES = spec(__file__)      # one unit is one pixel of the original
 GAMMA, GAIN = 1.70, (.90, .80, .84)                                                      # brings the mean colour to that of the original
 GREEN, PALE, NAVY, BLUE, OCHRE = map(np.array, ((.185, .285, .165), (.225, .270, .200), (.027, .031, .060), (.056, .068, .140), (.175, .100, .060)))
 CREAM, SKIN, HAIR, WHITE, HEM, JADE = map(np.array, ((.470, .400, .215), (.600, .365, .235), (.012, .010, .011), (.560, .545, .480), (.190, .135, .070), (.030, .200, .080)))
@@ -82,4 +82,4 @@ def person(f):
     top = turn(np.array([[0, -.3, 60.3 + .5 * br]]), at, 0, roll)[0] + (shift, 0, 0); B.tube([top - (0, -.3, 3), top + (0, -.3, 3)], (2.2, 2.0), SKIN * .85, 14); head(B, top + (0, -.5, 4.1), .42 * look - .10 * math.sin(TAU * t) * (1 - look), -.20 + .03 * math.sin(TAU * 2 * t) - .03 * look, f in (7, 8, 34, 35), t); return B
 
 
-render(RID, person, (W, H), FOOT, FRAMES, gamma=GAMMA, gain=GAIN, lift=1.2, tall=.96)
+render(RID, person, SIZE, FOOT, FRAMES, gamma=GAMMA, gain=GAIN, lift=1.2, tall=.96)
