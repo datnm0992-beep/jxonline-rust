@@ -4,7 +4,7 @@ type: epic
 priority: 2
 parent: 0uix
 deps: []
-owner: datnm0992-beep
+owner:
 github: 67
 ---
 
@@ -14,32 +14,32 @@ github: 67
 
 Trạng thái nhân vật, môn phái và thông báo toàn server chạy đúng như script gốc cần.
 
-Epic này chưa có task con. Người nhận lập kế hoạch: đọc lại hàm gốc, chốt các điểm lệch, rồi tạo các task con.
+## Kế hoạch
 
-Các điểm lệch dưới đây được tìm bằng cách so với bản C++ cũ, không còn trong repo. Mã Rust đã được kiểm tra lại trên `main` tại `ab29b3694`. **Hành vi gốc phải đối chiếu lại với `re/dump/jx_linux_y` trước khi sửa.**
+| Task | Phạm vi | Phụ thuộc |
+|---|---|---|
+| [n4gz](n4gz-ten-nhan-vat-lua.md) | Trả tên nhân vật cho GetName | — |
+| [gt2v](gt2v-tin-toan-may-chu.md) | Phát thông báo đến đúng người chơi | — |
+| [b7wn](b7wn-thong-bao-boss.md) | Báo boss xuất hiện và bị hạ đúng một lần | gt2v |
+| [cr8p](cr8p-phe-va-lich-su-mon-phai.md) | Đổi phe và lưu môn phái gần nhất | — |
+| [j6vf](j6vf-task-tam-theo-phien.md) | Giới hạn biến task tạm trong phiên chơi | — |
+| [w3qm](w3qm-diem-hoi-sinh-tam.md) | Tách điểm đăng nhập và điểm hồi sinh khi chết | — |
 
-Mọi dòng dưới đây ở `bins/gameserver/src/lua_vm.rs`, trừ khi ghi khác:
+Năm task độc lập có thể bắt đầu ngay. Khi sửa lưu trữ, kiểm tra cả role cũ thiếu trường và dữ liệu ghi lại sau thay đổi. Sau khi hoàn tất các task con, chạy lại các test Lua và lưu nạp cùng nhau trước khi đóng epic.
 
-- `GetName` luôn trả "Thiếu hiệp" (`:2656`). 111 file script gọi hàm này.
-- `Msg2SubWorld`, `AddGlobalNews` và `AddGlobalCountNews` đều trỏ tới `cb_msg2player` (`:3222`), nên chỉ người chạy script nhận được.
-- `SetFaction` (`:1672`) không đổi phe khi vào và rời phái.
-- `GetLastFactionNumber` (`:2638`) trả môn phái hiện tại, và `SetLastFactionNumber` là hàm rỗng (`:3302`). Người đã rời phái nhận -1. 31 file script gọi hàm này. Hai hàm này có trong 6.0: `0x08121ff0` và `0x08121f70`.
-- Biến task tạm được lưu xuống DB (`task_temps`, `crates/jx-role/src/schema.rs:211`). Bản cũ không lưu.
-- Chỉ có một `rev_pos` (`crates/jx-role/src/schema.rs:174`) cho cả điểm đăng nhập và điểm hồi sinh khi chết. Thiếu `SetTempRevPos`; 4 file script gọi hàm này. Hàm này không có tên trong `re/dump/lua_functions.txt`.
+## Đối chiếu trên main tại `2168e71`
 
-## Việc cần làm
+- `lua_vm/api/misc.rs` trả “Thiếu hiệp” và suy lịch sử từ phái hiện tại. Bản gốc trả tên hoặc `nil` và lưu riêng môn phái gần nhất.
+- `lua_vm/api/player.rs` chỉ gán phái. Cả hai bản `AddFaction` gọi `GetGurFactionCamp`, `SetCamp` và `SendFactionData`. Khi rời phái, phe chuyển thành 4.
+- `lua_vm/mod.rs` gắn ba hàm thông báo vào `cb_msg2player`. Hai hàm tin toàn cục gọi `BroadcastGlobal`, còn `Msg2SubWorld` đi qua `SendSystemInfo`. Cần xác nhận phạm vi của đường gửi này và nguồn tin boss trong các task tương ứng.
+- `listen/mod.rs` lưu và nạp cả biến tạm. Bản gốc đọc ghi biến tạm trong mảng riêng, còn `KPlayerTask::Save` duyệt cây giá trị lưu.
+- Rust dùng chung `rev_pos`. Bảng Lua có `SetTempRevPos` tại `0x08123ce0`. Bản gốc tách điểm đăng nhập và điểm chết.
 
-- `GetName` trả tên nhân vật.
-- Gửi ba hàm thông báo cho mọi người chơi, và thông báo khi boss xuất hiện hoặc bị hạ nếu script không tự gửi.
-- Đổi phe trong `SetFaction`. Lưu môn phái gần nhất cho hai hàm `LastFactionNumber`, an toàn với role cũ. `8qvh` chỉ xử lý riêng Nga My.
-- Không lưu `task_temps` qua phiên.
-- Tách điểm đăng nhập và điểm hồi sinh khi chết, nếu bản gốc cũng tách.
-
-Hàm gốc: `KPlayer::AddFaction` `0x080c30b0`, `KPlayer::LeaveCurFaction` `0x080c3050`, `LuaAddGlobalNews` `0x081325c0`, `LuaMsgToSubWorld` `0x0811bd10`.
+Các địa chỉ và ca kiểm thử nằm trong từng task. Kế hoạch dựa trên mã máy của `jx_linux_y`, bảng hàm Lua và bản dịch ngược `KPlayer_save.c`. Khi triển khai, kiểm tra lại bằng REA MCP và Ghidra trước khi sửa hành vi.
 
 ## Hoàn thành khi
 
-- [ ] Mỗi hàm Lua ở trên có tác dụng của bản gốc, có test.
+- [ ] Mỗi hàm Lua trong các task con có tác dụng của bản gốc, có test.
 - [ ] Role cũ vẫn nạp được.
 - [ ] Mọi task con đã `done`.
 
