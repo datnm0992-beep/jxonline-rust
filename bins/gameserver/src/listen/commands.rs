@@ -229,6 +229,9 @@ pub(super) fn emit_script_outcome(
     for m in &outcome.messages {
         out.push_str(&format!("msg {}\n", clean_line(m)));
     }
+    if let Some(id) = outcome.ladder_board {
+        out.push_str(&format!("ladder_open {id}\n"));
+    }
     let mut inv_changed = false;
     for &gold_id in &outcome.gold_items {
         if gold_id <= 0 {

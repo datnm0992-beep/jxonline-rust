@@ -28,3 +28,9 @@ Danh vọng (`AddRepute`, `GetRepute`) và bảng xếp hạng đã có: lệnh 
 ## Ngoài phạm vi
 
 Thêm loại bảng xếp hạng mới.
+
+## Đặc tả của dự án và kiểm thử
+
+`ShowLadder(id)` nhận ID từ 1 đến 25 theo giao thức `ladder` của dự án. Hàm trả 1 khi ghi nhận yêu cầu mở bảng và trả 0 với tham số không hợp lệ. Client chọn bảng theo ID và dùng lại đường truy vấn hiện có.
+
+Test Lua dùng script giả lập và chạy độc lập với dữ liệu game. Giữ task mở cho đến khi thử trong game và chạy đạt bộ test server đầy đủ. Đặc tả này không xác nhận tương thích với script gốc.

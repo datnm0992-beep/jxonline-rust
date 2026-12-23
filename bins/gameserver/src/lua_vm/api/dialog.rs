@@ -176,6 +176,17 @@ lua_cb!(cb_add_note, |ctx, lib, l| {
     0
 });
 
+lua_cb!(cb_show_ladder, |ctx, lib, l| {
+    let mut is_integer = 0;
+    let id = (lib.tointegerx)(l, 1, &mut is_integer);
+    let valid = is_integer != 0 && (1..=jx_role::LADDER_COUNT as i64).contains(&id);
+    if valid {
+        ctx.outcome.ladder_board = Some(id as usize);
+    }
+    (lib.pushinteger)(l, i64::from(valid));
+    1
+});
+
 lua_cb!(cb_msg2player, |ctx, lib, l| {
     if let Some(msg) = read_str(lib, l, 1) {
         if !msg.trim().is_empty() {

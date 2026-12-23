@@ -2,6 +2,27 @@ use super::*;
 use std::path::Path;
 
 #[test]
+fn cxxc_ladder_validates_board_ids_in_lua() {
+    let root = DataRoot::open(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cxxc")).unwrap();
+    let tables = PlayerTables::load(&root);
+    let mut player = ScriptPlayerView {
+        team: ScriptTeamView::default(),
+        world: 1,
+        x: 0,
+        y: 0,
+        stats: CharacterStats::new_wood(&tables),
+    };
+    for (entry, expected) in [("valid", Some(jx_role::LADDER_COUNT)), ("invalid", None)] {
+        let result = run_script(&root, &tables, &HashMap::new(), "ladder.lua", entry, &mut player);
+        let outcome = match result {
+            Err(e) if e.contains("cannot load Lua") => return,
+            other => other.unwrap(),
+        };
+        assert_eq!(outcome.ladder_board, expected);
+    }
+}
+
+#[test]
 fn team_view_values_match_spec_r9() {
     let none = ScriptTeamView::default();
     assert_eq!((none.size(), none.member(1)), (0, 0));
