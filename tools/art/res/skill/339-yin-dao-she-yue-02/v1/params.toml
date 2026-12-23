@@ -1,0 +1,10 @@
+note = "First version."
+
+[params]
+size = 1.0         # the size of the original; do not change it, the collision stays the same
+glow = 0.0         # light around the body
+fire = 0.0         # amount of light and smoke
+brightness = 1.0   # body colour strength
+fire_colors = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+glow_colors = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+ember_color = [0.0, 0.0, 0.0]

@@ -21,4 +21,4 @@ Request: more detail, same size as the original, so that the picture matches the
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
 | v1 | 2026-12-23 | Own model: four kinds of stars with six arms and side needles, each one turns and sways; fine grains between them; 40 frames as before | make it more like a flower, rounded |
-| v2 | 2026-12-23 | Round snow flowers instead of stars: six petals, plum flower, double flower, eight petals; in the air they look at the viewer | waiting |
+| v2 | 2026-12-23 | Round snow flowers instead of stars: six petals, plum flower, double flower, eight petals; in the air they look at the viewer | approved |

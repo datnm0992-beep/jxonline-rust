@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 type: task
 priority: 3
 parent: ygzd
@@ -29,8 +29,8 @@ Skill 336 từ cấp 10 gọi skill 382 (hoa sen) khi trúng mục tiêu.
 ## Hoàn thành khi
 
 - [x] Kích thước, vị trí trên đất và số hướng giống hình gốc.
-- [ ] `cargo test -p client new_res` đạt.
-- [ ] Người dùng đã so sánh hình cũ và mới, và đồng ý.
+- [x] `cargo test -p client new_res` đạt.
+- [x] Người dùng đã so sánh hình cũ và mới, và đồng ý.
 
 ## Ngoài phạm vi
 

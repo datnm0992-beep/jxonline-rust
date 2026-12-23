@@ -1,0 +1,5 @@
+file	Spr/skill/tm/352-bz-zi-se-xian-jing@2x.spr	v1/sprite.spr
+cell	settings/Missles.txt	MissleId	162	AnimFile2	\Spr\skill\tm\352-bz-zi-se-xian-jing@2x.spr
+cell	settings/Missles.txt	MissleId	162	AnimFile3	\Spr\skill\tm\352-bz-zi-se-xian-jing@2x.spr
+cell	settings/Missles.txt	MissleId	162	AnimFileInfo2	"27,1,1"
+cell	settings/Missles.txt	MissleId	162	AnimFileInfo3	"27,1,1"

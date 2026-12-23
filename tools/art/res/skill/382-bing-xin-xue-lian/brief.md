@@ -21,4 +21,4 @@ Request: the lotus that skill 336 makes from level 10 when a blade hits must fit
 
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
-| v1 | 2026-12-23 | Own model: 29 petals in four rings with veins and pale edges, stamens, light in the heart; each petal breaks from its tip into round snow | waiting |
+| v1 | 2026-12-23 | Own model: 29 petals in four rings with veins and pale edges, stamens, light in the heart; each petal breaks from its tip into round snow | approved |

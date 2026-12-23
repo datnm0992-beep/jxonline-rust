@@ -1,0 +1,25 @@
+id = "302"
+name = "Bạo Vũ Lê Hoa"
+active = "v1"   # change it with: art use 302 v1
+
+[target]
+table = "settings/Missles.txt"
+key_col = "MissleId"
+key = "96"
+
+[original]   # the row before the upgrade; "art use 302 old" writes it back
+AnimFile2 = '\spr\skill\唐门\tm_07_小李飞刀.spr'
+AnimFileInfo2 = '"90,1,1"'
+
+[install]
+file = "Spr/skill/tang-men/302-xiao-li-fei-dao@2x.spr"
+[install.cells]
+AnimFile2 = '\Spr\skill\tang-men\302-xiao-li-fei-dao@2x.spr'
+AnimFileInfo2 = '"{total},{dirs},1"'
+
+[sprite]   # canvas and ref are in sprite pixels
+canvas = 280
+ref = [138, 196]
+density = 2
+dirs = 1
+frames = 24

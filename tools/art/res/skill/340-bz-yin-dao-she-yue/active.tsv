@@ -1,0 +1,3 @@
+file	Spr/skill/tm/340-bz-yin-dao-she-yue@2x.spr	v1/sprite.spr
+cell	settings/Missles.txt	MissleId	150	AnimFile2	\Spr\skill\tm\340-bz-yin-dao-she-yue@2x.spr
+cell	settings/Missles.txt	MissleId	150	AnimFileInfo2	"16,1,1"

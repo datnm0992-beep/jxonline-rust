@@ -1,0 +1,29 @@
+id = "352"
+name = "Loạn Hoàn Kích"
+active = "v1"   # change it with: art use 352 v1
+
+[target]
+table = "settings/Missles.txt"
+key_col = "MissleId"
+key = "162"
+
+[original]   # the row before the upgrade; "art use 352 old" writes it back
+AnimFile2 = '\spr\skill\tm\bz_紫色陷阱.spr'
+AnimFile3 = '\spr\skill\tm\bz_紫色陷阱.spr'
+AnimFileInfo2 = '"27,1,1"'
+AnimFileInfo3 = '"27,1,1"'
+
+[install]
+file = "Spr/skill/tm/352-bz-zi-se-xian-jing@2x.spr"
+[install.cells]
+AnimFile2 = '\Spr\skill\tm\352-bz-zi-se-xian-jing@2x.spr'
+AnimFile3 = '\Spr\skill\tm\352-bz-zi-se-xian-jing@2x.spr'
+AnimFileInfo2 = '"{total},{dirs},1"'
+AnimFileInfo3 = '"{total},{dirs},1"'
+
+[sprite]   # canvas and ref are in sprite pixels
+canvas = 800
+ref = [418, 560]
+density = 2
+dirs = 1
+frames = 27

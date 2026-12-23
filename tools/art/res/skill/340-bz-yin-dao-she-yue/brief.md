@@ -1,0 +1,23 @@
+# 340 Ngân Đao Xạ Nguyệt (Đường Môn)
+
+Request: more detail, same size as the original, so that the picture matches the collision.
+
+## Soul (must stay)
+
+- The golden seal stands up, golden sabres fall from the sky and the sides into it.
+- It breaks into sparks, and rings of light open.
+
+## Weak points to improve
+
+- Flat sabres in one colour, square sparks.
+
+## Must not change
+
+- Size and place on the ground, flight path, damage, missile count and sounds.
+- 16 frames: they spread over the life of the missile.
+
+## History
+
+| Version | Date | What changed | User's verdict |
+|---|---|---|---|
+| v1 | 2026-12-23 | The moon seal of 339 in gold, 17 sabres with groove, guard and ring, light behind them, sparks where they hit; three rings | waiting |

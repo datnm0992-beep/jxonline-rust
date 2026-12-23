@@ -1,0 +1,25 @@
+id = "301"
+name = "Truy Tinh Trục Điện"
+active = "v1"   # change it with: art use 301 v1
+
+[target]
+table = "settings/Missles.txt"
+key_col = "MissleId"
+key = "126"
+
+[original]   # the row before the upgrade; "art use 301 old" writes it back
+AnimFile2 = '\spr\skill\补充\远程攻击.spr'
+AnimFileInfo2 = '"16,16,1"'
+
+[install]
+file = "Spr/skill/bu-chong/301-yuan-cheng-gong-ji@2x.spr"
+[install.cells]
+AnimFile2 = '\Spr\skill\bu-chong\301-yuan-cheng-gong-ji@2x.spr'
+AnimFileInfo2 = '"{total},{dirs},1"'
+
+[sprite]   # canvas and ref are in sprite pixels
+canvas = 320
+ref = [164, 196]
+density = 2
+dirs = 16
+frames = 8

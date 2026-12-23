@@ -1,0 +1,25 @@
+id = "340"
+name = "Ngân Đao Xạ Nguyệt"
+active = "v1"   # change it with: art use 340 v1
+
+[target]
+table = "settings/Missles.txt"
+key_col = "MissleId"
+key = "150"
+
+[original]   # the row before the upgrade; "art use 340 old" writes it back
+AnimFile2 = '\spr\skill\tm\bz_银刀射月.spr'
+AnimFileInfo2 = '"16,1,1"'
+
+[install]
+file = "Spr/skill/tm/340-bz-yin-dao-she-yue@2x.spr"
+[install.cells]
+AnimFile2 = '\Spr\skill\tm\340-bz-yin-dao-she-yue@2x.spr'
+AnimFileInfo2 = '"{total},{dirs},1"'
+
+[sprite]   # canvas and ref are in sprite pixels
+canvas = 800
+ref = [404, 620]
+density = 2
+dirs = 1
+frames = 16

@@ -22,4 +22,4 @@ Request: more detail, same size as the original, so that the picture matches the
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
 | v1 | 2026-12-23 | Own model: a six sided crystal with flat faces, edges and breaks, splinters at the end, small snow stars and thin mist; 12 frames for each direction | round snow, and the lotus is missing |
-| v2 | 2026-12-23 | All snow is round; no small stars. The lotus of level 10 and higher is skill 382, in its own folder | waiting |
+| v2 | 2026-12-23 | All snow is round; no small stars. The lotus of level 10 and higher is skill 382, in its own folder | approved |

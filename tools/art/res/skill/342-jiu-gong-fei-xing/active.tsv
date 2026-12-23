@@ -1,0 +1,5 @@
+file	Spr/skill/tm/342-jiu-gong-fei-xing@2x.spr	v1/sprite.spr
+cell	settings/Missles.txt	MissleId	152	AnimFile2	\Spr\skill\tm\342-jiu-gong-fei-xing@2x.spr
+cell	settings/Missles.txt	MissleId	152	AnimFile4	\Spr\skill\tm\342-jiu-gong-fei-xing@2x.spr
+cell	settings/Missles.txt	MissleId	152	AnimFileInfo2	"8,1,1"
+cell	settings/Missles.txt	MissleId	152	AnimFileInfo4	"8,1,1"

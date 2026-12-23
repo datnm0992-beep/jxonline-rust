@@ -1,0 +1,29 @@
+id = "342"
+name = "Cửu Cung Phi Tinh"
+active = "v1"   # change it with: art use 342 v1
+
+[target]
+table = "settings/Missles.txt"
+key_col = "MissleId"
+key = "152"
+
+[original]   # the row before the upgrade; "art use 342 old" writes it back
+AnimFile2 = '\spr\skill\tm\九宫飞星.spr'
+AnimFile4 = '\spr\skill\tm\九宫飞星.spr'
+AnimFileInfo2 = '"8,1,1"'
+AnimFileInfo4 = '"8,1,1"'
+
+[install]
+file = "Spr/skill/tm/342-jiu-gong-fei-xing@2x.spr"
+[install.cells]
+AnimFile2 = '\Spr\skill\tm\342-jiu-gong-fei-xing@2x.spr'
+AnimFile4 = '\Spr\skill\tm\342-jiu-gong-fei-xing@2x.spr'
+AnimFileInfo2 = '"{total},{dirs},1"'
+AnimFileInfo4 = '"{total},{dirs},1"'
+
+[sprite]   # canvas and ref are in sprite pixels
+canvas = 400
+ref = [202, 274]
+density = 2
+dirs = 1
+frames = 8

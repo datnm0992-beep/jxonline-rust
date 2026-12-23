@@ -1,0 +1,22 @@
+# 302 Bạo Vũ Lê Hoa (Đường Môn)
+
+Request: more detail, same size as the original, so that the picture matches the collision.
+
+## Soul (must stay)
+
+- A star of curved ivory blades that turns in the air, with a warm white glow.
+
+## Weak points to improve
+
+- The blades are a few pixels and hardly turn.
+
+## Must not change
+
+- Size and place on the ground, flight path, damage, missile count and sounds.
+- From level 10 it throws the knives of skill 301.
+
+## History
+
+| Version | Date | What changed | User's verdict |
+|---|---|---|---|
+| v1 | 2026-12-23 | Six sickle blades with a groove and a bright edge, a bronze hub, light behind the points, white pear petals; 24 frames instead of 16 | waiting |
