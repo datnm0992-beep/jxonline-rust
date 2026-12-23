@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 type: task
 priority: 3
 parent: ygzd
@@ -31,7 +31,7 @@ owner: hukadev
 
 - [x] Kích thước, vị trí trên đất và số hướng giống hình gốc.
 - [x] `cargo test -p client new_res` đạt.
-- [ ] Người dùng đã so sánh hình cũ và mới, và đồng ý.
+- [x] Người dùng đã so sánh hình cũ và mới, và đồng ý.
 
 ## Ngoài phạm vi
 

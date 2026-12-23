@@ -23,4 +23,4 @@ Request: as much detail as possible, but keep the soul of the old art.
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
 | v1 | 2026-12-23 | New dragon: scales, belly plates, crest, mane, horns, whiskers, teeth, four legs with claws, 10 frames for each direction | "look good" |
-| v2 | 2026-12-23 | Same dragon at the size and height of the original, because the collision range does not change (v1 was about a third too large) | waiting |
+| v2 | 2026-12-23 | Same dragon at the size and height of the original, because the collision range does not change (v1 was about a third too large) | approved |

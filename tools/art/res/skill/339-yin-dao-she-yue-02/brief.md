@@ -19,4 +19,4 @@ Request: more detail, same size as the original, so that the picture matches the
 
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
-| v1 | 2026-12-23 | Own seal: crescent moon, stars, clouds and a sabre in a ring; drawn with clean thin lines; a soft wave of shadow at the edge | waiting |
+| v1 | 2026-12-23 | Own seal: crescent moon, stars, clouds and a sabre in a ring; drawn with clean thin lines; a soft wave of shadow at the edge | approved |

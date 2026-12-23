@@ -19,4 +19,4 @@ Request: more detail, same size as the original, so that the picture matches the
 
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
-| v1 | 2026-12-23 | Ring with nine points and three curved spokes that turns, with sparks | waiting |
+| v1 | 2026-12-23 | Ring with nine points and three curved spokes that turns, with sparks | approved |
