@@ -2685,8 +2685,8 @@ fn eval_cubic_bezier(p0: Vec2, c1: Vec2, c2: Vec2, p3: Vec2, u: f32) -> (Vec2, V
     (pos, tan)
 }
 
-/// Pixels per logical pixel of an effect sprite. A `@2x` file has twice the pixels on the same area.
-fn spr_density(spr_path: &str) -> f32 {
+/// Pixels per logical pixel of a sprite. A `@2x` file has twice the pixels on the same area.
+pub(crate) fn spr_density(spr_path: &str) -> f32 {
     if spr_path.to_ascii_lowercase().ends_with("@2x.spr") { 2.0 } else { 1.0 }
 }
 

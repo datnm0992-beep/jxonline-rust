@@ -1,1 +1,7 @@
-file	Spr/npcres/passerby/passerby181/passerby181_st.spr	v1/sprite.spr
+file	Spr/npcres/passerby/passerby181/li-guan-st@2x.spr	v2/sprite.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby181	FightStand	li-guan-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby181	NormalStand1	li-guan-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby181	SitDown	li-guan-st@2x.spr
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby181	FightStand	"512,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby181	NormalStand1	"512,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby181	SitDown	"512,8,80"

@@ -37,7 +37,8 @@ assert len(I) == N, f'{len(I)} frames in {src}, it must be {N}'
 g = np.random.default_rng(1)
 px = np.concatenate([i[i[..., 3] > 8] for i in I]).astype(np.float32)
 assert len(px), 'all frames are empty'
-w = px[:, 3] / px[:, 3].sum(dtype=np.float64)
+_, same, count = np.unique((px[:, :3].astype(int) >> 3) @ (1024, 32, 1), return_inverse=True, return_counts=True)
+w = px[:, 3] / np.sqrt(count[same])   # a small area, such as a belt, must keep its colour next to a large shadow
 X = px[g.choice(len(px), 40000, p=w / w.sum()), :3]
 C = X[g.choice(len(X), 256, False)].copy()
 

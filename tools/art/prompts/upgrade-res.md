@@ -59,14 +59,14 @@ The user compares old and new in `tools/art/art see`, so images and long text in
 - An SPR file has one palette of 256 colours, and an alpha value for each run of pixels. `lib/pack.py` makes it.
 - The game draws with normal alpha, not additive. A glow must be in the sprite itself.
 - The animation runs at 18 frames per second. The last frame must lead into the first one: use `ph=TAU*f/NF`.
-- A file name that ends in `@2x.spr` has double density. Only skill effects can use it (`spr_density` in `bins/client/src/jx_features.rs`).
+- A file name that ends in `@2x.spr` has double density. Skill effects and NPCs can use it (`spr_density` in `bins/client/src/jx_features.rs`).
 
 ## NPCs, buildings, items and characters
 
 - **Names:** write every name that we make (folder, ID, script, path of a new sprite) as the pinyin of the original Chinese name, without tone marks, in lower case, one word for each character, with `-` between words: 丐帮 is `gai-bang`, 石狮大右 is `shi-shi-da-you`, 杉树/2 is `shan-shu-2`. Do not translate the name and do not repeat words. `lib/pinyin.tsv` holds the characters. The Vietnamese name goes in `name` in `res.toml`. Chinese stays only where it is the address of an original file in the game data (`[install] file`, `[original]`, `active.tsv`).
 - `new-file` puts the new sprite in the place of the original file, for each map, NPC or item that uses it.
-- The size, center, frame count and frame order must stay as in the original. The tool checks the size and the count.
-- These sprites have normal density: the client draws 2x only for skill effects. More detail here means better drawing in the same pixels.
+- An NPC needs twice the pixels: at the original size there is no room for more detail. Give it more frames too. Use `tools/art/res/npcres/li-guan-st/res.toml` as the example: `as` names the new `@2x.spr` file, and `[[install.tables]]` puts the file and its frame count in the NPC tables. The client plays only the first standing action, so put the gestures in the same loop.
+- **Map pieces, items and interface:** the size, center, frame count and frame order must stay as in the original. The tool checks the size and the count. They have normal density, so more detail means better drawing in the same pixels.
 - **NPC:** 8 directions, one file for each action, in `Spr/npcres/`. Upgrade all actions of one NPC together, or it changes its look when it moves.
 - **Old look:** an old town needs old things: worn stone, dirty plaster, dark wood, moss, uneven edges. Nothing clean, shiny or new, and no new colours. `lib/build3d.py` has such materials.
 - **Same tone:** compare the mean colour and the contrast with the original, and set `tone` and `gamma` of `shot()` until they are close.

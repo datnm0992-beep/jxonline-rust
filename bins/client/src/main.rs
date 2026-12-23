@@ -3742,10 +3742,15 @@ fn apply_spr_frame(
     if sprite.image != img {
         sprite.image = img;
     }
+    let density = jx_features::spr_density(path);
+    let size = (density != 1.0).then(|| Vec2::new(f.width as f32, f.height as f32) / density);
+    if sprite.custom_size != size {
+        sprite.custom_size = size;
+    }
     let (cx, cy) = spr.ref_spot();
     tf.translation = Vec3::new(
-        (f.offset_x as i32 - cx) as f32,
-        -((f.offset_y as i32 - cy) as f32),
+        (f.offset_x as i32 - cx) as f32 / density,
+        -((f.offset_y as i32 - cy) as f32) / density,
         local_z,
     );
     *vis = Visibility::Inherited;
@@ -4133,7 +4138,7 @@ fn show_npcs(
                     let spr = files.spr(&a.path)?;
                     let (_, cy) = spr.ref_spot();
                     let f0 = spr.frame((n.cur_frame.max(0) as usize) % spr.frames.len().max(1))?;
-                    Some(((cy - f0.offset_y as i32) as f32 + 12.0).clamp(55.0, 95.0))
+                    Some(((cy - f0.offset_y as i32) as f32 / jx_features::spr_density(&a.path) + 12.0).clamp(55.0, 95.0))
                 })
                 .unwrap_or(75.0);
             let phase = ((n.x.wrapping_mul(31) ^ n.y.wrapping_mul(17)) as u32 % 100) as f32 * 0.02;

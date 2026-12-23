@@ -188,4 +188,22 @@ mod tests {
         assert_eq!((new.1, new.2), (16, 160));
         assert!(new.0.ends_with("@2x.spr"), "{}", new.0);
     }
+
+    #[test]
+    fn npc_li_guan_gets_the_new_sprite() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/client");
+        if !root.is_dir() {
+            return;
+        }
+        let load = |f: &Files| {
+            let a = crate::npcres::NpcTables::load(f).stand_anim(377).expect("template 377");
+            let s = f.spr(&a.path).expect("standing sprite");
+            (a.path, a.dirs, s.frames.len(), a.frame_secs)
+        };
+        let old = load(&Files::scan_with_pak(&root, None));
+        let new = load(&Files::scan_with_pak(&root, None).with_new_res(NewRes::load(Path::new(RES))));
+        assert_eq!((old.1, old.2, old.3), (8, 152, 0.08));
+        assert_eq!((new.1, new.2, new.3), (8, 512, 0.08));
+        assert!(new.0.ends_with("@2x.spr"), "{}", new.0);
+    }
 }

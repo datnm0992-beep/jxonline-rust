@@ -71,8 +71,10 @@ def activate(r, v):   # active.tsv is what the client reads
     p = r.dir / 'active.tsv'
     if v == 'old': p.unlink(missing_ok=True); return
     if not (r.ver(v) / 'sprite.spr').exists(): die(f'{r.id} {v} is not built; run: art build {r.id} {v}')
-    rows = [('file', r.c['install']['file'], f'{v}/sprite.spr')]
+    rows = [('file', r.c['install'].get('as', r.c['install']['file']), f'{v}/sprite.spr')]
     if not r.file: t = r.c['target']; rows += [('cell', t['table'], t['key_col'], t['key'], k, x) for k, x in r.cells(v).items()]
+    sp = r.sprite(v)   # an NPC with a new file name and frame count needs its table rows too
+    for t in r.c['install'].get('tables', []): rows += [('cell', t['table'], t['key_col'], t['key'], k, x.format(total=sp['dirs'] * sp['frames'], dirs=sp['dirs'], interval=sp['interval'])) for k, x in t['cells'].items()]
     p.write_text(''.join('\t'.join(x) + '\n' for x in rows), encoding='utf-8')
 
 # ---------- sprite preview ----------
@@ -129,7 +131,7 @@ def build(r, v, test=False):
 def pack(r, v, src, spr, n, dirs):
     bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender'); sp = r.sprite(v); w, h = sp.get('size', [sp['canvas']] * 2); c = sp.get('center', sp['ref'])
     job = dict(w=w, h=h, cx=c[0], cy=c[1], n=n, dirs=sp.get('header_dirs', dirs) if n == sp['dirs'] * sp['frames'] else dirs, interval=sp.get('interval', 50), margin=not r.file)
-    if r.file and n == sp['dirs'] * sp['frames']:   # the client ignores the offset of fixed map pieces, so their boxes must stay
+    if r.file and 'as' not in r.c['install'] and n == sp['dirs'] * sp['frames']:   # the client ignores the offset of fixed map pieces, so their boxes must stay
         s = load(original(r)); cx, cy = s['ref']; fs = [s['frame'](i) for i in range(s['n'])]
         job |= dict(boxes=[[f[2] + cx, f[3] + cy, f[2] + cx + f[0], f[3] + cy + f[1]] for f in fs], fixed=r.c['install']['file'].startswith('游戏资源/'))
     q = subprocess.run([bl, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(ROOT / 'lib/pack.py'), '--', str(spr), str(src), json.dumps(job)], capture_output=True, text=True)

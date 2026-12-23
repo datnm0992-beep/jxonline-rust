@@ -1,18 +1,31 @@
 id = "li-guan-st"
-name = "Lễ Quan (đứng yên)"
-kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
-active = "v1"   # change it with: art use li-guan-st v1
+name = "Lễ Quan"
+kind = "file"    # compared with the original file below
+active = "v2"   # change it with: art use li-guan-st v2
 
-[install]   # the address of the original file in the game data; the map and table files use this exact name
-file = "Spr/npcres/passerby/passerby181/passerby181_st.spr"
+[install]
+file = "Spr/npcres/passerby/passerby181/passerby181_st.spr"   # the original
+as = "Spr/npcres/passerby/passerby181/li-guan-st@2x.spr"      # the new sprite has its own name; @2x means twice the pixels on the same area
 
-[sprite]   # the game needs the same size, center, frame count and frame order as the original
-canvas = 71
-size = [51, 71]
-center = [12, 64]
-ref = [12, 64]
-density = 1
+[[install.tables]]   # the NPC tables must name the new file and its frames
+table = "settings/npcres/普通npc资源.txt"
+key_col = "NpcList"
+key = "passerby181"
+cells = { FightStand = "li-guan-st@2x.spr", NormalStand1 = "li-guan-st@2x.spr", SitDown = "li-guan-st@2x.spr" }
+
+[[install.tables]]
+table = "settings/npcres/普通npc资源信息.txt"
+key_col = "NpcList"
+key = "passerby181"
+cells = { FightStand = '"{total},{dirs},{interval}"', NormalStand1 = '"{total},{dirs},{interval}"', SitDown = '"{total},{dirs},{interval}"' }
+
+[sprite]   # canvas, size, center and ref are in sprite pixels
+canvas = 160
+size = [144, 160]
+center = [48, 140]
+ref = [48, 140]
+density = 2
 dirs = 8
 header_dirs = 8
-frames = 19
+frames = 64
 interval = 80

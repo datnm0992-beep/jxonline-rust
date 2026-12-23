@@ -16,12 +16,15 @@ Lễ Quan (`passerby181`) đứng giữa sân gạch. Đây là NPC làm thử �
 ## Việc cần làm
 
 - Dựng mô hình riêng trong `tools/art/res/npcres/li-guan.py`, không dùng pixel của hình gốc.
-- Hai file: `passerby181_st.spr` (đứng yên, 19 khung hình) và `passerby181_pst.spr` (cử chỉ, 21 khung hình), mỗi file 8 hướng.
-- Giữ nét cũ: áo gấm xanh lá, tạp dề xanh đậm, thắt lưng màu kem, mũ đen. Tông màu trung bình gần với hình gốc.
+- Giữ nét cũ: ngực rộng, eo hẹp, áo gấm xanh lá, tạp dề xanh đậm rủ nếp và hở hai bên, mũ mềm có đuôi cong, mặt không râu, một tay chống hông. Màu trầm, vải cũ, gấu áo bẩn.
+- Độ phân giải gấp đôi (`@2x`), 8 hướng, mỗi hướng 64 khung hình thay cho 19: thở, chống hông, nhìn sang bên, chớp mắt, vải và tóc lay động.
+- Client vẽ được sprite `@2x` cho NPC. Khi không bật `JX_NEW_RES`, hình gốc không đổi.
+
+Client chỉ phát động tác đứng thứ nhất, nên cử chỉ chống hông nằm trong cùng một file với động tác đứng.
 
 ## Hoàn thành khi
 
-- [x] Kích thước, điểm đặt chân, số hướng và số khung hình giống hình gốc.
+- [x] Điểm đặt chân, chiều cao và số hướng giống hình gốc.
 - [x] `cargo test -p client new_res` đạt.
 - [ ] Người dùng đã so sánh hình cũ và mới, và đồng ý.
 
