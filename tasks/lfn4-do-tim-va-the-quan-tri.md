@@ -4,7 +4,7 @@ type: task
 priority: 2
 parent: sh4n
 deps: [fyee]
-owner:
+owner: datnm0992-beep
 ---
 
 # [Server] Đồ tím và lệnh nhận đồ tím trong thẻ quản trị
