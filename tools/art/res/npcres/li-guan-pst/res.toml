@@ -1,0 +1,18 @@
+id = "li-guan-pst"
+name = "Lễ Quan (cử chỉ)"
+kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
+active = "v1"   # change it with: art use li-guan-pst v1
+
+[install]   # the address of the original file in the game data; the map and table files use this exact name
+file = "Spr/npcres/passerby/passerby181/passerby181_pst.spr"
+
+[sprite]   # the game needs the same size, center, frame count and frame order as the original
+canvas = 71
+size = [62, 71]
+center = [18, 64]
+ref = [18, 64]
+density = 1
+dirs = 8
+header_dirs = 8
+frames = 21
+interval = 80
