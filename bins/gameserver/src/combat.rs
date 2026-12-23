@@ -1767,10 +1767,88 @@ pub fn damage_roll(min_dmg: i32, max_dmg: i32, seed: u64) -> i32 {
     lo + (z % span) as i32
 }
 
+pub const SKILL_CELL_SIZE: i32 = 32;
+
+pub fn in_skill_cells(center: (i32, i32), target: (i32, i32), range: i32) -> bool {
+    let cell = |x: i32| x.div_euclid(SKILL_CELL_SIZE);
+    let range = range.max(0) as u32;
+    cell(center.0).abs_diff(cell(target.0)) <= range
+        && cell(center.1).abs_diff(cell(target.1)) <= range
+}
+
+/// Intersect the flight segment with the target cell and its surrounding cells.
+pub fn crosses_skill_cells(start: (f64, f64), end: (f64, f64), target: (i32, i32), range: i32) -> bool {
+    let size = f64::from(SKILL_CELL_SIZE);
+    let range = f64::from(range.max(0));
+    let mut enter: f64 = 0.0;
+    let mut exit: f64 = 1.0;
+    for (from, to, coord) in [(start.0, end.0, target.0), (start.1, end.1, target.1)] {
+        let cell = f64::from(coord.div_euclid(SKILL_CELL_SIZE));
+        let low = (cell - range) * size;
+        let high = (cell + range + 1.0) * size;
+        let delta = to - from;
+        if delta == 0.0 {
+            if from < low || from >= high {
+                return false;
+            }
+        } else {
+            let a = (low - from) / delta;
+            let b = (high - from) / delta;
+            enter = enter.max(a.min(b));
+            exit = exit.min(a.max(b));
+        }
+    }
+    if enter < exit {
+        return true;
+    }
+    if enter != exit {
+        return false;
+    }
+    let point = |a: f64, b: f64| (a + (b - a) * enter).floor() as i32;
+    in_skill_cells(target, (point(start.0, end.0), point(start.1, end.1)), range as i32)
+}
+
 pub fn scene_dist(ax: i32, ay: i32, bx: i32, by: i32) -> f64 {
     let dx = (ax - bx) as f64;
     let dy = (ay - by) as f64;
     (dx * dx + dy * dy).sqrt()
+}
+
+#[cfg(test)]
+mod skill_cell_tests {
+    use super::*;
+
+    #[test]
+    fn cell_range_85l6_counts_the_full_square() {
+        let center = (-1, 31);
+        for range in 0..=4 {
+            let mut hits = 0;
+            for dx in -5..=5 {
+                for dy in -5..=5 {
+                    let target = (center.0 + dx * SKILL_CELL_SIZE, center.1 + dy * SKILL_CELL_SIZE);
+                    hits += i32::from(in_skill_cells(center, target, range));
+                }
+            }
+            assert_eq!(hits, (2 * range + 1).pow(2));
+        }
+        assert!(in_skill_cells((-32, 0), (-1, 31), 0));
+        assert!(!in_skill_cells((-1, 31), (0, 31), 0));
+        assert!(in_skill_cells((0, 0), (63, 63), 1));
+        assert!(!in_skill_cells((0, 0), (64, 63), 1));
+    }
+
+    #[test]
+    fn cell_range_85l6_swept_projectile_respects_cell_edges() {
+        let target = (0, 0);
+        assert!(crosses_skill_cells((-100.0, 15.0), (100.0, 15.0), target, 0));
+        assert!(crosses_skill_cells((100.0, 15.0), (-100.0, 15.0), target, 0));
+        assert!(!crosses_skill_cells((-100.0, 32.0), (100.0, 32.0), target, 0));
+        assert!(crosses_skill_cells((-100.0, 32.0), (100.0, 32.0), target, 1));
+        assert!(crosses_skill_cells((-10.0, -10.0), (0.0, 0.0), target, 0));
+        assert!(!crosses_skill_cells((40.0, 40.0), (32.0, 32.0), target, 0));
+        assert!(crosses_skill_cells((4.0, 4.0), (4.0, 4.0), target, 0));
+        assert!(!crosses_skill_cells((-4.0, 4.0), (-4.0, 4.0), target, 0));
+    }
 }
 
 fn walkable(obstacles: &HashMap<(i32, i32, i32), Obstacles>, world: i32, x: i32, y: i32) -> bool {

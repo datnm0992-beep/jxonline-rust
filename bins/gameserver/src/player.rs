@@ -236,12 +236,6 @@ pub fn cold_time_from_add_cold_damage_v(v: i32) -> u64 {
     }
 }
 
-/// `KMissle::GetNpcSearcher` (`0x0808bb00`) + `KRegionSearcher::GetNextNpcRound` (`0x0810a4c0`):
-/// circle radius is `nRange` cells (`dx*dx + dy*dy <= nRange*nRange`), where 1 cell = 32 scene px.
-pub fn cell_range_to_scene_px(range_cells: i32) -> f64 {
-    range_cells.max(0) as f64 * 32.0
-}
-
 impl SkillDef {
     pub fn check_weapon(&self, equipped_weapon_code: i32) -> Result<(), &'static str> {
         if self.eqt_limit == -2 || self.eqt_limit == equipped_weapon_code {
@@ -309,18 +303,15 @@ impl SkillDef {
         out
     }
 
-    /// Missile damage radius from `Missles.txt` (`KMissle::GetNpcSearcher` `0x0808bb00` +
-    /// `KRegionSearcher::GetNextNpcRound` `0x0810a4c0`: `nRange` cells at 32px/cell).
-    pub fn aoe_radius(&self) -> f64 {
+    /// Area damage range in grid cells. Zero disables direct splash.
+    pub fn aoe_cells(&self) -> i32 {
         if self.is_passive() || self.is_buff_or_heal() {
-            return 0.0;
+            return 0;
         }
-        if self.missle_dmg_range > 1 {
-            cell_range_to_scene_px(self.missle_dmg_range)
-        } else if self.missle_is_range_dmg {
-            32.0
+        if self.missle_dmg_range > 1 || self.missle_is_range_dmg {
+            self.missle_dmg_range.max(1)
         } else {
-            0.0
+            0
         }
     }
 
@@ -4925,7 +4916,7 @@ mod tests {
         assert_eq!(dusha.missle_dmg_range, 1);
         assert!(!dusha.missle_is_range_dmg);
         assert!(dusha.missle_col_vanish);
-        assert_eq!(dusha.aoe_radius(), 0.0, "Độc Sa Chưởng is single-target");
+        assert_eq!(dusha.aoe_cells(), 0, "Độc Sa Chưởng is single-target");
 
         let u_minh = tables.skills.get(&68).expect("skill 68 U Minh Khô Lâu");
         assert_eq!(u_minh.missle_dmg_range, 1);
@@ -4935,7 +4926,7 @@ mod tests {
         assert_eq!(chu_cap.missle_dmg_range, 2);
         assert!(chu_cap.missle_is_range_dmg);
         assert_eq!(chu_cap.child_skill_num, 2);
-        assert!(chu_cap.aoe_radius() > 0.0, "Chu Cáp Thanh Minh has DmgRange=2 & IsRangeDmg=true in SHXT 2006");
+        assert!(chu_cap.aoe_cells() > 0, "Chu Cáp Thanh Minh has DmgRange=2 & IsRangeDmg=true in SHXT 2006");
     }
 
     #[test]
@@ -5964,31 +5955,6 @@ mod tests {
         }
         assert_eq!(expected_inner, vec![8, 17, 27, 37]);
         assert_eq!(expected_outer, vec![46, 71, 81, 91]);
-    }
-
-    #[test]
-    fn cell_range_to_scene_px_matches_get_next_npc_round_oqhc() {
-        // KMissle::GetNpcSearcher (0x0808bb00) + KRegionSearcher::GetNextNpcRound (0x0810a4c0):
-        // full `nRange` cells at 32 px/cell, no `/ 2`.
-        assert_eq!(cell_range_to_scene_px(0), 0.0);
-        assert_eq!(cell_range_to_scene_px(1), 32.0);
-        assert_eq!(cell_range_to_scene_px(2), 64.0);
-        assert_eq!(cell_range_to_scene_px(3), 96.0);
-        assert_eq!(cell_range_to_scene_px(4), 128.0);
-
-        let Ok(root) = DataRoot::open("../../data/server") else {
-            return;
-        };
-        let tables = PlayerTables::load(&root);
-        if let Some(s82) = tables.skill_def(82) {
-            assert_eq!(s82.aoe_radius(), cell_range_to_scene_px(s82.missle_dmg_range));
-        }
-        if let Some(s91) = tables.skill_def(91) {
-            assert_eq!(s91.aoe_radius(), cell_range_to_scene_px(s91.missle_dmg_range));
-        }
-        if let Some(s380) = tables.skill_def(380) {
-            assert_eq!(s380.aoe_radius(), cell_range_to_scene_px(s380.missle_dmg_range));
-        }
     }
 
     #[test]

@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::combat::{scene_dist, NpcDeathEvent, NpcInstance, NpcState};
+use crate::combat::{in_skill_cells, NpcDeathEvent, NpcInstance, NpcState, SKILL_CELL_SIZE};
 use crate::listen::Account;
 use crate::player::{PlayerTables, SkillDef, SkillElement};
 
@@ -16,7 +16,7 @@ pub const AURA_PULSE_INTERVAL_TICKS: u64 = 10;
 struct AuraEffectSpec {
     skill_id: u16,
     skill_level: i32,
-    radius: f64,
+    cells: i32,
     target_enemy: bool,
     target_ally: bool,
     target_self: bool,
@@ -59,15 +59,12 @@ fn resolve_aura_spec(
         None
     };
 
-    let mut radius = aura_def.attack_radius.max(0) as f64;
-    if let Some(c) = child_def {
-        if c.attack_radius > 0 {
-            radius = c.attack_radius as f64;
-        }
-    }
-    if radius <= 1.0 {
-        radius = 400.0;
-    }
+    let cells = child_def
+        .filter(|skill| skill.missle_dmg_range > 0)
+        .map_or_else(
+            || (aura_def.attack_radius.max(1) - 1) / SKILL_CELL_SIZE + 1,
+            |skill| skill.missle_dmg_range,
+        );
 
     let target_enemy = aura_def.target_enemy || child_def.is_some_and(|c| c.target_enemy);
     let target_ally = aura_def.target_ally || child_def.is_some_and(|c| c.target_ally);
@@ -173,7 +170,7 @@ fn resolve_aura_spec(
     Some(AuraEffectSpec {
         skill_id: aura_id,
         skill_level: level,
-        radius,
+        cells,
         target_enemy,
         target_ally,
         target_self,
@@ -273,7 +270,7 @@ fn npc_missing_poison(
         return false;
     }
     npcs.iter().any(|n| {
-        n.world == world && n.kind == 0 && !n.state.is_dead() && n.status.poison_ticks == 0 && scene_dist(x, y, n.x, n.y) <= spec.radius
+        n.world == world && n.kind == 0 && !n.state.is_dead() && n.status.poison_ticks == 0 && in_skill_cells((x, y), (n.x, n.y), spec.cells)
     })
 }
 
@@ -350,7 +347,7 @@ pub fn tick_auras(
                 if npc.world != job.world || npc.kind != 0 || npc.state.is_dead() {
                     continue;
                 }
-                if scene_dist(job.x, job.y, npc.x, npc.y) <= job.spec.radius {
+                if in_skill_cells((job.x, job.y), (npc.x, npc.y), job.spec.cells) {
                     // Immediate poison hit matching KNpc::ReceiveDamage (`KNpc.cpp:2412`)
                     let imm_dmg = npc.apply_resist(job.spec.poison_dmg, Some(SkillElement::Poison));
                     let key = crate::combat::party_key_from(team_leaders, &job.caster_acct);
@@ -433,7 +430,7 @@ pub fn tick_auras(
                             && !r.stats.is_dead()
                             && r.stats.fight_state != 0
                             && !t_safe
-                            && scene_dist(job.x, job.y, r.x, r.y) <= job.spec.radius
+                            && in_skill_cells((job.x, job.y), (r.x, r.y), job.spec.cells)
                             && crate::pk::can_attack(caster, r, acct).is_ok()
                     })
                     .map(|(acct, _)| acct.clone())
@@ -494,7 +491,7 @@ pub fn tick_auras(
                 if !is_self && !job.spec.target_ally {
                     continue;
                 }
-                if scene_dist(job.x, job.y, *tx, *ty) > job.spec.radius {
+                if !in_skill_cells((job.x, job.y), (*tx, *ty), job.spec.cells) {
                     continue;
                 }
                 if let Some(trole) = accounts.get_mut(target_acct).and_then(|a| a.role.as_mut()) {
@@ -607,7 +604,7 @@ pub(crate) fn apply_aura_buff_now(
         if !is_self && !spec.target_ally {
             continue;
         }
-        if !is_self && scene_dist(cx, cy, trole.x, trole.y) > spec.radius {
+        if !is_self && !in_skill_cells((cx, cy), (trole.x, trole.y), spec.cells) {
             continue;
         }
         if !is_self && !is_aura_ally(camp, pk_mode, team_id, trole) {
