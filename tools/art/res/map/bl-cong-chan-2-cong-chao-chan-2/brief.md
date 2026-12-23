@@ -16,4 +16,4 @@ Made by `tools/art/res/map/ba-lang.py`, a Blender script with own 3D models. It 
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
 | v1 | 2026-12-23 | Own 3D model: stone posts with drum stones, three green glazed roofs, red boards with gold letters, lanterns | "too clean", lost the old soul |
-| v2 | 2026-12-23 | Old look: cracked grey stone, stone roofs, worn letters, same tone as the old art | waiting |
+| v2 | 2026-12-23 | Old look: cracked grey stone, stone roofs, worn letters, same tone as the old art | look good |

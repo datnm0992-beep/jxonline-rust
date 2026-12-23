@@ -173,7 +173,8 @@ def draw_map(what, world, again=True):   # a picture of the map with the old and
     at = [int(x) for x in what.split(',')] if ',' in what else None; r = None if at else res(what)
     if r and not r.file: die('only for resources from "art new-file"; use: art see')
     newest = lambda x: x.active if x.active != 'old' else next((v for v in reversed(x.versions()) if (x.dir / v / 'sprite.spr').exists()), None)
-    swaps = [[x.c['install']['file'], str(x.dir / newest(x) / 'sprite.spr')] for x in all_res() if x.file and newest(x)]
+    pick = lambda x: newest(x) if r and x.id == r.id else x.active if x.active != 'old' else None   # what is switched on, and the newest version of the thing itself
+    swaps = [[x.c['install']['file'], str(x.dir / pick(x) / 'sprite.spr')] for x in all_res() if x.file and pick(x)]
     out = WORK / f'map-{world}-{what.replace(",", "-")}'; out.mkdir(parents=True, exist_ok=True); bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender')
     if not again and (out / 'new.png').exists() and (out / 'swaps').exists() and (out / 'swaps').read_text() == json.dumps(swaps) and all(Path(p).stat().st_mtime < (out / 'new.png').stat().st_mtime for _, p in swaps): return out
     job = dict(data=str(DATA), map=str(real('maps/' + vpath(m[1]))), out=str(out), swaps=swaps, find=r.c['install']['file'] if r else '', at=at, size=[1100, 900])

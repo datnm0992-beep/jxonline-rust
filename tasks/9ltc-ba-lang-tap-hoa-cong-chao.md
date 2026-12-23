@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 type: task
 priority: 3
 parent: ygzd
@@ -26,7 +26,7 @@ Hai công trình ở khu trung tâm Ba Lăng Huyện còn đơn điệu. Các fi
 
 - [x] Khung và điểm đặt của mọi frame giống hình gốc, các phần ghép vẫn khớp.
 - [x] `cargo test -p client new_res` đạt.
-- [ ] Người dùng đã so sánh hình cũ và mới, và đồng ý.
+- [x] Người dùng đã so sánh hình cũ và mới, và đồng ý.
 
 ## Ngoài phạm vi
 
