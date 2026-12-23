@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 type: task
 priority: 3
 parent: ygzd
@@ -25,7 +25,7 @@ Khu trung tâm là sân gạch phía sau cổng chào, có cổng nha môn, tư�
 - [x] Khung và điểm đặt của mọi frame giống hình gốc, các phần ghép vẫn khớp.
 - [x] `cargo test -p client new_res` đạt.
 - [x] Người dùng đã đồng ý với sân gạch.
-- [ ] Người dùng đã đồng ý với cổng nha môn, tường, trống và sư tử đá.
+- [x] Người dùng đã đồng ý với cổng nha môn, tường, trống và sư tử đá.
 
 ## Ngoài phạm vi
 

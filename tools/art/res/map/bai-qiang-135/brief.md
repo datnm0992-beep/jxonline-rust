@@ -17,4 +17,4 @@
 
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
-| v1 | 2026-12-23 | Own model from `../ya-men-wai.py`, no original pixels | waiting |
+| v1 | 2026-12-23 | Own model from `../ya-men-wai.py`, no original pixels | approved |
