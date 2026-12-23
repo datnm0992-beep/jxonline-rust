@@ -1,0 +1,9 @@
+file	Spr/npcres/enemy/enemy199/long-wu-st@2x.spr	v1/sprite.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy199	FightStand	long-wu-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy199	NormalStand1	long-wu-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy199	NormalStand2	long-wu-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy199	SitDown	long-wu-st@2x.spr
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy199	FightStand	"512,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy199	NormalStand1	"512,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy199	NormalStand2	"512,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy199	SitDown	"512,8,80"

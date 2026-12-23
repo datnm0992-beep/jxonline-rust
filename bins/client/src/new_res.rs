@@ -171,22 +171,27 @@ mod tests {
     }
 
     #[test]
-    fn skill_357_gets_the_new_dragon() {
+    fn skills_get_the_new_sprites() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/client");
         if !root.is_dir() {
             return;
         }
-        let load = |f: &Files| {
+        let load = |f: &Files, missile: u16| {
             let m = crate::jx_features::MissleCatalog::load(f);
-            let fly = m.0[&166].fly_spr.clone();
+            let fly = m.0[&missile].fly_spr.clone();
             let s = f.spr(&fly).expect("flight sprite");
             (fly, s.directions, s.frames.len())
         };
-        let old = load(&Files::scan_with_pak(&root, None));
-        let new = load(&Files::scan_with_pak(&root, None).with_new_res(NewRes::load(Path::new(RES))));
-        assert_eq!((old.1, old.2), (16, 80));
-        assert_eq!((new.1, new.2), (16, 160));
-        assert!(new.0.ends_with("@2x.spr"), "{}", new.0);
+        let old = Files::scan_with_pak(&root, None);
+        let new = Files::scan_with_pak(&root, None).with_new_res(NewRes::load(Path::new(RES)));
+        // Phi Long Tại Thiên, Băng Tung Vô Ảnh, Băng Tâm Tiên Tử, Phong Tuyết Băng Thiên, Băng Tâm Tuyết Liên,
+        // and the seven missiles of the level 90 skills of Đường Môn
+        for (missile, dirs, frames, new_frames) in [(166, 16, 80, 160), (146, 16, 48, 192), (147, 16, 128, 256), (148, 1, 40, 40), (188, 1, 22, 22), (96, 1, 16, 24), (126, 16, 16, 128), (149, 1, 18, 18), (150, 1, 16, 16), (152, 1, 8, 8), (161, 1, 30, 30), (162, 1, 27, 27)] {
+            let (o, n) = (load(&old, missile), load(&new, missile));
+            assert_eq!((o.1, o.2), (dirs, frames), "{missile}");
+            assert_eq!((n.1, n.2), (dirs, new_frames), "{missile}");
+            assert!(n.0.ends_with("@2x.spr"), "{}", n.0);
+        }
     }
 
     #[test]
@@ -208,6 +213,30 @@ mod tests {
             assert_eq!((o.1, o.2, o.3), (8, frames, secs), "{template}");
             assert_eq!((n.1, n.2, n.3), (8, 512, 0.08), "{template}");
             assert!(n.0.ends_with("@2x.spr"), "{}", n.0);
+        }
+    }
+
+    /// Long Ngũ has five files. Apart from standing, an action takes as long as in the original.
+    #[test]
+    fn long_ngu_keeps_the_time_of_his_actions() {
+        use crate::npcres::NpcAction::*;
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/client");
+        if !root.is_dir() {
+            return;
+        }
+        let old = Files::scan_with_pak(&root, None);
+        let new = Files::scan_with_pak(&root, None).with_new_res(NewRes::load(Path::new(RES)));
+        let load = |f: &Files, action| {
+            let a = crate::npcres::NpcTables::load(f).action_anim(663, action).expect("action");
+            let s = f.spr(&a.path).expect("sprite");
+            (a.path, a.dirs, s.frames.len() / a.dirs, a.frame_secs)
+        };
+        for (action, frames) in [(Stand, 64), (Walk, 32), (Attack, 32), (Hurt, 24), (Dead, 32)] {
+            let (o, n) = (load(&old, action), load(&new, action));
+            assert!(n.0.ends_with("@2x.spr"), "{}", n.0);
+            assert_eq!((n.1, n.2), (8, frames), "{action:?}");
+            let (before, after) = (o.2 as f32 * o.3, n.2 as f32 * n.3);
+            assert!(action == Stand || (before - after).abs() < 0.03, "{action:?}: {before} s, then {after} s");
         }
     }
 }

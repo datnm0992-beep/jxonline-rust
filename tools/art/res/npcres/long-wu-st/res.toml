@@ -1,0 +1,33 @@
+id = "long-wu-st"
+name = "Long Ngũ (đứng)"
+kind = "file"    # compared with the original file below
+active = "v1"   # change it with: art use long-wu-st v1
+script = "../long-wu.py"   # the model; "art draft" and "art render" start it
+
+[install]
+file = "Spr/npcres/enemy/enemy199/enemy199_st.spr"   # the original
+as = "Spr/npcres/enemy/enemy199/long-wu-st@2x.spr"   # the new sprite has its own name; @2x means twice the pixels on the same area
+
+# the NPC tables must name the new file and its frames
+[[install.tables]]
+table = "settings/npcres/普通npc资源.txt"
+key_col = "NpcList"
+key = "enemy199"
+cells = { FightStand = "long-wu-st@2x.spr", NormalStand1 = "long-wu-st@2x.spr", NormalStand2 = "long-wu-st@2x.spr", SitDown = "long-wu-st@2x.spr" }
+
+[[install.tables]]
+table = "settings/npcres/普通npc资源信息.txt"
+key_col = "NpcList"
+key = "enemy199"
+cells = { FightStand = '"{total},{dirs},{interval}"', NormalStand1 = '"{total},{dirs},{interval}"', NormalStand2 = '"{total},{dirs},{interval}"', SitDown = '"{total},{dirs},{interval}"' }
+
+[sprite]   # canvas, size, center and ref are in sprite pixels: two for one pixel of the original
+canvas = 364
+size = [364, 272]
+center = [140, 196]
+ref = [140, 196]
+density = 2
+dirs = 8
+header_dirs = 8
+frames = 64
+interval = 80

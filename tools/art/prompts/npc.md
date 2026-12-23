@@ -10,13 +10,14 @@ Upgrade the NPC <name>. Follow tools/art/prompts/npc.md.
 
 # Rules for the agent
 
-The approved examples are `tools/art/res/npcres/li-guan.py` (Lễ Quan, an official) and `ye-sou.py` (Bạch Bào Tẩu, an old man). Read the one that is closer to your NPC before you start, and reach the same level of detail. General rules, such as names, are in `upgrade-res.md`.
+The approved examples are `tools/art/res/npcres/li-guan.py` (Lễ Quan, an official) and `ye-sou.py` (Bạch Bào Tẩu, an old man). For an NPC that walks and fights, also read `long-wu.py` (Long Ngũ, a swordsman, five actions from one script). Read the one that is closer to your NPC before you start, and reach the same level of detail. General rules, such as names, are in `upgrade-res.md`. The shapes of a person (body, limbs, hands, face, hair) are in `lib/figure.py`. `art draft` uses the GPU and draws only the frames that you name, so use it before a full render.
 
 ## What the user wants
 
 - **The same person.** Keep the clothes, colours, body shape, hair, pose and gesture of the original. Do not add a beard, change a gesture or choose new colours.
 - **More detail than the original.** Two pixels for one, patterns on the cloth, folds, edges, a face that you can read.
 - **More animation than the original.** 64 frames for each direction, with breathing, the gesture of the original, a look to the side, a blink, and cloth and hair that move later than the body.
+- **The same speed.** Only standing gets a longer loop. Walking, attack, wound and death keep the total time of the original: more frames, but shorter ones (30 ms or more). `new-npc` sets this.
 - **Old, not clean.** Muted colours, worn cloth, dirt at the hem.
 - **Own art.** Build a model. Do not paint on, trace or scale the original pixels.
 
@@ -42,6 +43,8 @@ A version at the original size with only a breath was refused as "worse than the
 | `limb`, `hand` | an arm that keeps its length, with the elbow to a side that you choose; an open or closed hand |
 | `face`, `strands`, `hair_mass` | face with a blink; combed hair; long hair as one surface |
 | `nod_and_turn`, `turn` | moves the head or the chest |
+| `rot`, `between` | turn a part of the body; smooth poses between key frames, for fights and falls |
+| `Body.light` | a shining, partly clear surface, for example the trail of a sword |
 | `spec`, `render` | size and frame count from `res.toml`; all directions, light and ground shadow |
 
 The person looks to -y, the left hand is at +x, and up is +z. Direction 0 looks at the viewer, 2 to the left, 4 shows the back, 6 looks to the right.
