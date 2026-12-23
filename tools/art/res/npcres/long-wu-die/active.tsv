@@ -1,3 +1,3 @@
-file	Spr/npcres/enemy/enemy199/long-wu-die@2x.spr	v1/sprite.spr
+file	Spr/npcres/enemy/enemy199/long-wu-die@2x.spr	v2/sprite.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy199	Die	long-wu-die@2x.spr
-cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy199	Die	"256,8,31"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy199	Die	"128,8,62"

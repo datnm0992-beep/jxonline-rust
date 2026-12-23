@@ -18,4 +18,5 @@
 
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
-| v1 | 2026-12-23 | The sword drops, he kneels, rises once more and falls on his face; 32 frames instead of 9 | waiting |
+| v1 | 2026-12-23 | The sword drops, he kneels, rises once more and falls on his face; 32 frames instead of 9 | refused: nose and ears like small balls |
+| v2 | 2026-12-23 | The same movement with 16 frames. Natural narrow face without ears, loose hair of fine dark brown locks, lighter blue clothes | waiting |

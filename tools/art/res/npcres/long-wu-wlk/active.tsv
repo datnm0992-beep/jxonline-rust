@@ -1,4 +1,4 @@
-file	Spr/npcres/enemy/enemy199/long-wu-wlk@2x.spr	v1/sprite.spr
+file	Spr/npcres/enemy/enemy199/long-wu-wlk@2x.spr	v2/sprite.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy199	FightWalk	long-wu-wlk@2x.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy199	NormalWalk	long-wu-wlk@2x.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy199	FightRun	long-wu-wlk@2x.spr

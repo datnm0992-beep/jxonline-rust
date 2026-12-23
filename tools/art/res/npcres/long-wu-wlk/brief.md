@@ -18,4 +18,5 @@
 
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
-| v1 | 2026-12-23 | Two steps, the scabbard swings with the left arm, the right arm swings free; 32 frames instead of 16 | waiting |
+| v1 | 2026-12-23 | Two steps, the scabbard swings with the left arm, the right arm swings free; 32 frames instead of 16 | refused: nose and ears like small balls; walking must be better |
+| v2 | 2026-12-23 | Long steps with straight legs, the heel lands first, as in the original. Natural narrow face without ears, loose hair of fine dark brown locks, lighter blue clothes | waiting |

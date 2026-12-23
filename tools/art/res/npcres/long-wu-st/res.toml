@@ -1,7 +1,7 @@
 id = "long-wu-st"
 name = "Long Ngũ (đứng)"
 kind = "file"    # compared with the original file below
-active = "v1"   # change it with: art use long-wu-st v1
+active = "v2"   # change it with: art use long-wu-st v1
 script = "../long-wu.py"   # the model; "art draft" and "art render" start it
 
 [install]
@@ -29,5 +29,5 @@ ref = [140, 196]
 density = 2
 dirs = 8
 header_dirs = 8
-frames = 64
+frames = 32
 interval = 80

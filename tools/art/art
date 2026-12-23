@@ -152,8 +152,8 @@ def new_npc(i, key, action):
     types = Table(NPC_TYPES); folder = next((c[2] for l in types.lines[1:] if len(c := l.decode(types.enc, 'replace').split('\t')) > 2 and c[0].strip() == key), '') or die(f'no folder for {key}')
     new_file(i, f'{vpath(folder)}/{spr}'); r = res(i); s = load(original(r)); rel = r.c['install']['file']; name = f'{i}@2x.spr'
     same = [c for c in T.head[1:] if row[c].strip().lower() == spr.lower()]   # these actions show the same file
-    # standing gets a long loop; every other action keeps its time, because the client shows each frame for "interval" ms, 30 at least
-    total, dirs, ms = (int(x) for x in I.get('NpcList', key, I.head)[action].strip('" ').split(',')); long = total // dirs * ms; frames, interval = (64, 80) if 'Stand' in action else (max(8, round(long / 31)), 31)
+    # standing gets a longer loop, walking gets short frames so that it is smooth; every other action keeps its time, because the client shows each frame for "interval" ms, 30 at least
+    total, dirs, ms = (int(x) for x in I.get('NpcList', key, I.head)[action].strip('" ').split(',')); long = total // dirs * ms; step = 31 if 'Walk' in action or 'Run' in action else 62; frames, interval = (32, 80) if 'Stand' in action else (max(8, round(long / step)), step)
     F = [s['frame'](k) for k in range(s['n'])]; ox, oy = (0, 0) if s['ref'] == (0, 0) else s['ref']; fx, fy = r.c['sprite']['ref']; ox, oy = ox - fx, oy - fy   # frame corners, from the foot point
     left = max(-f[2] - ox for f in F) + 16; up = max(-f[3] - oy for f in F) + 14; w = (left + max(f[2] + ox + f[0] for f in F) + 35) // 2 * 4; h = (up + max(f[3] + oy + f[1] for f in F) + 11) // 2 * 4
     table = lambda f, x: f'[[install.tables]]\ntable = "{f.lower()}"\nkey_col = "NpcList"\nkey = "{key}"\ncells = {{ ' + ', '.join(f'{c} = {x}' for c in same) + ' }\n'

@@ -231,12 +231,18 @@ mod tests {
             let s = f.spr(&a.path).expect("sprite");
             (a.path, a.dirs, s.frames.len() / a.dirs, a.frame_secs)
         };
-        for (action, frames) in [(Stand, 64), (Walk, 32), (Attack, 32), (Hurt, 24), (Dead, 32)] {
+        for (action, frames) in [(Stand, 32), (Walk, 32), (Attack, 24), (Hurt, 12), (Dead, 16)] {
             let (o, n) = (load(&old, action), load(&new, action));
             assert!(n.0.ends_with("@2x.spr"), "{}", n.0);
             assert_eq!((n.1, n.2), (8, frames), "{action:?}");
             let (before, after) = (o.2 as f32 * o.3, n.2 as f32 * n.3);
-            assert!(action == Stand || (before - after).abs() < 0.03, "{action:?}: {before} s, then {after} s");
+            // standing may take longer; the attack is shorter on purpose
+            let good = match action {
+                Stand => true,
+                Attack => (0.5..before).contains(&after),
+                _ => (before - after).abs() < 0.03,
+            };
+            assert!(good, "{action:?}: {before} s, then {after} s");
         }
     }
 }

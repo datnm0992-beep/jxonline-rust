@@ -1,7 +1,7 @@
-file	Spr/npcres/enemy/enemy199/long-wu-at@2x.spr	v1/sprite.spr
+file	Spr/npcres/enemy/enemy199/long-wu-at@2x.spr	v2/sprite.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy199	Attack1	long-wu-at@2x.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy199	Attack2	long-wu-at@2x.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy199	Magic	long-wu-at@2x.spr
-cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy199	Attack1	"256,8,31"
-cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy199	Attack2	"256,8,31"
-cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy199	Magic	"256,8,31"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy199	Attack1	"192,8,31"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy199	Attack2	"192,8,31"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy199	Magic	"192,8,31"

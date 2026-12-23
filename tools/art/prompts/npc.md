@@ -16,12 +16,14 @@ The approved examples are `tools/art/res/npcres/li-guan.py` (Lễ Quan, an offic
 
 - **The same person.** Keep the clothes, colours, body shape, hair, pose and gesture of the original. Do not add a beard, change a gesture or choose new colours.
 - **More detail than the original.** Two pixels for one, patterns on the cloth, folds, edges, a face that you can read.
-- **More animation than the original.** 64 frames for each direction, with breathing, the gesture of the original, a look to the side, a blink, and cloth and hair that move later than the body.
-- **The same speed.** Only standing gets a longer loop. Walking, attack, wound and death keep the total time of the original: more frames, but shorter ones (30 ms or more). `new-npc` sets this.
+- **Simple animation, like the original.** Do not invent complex movements: no turns, looks or gestures that the original does not have. The same movement as the original is enough, with smooth steps between the poses. 32 frames for each direction are enough for standing (breathing, a small weight shift, the gesture of the original if it has one, a blink) and for walking; 12 to 24 for attack, wound and death. Keep the main movements of the original, such as a turn before the cut, but use fewer poses between them. Fewer frames also render faster.
+- **Movement from the original.** Before you write a walk or a fight, draw all frames of the original in a side direction (2 or 6) in one row, and read the poses from it: length of the step, bend of the knee, which part of the foot lands first. In a walk the leg on the ground is almost straight.
+- **A natural face, not a cartoon.** No balls for the nose or the ears. Use `man_face` with `side_hair` and `locks`: a narrow nose bridge, small deep eyes, a firm jaw, and hair over the ears. Hair needs many fine locks with different length and colour, in a dark muted tone.
+- **The same speed.** Only standing gets a longer loop. Walking, wound and death keep the total time of the original. An attack keeps it too, or is shorter if the user asks for it. More frames mean shorter ones (30 ms or more). `new-npc` sets this.
 - **Old, not clean.** Muted colours, worn cloth, dirt at the hem.
 - **Own art.** Build a model. Do not paint on, trace or scale the original pixels.
 
-A version at the original size with only a breath was refused as "worse than the original".
+A version at the original size, with less detail than the original, was refused as "worse than the original". A version with a slow attack with too many poses, short walking steps with bent knees, and balls as ears was refused too.
 
 ## Steps
 
@@ -42,6 +44,7 @@ A version at the original size with only a breath was refused as "worse than the
 | `worn(colour, seed)` | faded and stained cloth; the stains stay on the cloth when the person moves |
 | `limb`, `hand` | an arm that keeps its length, with the elbow to a side that you choose; an open or closed hand |
 | `face`, `strands`, `hair_mass` | face with a blink; combed hair; long hair as one surface |
+| `man_face`, `side_hair`, `locks` | a natural face of a man; loose hair beside the face; fine locks over all hair |
 | `nod_and_turn`, `turn` | moves the head or the chest |
 | `rot`, `between` | turn a part of the body; smooth poses between key frames, for fights and falls |
 | `Body.light` | a shining, partly clear surface, for example the trail of a sword |

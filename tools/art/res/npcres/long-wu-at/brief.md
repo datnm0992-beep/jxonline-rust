@@ -18,4 +18,5 @@
 
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
-| v1 | 2026-12-23 | One whole turn, then a deep lunge with a wide blue cut; 32 frames instead of 16 | waiting |
+| v1 | 2026-12-23 | One whole turn, then a deep lunge with a wide blue cut; 32 frames instead of 16 | refused: nose and ears like small balls; attack must be faster and simpler |
+| v2 | 2026-12-23 | One whole turn and one low cut, as in the original, but with fewer poses; 24 frames in 0.74 s instead of 0.99 s. Natural narrow face without ears, loose hair of fine dark brown locks, lighter blue clothes | waiting |

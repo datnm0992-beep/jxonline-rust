@@ -1,7 +1,7 @@
 id = "long-wu-wlk"
 name = "Long Ngũ (đi)"
 kind = "file"    # compared with the original file below
-active = "v1"   # change it with: art use long-wu-wlk v1
+active = "v2"   # change it with: art use long-wu-wlk v1
 script = "../long-wu.py"   # the model; "art draft" and "art render" start it
 
 [install]

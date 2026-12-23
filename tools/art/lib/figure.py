@@ -88,9 +88,36 @@ def face(G, skin, brow, blink, white=(.42, .409, .36)):
     C = np.where((front & (np.abs(X) < .23) & (np.abs(Z + .52) < .055))[..., None], np.array((.26, .075, .055)), C); C = C * (1 - .22 * (front & (Z < -.62) & (np.abs(X) < .6)))[..., None]; G.grid(P, C)
 
 
+def man_face(G, skin, brow, blink):
+    """A natural face of a man: long, with a brow ridge, deep small eyes, a narrow nose bridge, cheekbones, a firm jaw and some stubble. It has no ears: let hair cover them, see "side_hair"."""
+    f, p = np.meshgrid(np.linspace(0, math.pi, 170), np.linspace(0, TAU, 220, endpoint=False), indexing='ij'); X, Y, Z = np.sin(f) * np.cos(p), np.sin(f) * np.sin(p), np.cos(f); front = Y < -.1; x = np.abs(X); g = lambda a, z, s, h: np.exp(-((x - a) / s) ** 2 - ((Z - z) / h) ** 2) * front
+    nose = np.interp(Z, (-.30, -.235, -.17, .08, .26), (0, .10, .19, .075, 0)) * np.exp(-(X / np.interp(Z, (-.25, -.15, .1), (.16, .125, .07))) ** 2) * front; jaw = 1 - .10 * ease((-Z - .1) / .4) - .34 * np.clip(-Z - .45, 0, 1) ** 1.1
+    r = 1 + nose + .055 * g(0, .30, .55, .07) - .085 * g(.34, .13, .17, .085) + .055 * g(.50, -.08, .16, .11) - .055 * g(.48, -.36, .16, .16) + .035 * g(0, -.455, .17, .03) + .04 * g(0, -.535, .15, .035) + .10 * g(0, -.80, .20, .12); P = xyz([X * 3.2 * jaw * r, Y * 3.75 * (1 - .07 * np.clip(-Z, 0, 1)) * r, Z * 5.0], -1)
+    tone = 1 - .50 * g(.33, .13, .17, .085) - .24 * g(.13, .03, .05, .14) - .22 * g(.47, -.38, .15, .16) + .14 * g(.48, -.06, .15, .09) + .12 * g(0, -.04, .06, .16) - .30 * g(0, -.265, .13, .03) - .25 * g(0, -.63, .16, .04) - .28 * ease((x - .55) / .35) * front; C = np.broadcast_to(skin, P.shape) * tone[..., None]
+    beard = front * np.clip(ease((-Z - .36) / .16) * (1 - g(0, -.49, .24, .085)) + .8 * g(0, -.37, .24, .045), 0, 1); C = C * (1 - .36 * beard[..., None] * np.array((1.1, .95, .80)))
+    eye = front & (np.abs(x - .345) < .165) & (np.abs(Z - .105 - .05 * (x - .34)) < (.018 if blink else .050)); C = np.where(eye[..., None], np.asarray(skin) * .10 if blink else np.array((.21, .18, .155)), C); C = np.where((eye & (np.abs(x - .335) < .085))[..., None], np.array((.018, .012, .010)), C); lid = front & (np.abs(x - .35) < .20) & (np.abs(Z - .158 - .05 * (x - .34)) < .020); C = np.where(lid[..., None], np.asarray(skin) * .10, C)
+    C = np.where((front & (np.abs(x - .37) < .24) & (np.abs(Z - .265 - .16 * (x - .35)) < .042 * np.clip(1.5 - 1.8 * np.abs(x - .30), .4, 1)))[..., None], brow, C); C = np.where((front & (x < .21) & (np.abs(Z + .495) < .065 * (1 - (x / .23) ** 2)))[..., None], np.asarray(skin) * np.array((.70, .42, .40)), C); C = np.where((front & (x < .23) & (np.abs(Z + .492) < .014))[..., None], np.asarray(skin) * .16, C); G.grid(P, C)
+
+
+def side_hair(G, col, sway, wide=4.4, end=-6.4):
+    """Loose hair on both sides of the face, from the parting to the jaw. It covers the ears and makes the face narrow. Use it together with "hair_mass"."""
+    n, m = 90, 64; v = np.linspace(0, 1, n)[:, None]
+    for s in (-1, 1):
+        u = np.linspace(0, 1, m)[None]; a0 = np.interp(v, (0, .10, .28, .55, .82, 1), (.04, .32, .56, .66, .70, .80)); a = a0 + (1.75 - a0) * u; low = end + .95 * np.sin(7 * a + 1.5 * s) + .7 * np.sin(16 * a + s) + 1.3 * (1 - u); z = 5.1 + (low - 5.1) * v; g = strands(a * 1.3 + s, 4 * v); lock = np.sin(9 * a + 2.2 * v + s) * np.clip(v * 2 - .2, 0, 1); b = np.array([[sway(.8 + 1.5 * k + .4 * s)] for k in v[:, 0]]) * v ** 2; rx = np.interp(v, (0, .12, .35, .7, 1), (1.6, 3.3, wide, wide, wide - .55)); ry = np.interp(v, (0, .12, .35, .7, 1), (1.9, 3.7, 4.5, 4.4, 4.0))
+        layer = lambda q, d: xyz([s * (rx - d) * (1 + .025 * g + .055 * lock) * np.sin(a) + .8 * b, .55 - (ry - d) * (1 + .025 * g + .055 * lock) * np.cos(a) + .25 * b, z], -1); thick = .75 * np.sin(math.pi * np.clip(u * .96 + .02, 0, 1)) ** .5; C = np.asarray(col) * ((.95 + .30 * g + .34 * lock) * (1.12 - .50 * v))[..., None]; G.grid(np.concatenate([layer(0, 0), layer(0, thick)[:, ::-1]], 1), np.concatenate([C, C[:, ::-1] * .5], 1))
+
+
 def strands(p, v):
     """Fine combed hair, from -1 to 1. p is the angle around the head, v goes along the hair. Uneven, so that it does not look like sticks."""
     return .45 * np.sin(17 * p + 1.6 * v + .8 * np.sin(3 * p)) + .33 * np.sin(31 * p - 2.1 * v + 1.3 * np.sin(5 * p)) + .22 * np.sin(53 * p + 3 * v)
+
+
+def locks(G, col, sway, n=230, seed=5, wide=4.4, end=-6.2):
+    """Fine loose locks over "hair_mass" and "side_hair", from the crown to the jaw and the neck. Each has its own length, colour and bend, so the hair does not look like a helmet."""
+    v = np.linspace(0, 1, 26); Q = np.random.default_rng(seed).random((n, 7))
+    for i, q in enumerate(Q):
+        a = (.62 + (TAU - 1.24) * (i + q[0]) / n); s = math.sin(a); c = math.cos(a); back = max(0, -c); low = end - 2.6 * back - 3.4 * q[1] ** 2.5 + 2.2 * (q[1] < .3); z = 5.35 + (low - 5.35) * v ** (1.12 - .2 * q[2]); k = np.interp(z, (-9, -5, 0, 2.6, 4.4, 5.4), (.74, .90, 1, .97, .72, .34)); out = .10 + .42 * q[3]; b = np.array([sway(.8 + 1.5 * x + .8 * q[4]) for x in v]) * v ** 2; bend = .30 * np.sin(5 * v + 6 * q[5]) * v
+        P = np.stack([s * (wide + out) * k + .9 * b + bend * c, .6 - c * ((4.4 if c > 0 else 4.7) + out) * k + .3 * b + bend * s, z], -1); tone = (.55 + 1.15 * q[6] ** 1.6) * (1.12 - .45 * v + .30 * np.exp(-((v - .22) / .10) ** 2)); G.tube(P, np.interp(v, (0, .2, .7, 1), (.22, .40, .34, .03)) * (.65 + .6 * q[4]), np.asarray(col)[None] * tone[:, None], 6)
 
 
 LONG_HAIR = ((5.75, .1, .7, .1), (5.35, 1.9, .75, 2.1), (4.3, 3.1, .8, 3.4), (2.5, 3.8, .9, 4.1), (0, 4.0, 1.15, 4.25), (-3, 3.9, 1.8, 4.1), (-6, 3.65, 3.3, 3.9), (-9, 3.3, 4.8, 3.3), (-12, 2.8, 6.2, 2.5), (-15, 2.1, 7.1, 1.8), (-18, 1.25, 7.6, 1.1), (-20.5, .15, 7.8, .15))

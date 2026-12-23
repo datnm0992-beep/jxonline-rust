@@ -13,9 +13,9 @@ from person3d import *
 RID, SIZE, FOOT, FRAMES = spec(__file__)      # one unit is one pixel of the original
 ACTION = RID.rsplit('-', 1)[1]
 GAMMA, GAIN = 1.80, (1.34, 1.30, 1.30)              # brings the mean colour to that of the original
-BLUE, PALE, NAVY, WINE, CREAM = map(np.array, ((.112, .155, .205), (.170, .215, .262), (.012, .015, .070), (.150, .060, .062), (.520, .460, .370)))
-SKIN, HAIR, BOOT, WOOD, STEEL, DARK = map(np.array, ((.520, .310, .190), (.120, .036, .030), (.250, .080, .028), (.230, .105, .058), (.400, .325, .310), (.050, .026, .024)))
-LIFT = {'wlk': -5.5, 'at': 3}                          # brings the feet to the place of the original
+BLUE, PALE, NAVY, WINE, CREAM = map(np.array, ((.155, .212, .275), (.212, .270, .332), (.012, .015, .070), (.150, .060, .062), (.520, .460, .370)))
+SKIN, HAIR, BOOT, WOOD, STEEL, DARK = map(np.array, ((.520, .310, .190), (.098, .038, .030), (.250, .080, .028), (.230, .105, .058), (.400, .325, .310), (.050, .026, .024)))
+LIFT = {'wlk': -4}                          # brings the feet to the place of the original
 UPPER, FORE, THIGH, SHIN = 16.2, 15.8, 25.8, 25.6
 CHEST = np.array([(-2, 7.0, 5.2), (0, 6.7, 4.9), (4, 6.9, 5.2), (9, 8.1, 5.8), (14, 9.3, 6.2), (18, 9.2, 5.9), (21, 7.6, 4.8), (23, 4.9, 3.8), (25, 3.1, 3.1), (28, 2.6, 2.7)]).T
 unit = lambda v: np.asarray(v, float) / (np.linalg.norm(v) + 1e-9)
@@ -26,19 +26,16 @@ STAND = dict(belt=(0, 0, 59.2), yaw=0, lean=(0, 0), chest=(0, 0, 0), head=(0, -.
              rf=(-6, 3.5, 4.6), rt=(-.65, 0), lf=(4.6, -7.5, 4.6), lt=(.12, 0), drop=0)
 pose = lambda t, **k: (t, STAND | k)
 KEYS = {
-    'at': [pose(0),                                     # one whole turn on the foot, then a deep lunge with a wide cut
-        pose(1.5, belt=(0, -4, 56), yaw=.5, lean=(.12, 0), chest=(.3, .05, 0), rh=(-6, -19, 66), sword=(-.5, -.8, -.1), lh=(14, -2, 58), sheath=(.3, .85, -.2), rf=(-7, 10, 6), rt=(-.5, .2), lf=(5, -12, 4.6)),
-        pose(3, belt=(0, -3, 55), yaw=2.5, lean=(.1, 0), chest=(.2, 0, 0), rh=(-7, -14, 80), sword=(.35, -.9, .15), lh=(22, 1, 70), sheath=(.95, .2, -.1), rf=(-8, 3, 8), rt=(-.3, .4), lf=(4, -5, 4.6)),
-        pose(4.5, belt=(0, 0, 59), yaw=3.8, lean=(.05, 0), chest=(.1, 0, 0), rh=(-9, -10, 85), sword=(.85, -.4, .25), lh=(25, 2, 75), sheath=(.97, -.1, .08), rf=(-9, -12, 24), rt=(-.2, .5), lf=(3, 0, 4.6)),
-        pose(6.5, belt=(0, 0, 57), yaw=4.9, lean=(.1, 0), chest=(.15, .05, 0), rh=(3, -11, 86), sword=(.45, .25, .86), lh=(12, -13, 79), sheath=(.7, -.45, -.55), rf=(-7, -5, 8), rt=(-.3, -.2), lf=(4, 3, 4.6)),
-        pose(9, belt=(0, 0, 55), yaw=TAU, lean=(.1, 0), chest=(0, .05, 0), rh=(-3, -12, 76), sword=(.25, -.05, .97), lh=(18, -8, 80), sheath=(-.35, 0, .93), rf=(-7, 4, 4.6), rt=(-.4, 0), lf=(6, -5, 6)),
-        pose(10.5, belt=(0, -2, 50), yaw=TAU, lean=(.3, 0), chest=(.3, .1, 0), rh=(-2, -18, 64), sword=(.8, -.45, .4), lh=(16, -9, 60), sheath=(.9, .1, .35), rf=(-7, 13, 5), rt=(-.5, .15), lf=(7, -16, 5)),
-        pose(11.5, belt=(0, -5, 45), yaw=TAU, lean=(.42, 0), chest=(-.4, .15, 0), rh=(-22, -18, 64), sword=(-.9, -.4, .08), lh=(15, -8, 53), sheath=(.5, .1, -.86), rf=(-8, 22, 6), rt=(-.7, .3), lf=(6, -21, 4.6)),
-        pose(12.3, belt=(0, -6, 43), yaw=TAU, lean=(.42, 0), chest=(.05, .1, 0), rh=(-9, -21, 88), sword=(-.62, -.52, .58), lh=(16, -6, 52), sheath=(.2, .5, -.8), rf=(-8, 24, 6), rt=(-.7, .3), lf=(6, -22, 4.6)),
-        pose(13.2, belt=(0, -6, 43), yaw=TAU, lean=(.40, 0), chest=(.4, .1, 0), rh=(5, -14, 91), sword=(.62, .5, .6), lh=(17, -4, 51), sheath=(0, .6, -.75), rf=(-8, 25, 6), rt=(-.7, .3), lf=(6, -22, 4.6)),
-        pose(14.2, belt=(0, -5, 45), yaw=TAU, lean=(.34, 0), chest=(.5, .05, 0), rh=(8, 3, 84), sword=(.55, .78, .25), lh=(17, -3, 51), sheath=(0, .5, -.85), rf=(-8, 22, 6), rt=(-.7, .3), lf=(6, -20, 4.6)),
-        pose(15.2, belt=(0, -2, 53), yaw=TAU, lean=(.16, 0), chest=(-.35, 0, 0), rh=(-17, 9, 64), sword=(-.45, .88, -.15), lh=(15, -3, 50), sheath=(0, .8, -.2), rf=(-7, 12, 5), rt=(-.65, .1), lf=(5, -13, 4.6)),
-        pose(16, yaw=TAU)],
+    'at': [pose(0),                                     # as in the original, but shorter: one whole turn to his right on one foot, then a low lunge with one wide cut
+        pose(1.0, belt=(0, 0, 55), yaw=-.7, lean=(.12, 0), chest=(-.2, .05, 0), rh=(-8, -17, 60), sword=(-.6, -.75, -.1), lh=(16, -5, 56), sheath=(.5, .75, -.2), rf=(-7, 7, 5), rt=(-.4, .2), lf=(5, -8, 4.6)),
+        pose(2.3, belt=(0, 0, 58), yaw=-2.9, lean=(.06, 0), chest=(.1, 0, 0), rh=(-7, -13, 78), sword=(.55, -.75, .3), lh=(23, 1, 70), sheath=(.95, .1, 0), rf=(-8, -8, 19), rt=(-.2, .5), lf=(3, 1, 4.6)),
+        pose(3.7, belt=(0, 0, 57), yaw=-5.1, lean=(.08, 0), chest=(.1, .05, 0), rh=(0, -12, 82), sword=(.45, .1, .88), lh=(16, -8, 74), sheath=(.7, -.2, .3), rf=(-8, -4, 13), rt=(-.3, .2), lf=(4, 2, 4.6)),
+        pose(5.0, belt=(0, 4, 53), yaw=-TAU, lean=(.18, 0), chest=(.25, .05, 0), rh=(1, -11, 74), sword=(.75, -.10, .62), lh=(18, -3, 64), sheath=(.7, .4, .3), rf=(-7, 14, 5), rt=(-.5, .1), lf=(6, -5, 6)),
+        pose(5.9, belt=(0, 8, 46), yaw=-TAU, lean=(.34, 0), chest=(.05, .12, 0), rh=(-7, -10, 58), sword=(.25, -.95, -.12), lh=(16, 6, 53), sheath=(.4, .5, -.7), rf=(-8, 31, 6), rt=(-.6, .30), lf=(6, -9, 4.6)),
+        pose(6.7, belt=(0, 7, 45), yaw=-TAU, lean=(.34, 0), chest=(-.40, .08, 0), rh=(-22, 0, 68), sword=(-.90, -.25, .34), lh=(16, 8, 51), sheath=(.3, .6, -.7), rf=(-8, 32, 6), rt=(-.65, .30), lf=(6, -10, 4.6)),
+        pose(7.6, belt=(0, 7, 46), yaw=-TAU, lean=(.28, 0), chest=(-.48, 0, 0), rh=(-20, 10, 82), sword=(-.40, .55, .74), lh=(16, 9, 51), sheath=(.2, .7, -.6), rf=(-8, 31, 6), rt=(-.65, .30), lf=(6, -9, 4.6)),
+        pose(8.9, belt=(0, 4, 54), yaw=-TAU, lean=(.10, 0), chest=(-.20, 0, 0), rh=(-18, 0, 62), sword=(-.80, -.30, .10), lh=(15, 1, 50), sheath=(0, .85, .05), rf=(-7, 13, 4.8), rt=(-.65, .05), lf=(5, -8, 4.6)),
+        pose(10, yaw=-TAU)],
     'bat': [pose(0),                                    # he bends back, the sword flies up, the scabbard comes in front of the belly
         pose(1.2, belt=(.5, 2, 59), chest=(0, -.12, .05), head=(0, .1), rh=(-16, -12, 58), sword=(-.95, -.2, .2), lh=(12, -5, 54), sheath=(.5, .8, -.2)),
         pose(3.2, belt=(1, 4, 57.5), lean=(-.08, .03), chest=(-.1, -.36, .20), head=(.2, .28), rh=(-16, -13, 73), sword=(-.06, -.12, 1), lh=(6, -8, 62), sheath=(.55, -.15, -.83)),
@@ -53,10 +50,13 @@ KEYS = {
         pose(7.8, belt=(0, 1, 8), lean=(1.50, 0), chest=(0, .02, 0), head=(.9, -.15), rh=(-19, -31, 3.5), lh=(20, -15, 6), sheath=(.25, .2, .93), rf=(-6, 27, 20), rt=(0, 2.5), lf=(8, 22, 24), lt=(0, 2.6), drop=1),
         pose(8.2, belt=(0, 1, 8.8), lean=(1.47, 0), chest=(0, .02, 0), head=(.9, -.15), rh=(-19, -31, 4), lh=(20, -15, 6.5), sheath=(.3, .2, .93), rf=(-6, 28, 17), rt=(0, 2.3), lf=(8, 23, 22), lt=(0, 2.5), drop=1),
         pose(9, belt=(0, 1, 8), lean=(1.50, 0), chest=(0, .02, 0), head=(.9, -.15), rh=(-19, -31, 3.5), lh=(20, -15, 6), sheath=(.28, .2, .93), rf=(-6, 28, 15), rt=(0, 2.2), lf=(8, 23, 21), lt=(0, 2.4), drop=1)]}
-for time, k in KEYS['at']:                       # he turns to his right, hops a little in the turn and stays further back in the lunge
-    move = np.array([0, np.interp(time, (9, 11.5, 14.2, 16), (0, 14, 14, 0)), np.interp(time, (1.5, 4.5, 7, 9), (0, 6, 8, 0))]); k['yaw'] = -k['yaw']
-    for n in ('belt', 'rh', 'lh', 'rf', 'lf'): k[n] = np.array(k[n], float) + move
-LONG = {'at': 16, 'bat': 8, 'die': 9}            # length in frames of the original
+LONG = {'at': 10, 'bat': 8, 'die': 9}            # length in frames of the original
+
+
+def step(u):
+    """One foot in a walk like that of the original: long steps, the heel lands first, the leg on the ground is almost straight, the other one bends when it swings forward. Gives the place, the lift and the angle of the foot."""
+    get = lambda V: float(np.mean([np.interp((u + o) % 1, (0, .10, .25, .42, .56, .68, .80, .92, 1), V) for o in np.linspace(-.035, .035, 9)]))
+    return get((-17.5, -11.5, -2.4, 8, 16.8, 13.5, -1, -15, -17.5)), get((0, 0, 0, 0, .5, 4.5, 4.2, 2.2, 0)), get((-.34, -.04, 0, .06, .62, .72, .22, -.26, -.34))
 
 
 def pose_at(t):
@@ -64,13 +64,12 @@ def pose_at(t):
     if ACTION in KEYS: return between(KEYS[ACTION], t * LONG[ACTION])
     p = TAU * t; s = lambda k, lag=0.: math.sin(k * p - lag); q = {k: np.array(v, float) for k, v in STAND.items()}
     if ACTION == 'wlk':
-        c = math.cos(p); q |= dict(belt=np.array([.7 * s(1), -.5, 60.0 - .9 * math.cos(2 * p)]), lean=np.array([.07, .025 * s(1)]), chest=np.array([.16 * c, .02, 0]), head=np.array([-.12 * c, -.10 + .02 * s(2)]), rh=np.array([-16., -4 - 9 * c, 52 + 2.5 * abs(c)]), lh=np.array([15., -2 + 5.5 * c, 50 + 1.5 * c]), sheath=np.array([.05, .9, .34 + .42 * c]))
-        for k, h in (('l', 0), ('r', math.pi)):
-            c, w = math.cos(p + h), math.sin(p + h); a = .18 - .44 * c; q[k + 'f'] = np.array([4.2 if k == 'l' else -4.2, -1 - 12.5 * c, 4.6 + 5.5 * max(0, -w) + 8.5 * max(0, math.sin(a))]); q[k + 't'] = np.array([.08 if k == 'l' else -.08, a])
+        c = math.cos(p); q |= dict(belt=np.array([.8 * s(1), 0, 60.6 - .8 * math.cos(2 * p)]), lean=np.array([.05, .02 * s(1)]), chest=np.array([.14 * c, .02, 0]), head=np.array([-.10 * c, -.10]), rh=np.array([-15.5, -1 - 9 * c, 50 + 1.8 * abs(c)]), lh=np.array([15., -1 + 6 * c, 50 + 1.2 * c]), sheath=np.array([.05, .9, .20 + .42 * c]))
+        for k, h in (('l', 0), ('r', .5)):
+            y, lift, toe = step(t + h); q[k + 'f'] = np.array([3.6 if k == 'l' else -3.6, y, 4.6 + lift + 8.5 * max(0, math.sin(toe)) + 3.0 * max(0, -math.sin(toe))]); q[k + 't'] = np.array([.08 if k == 'l' else -.08, toe])
         return q
-    look = float(ease((t - .20) / .12) * ease((.80 - t) / .13)); lift = float(ease((t - .30) / .14) * ease((.76 - t) / .16)); br = .5 - .5 * math.cos(2 * p)       # standing: he breathes, shifts his weight, looks aside and weighs the sword in his hand
-    q['belt'] += (.7 * s(1), .2 * s(2), .35 * s(2) - .2); q['lean'] = np.array([0, .012 * s(1)]); q['chest'] = np.array([-.10 * look, -.03 * br, -.03 * s(1)]); q['head'] = np.array([-.55 * look + .06 * s(1), -.10 + .03 * s(2) + .05 * lift])
-    q['rh'] += (-.5 * lift, -3.5 * lift, .5 * br + 4.5 * lift); q['sword'] += (-.10 * lift + .015 * s(3), -.16 * lift, .30 * lift + .02 * s(2)); q['lh'] += (.2 * s(1), .5 * s(2, 1), .5 * br); q['sheath'] += (0, 0, .035 * s(2, .8)); return q
+    br = .5 - .5 * math.cos(p)       # standing, simple as in the original: he breathes, his weight and the sword move a little
+    q['belt'] += (.6 * s(1), .1 * s(1), -.35 * br); q['lean'] = np.array([0, .010 * s(1)]); q['chest'] = np.array([.02 * s(1), -.035 * br, -.02 * s(1)]); q['head'] = np.array([.05 * s(1), -.10 + .03 * s(1, .8)]); q['rh'] += (-.3 * br, -.4 * br, .7 * br); q['sword'] += (.02 * s(1), 0, .03 * s(1, .6)); q['lh'] += (.3 * br, .3 * s(1, 1), .6 * br); q['sheath'] += (0, 0, .03 * s(1, .8)); return q
 
 
 class Man:
@@ -150,31 +149,35 @@ def guard(B, man):
     q = S - ax * .8; r = 5.7 + step; Q = q + (r * np.cos(a))[..., None] * ax * .98 + (r * np.sin(a) * np.cos(th) * long)[..., None] * dn + (r * np.sin(a) * np.sin(th) * .98)[..., None] * fw; C = np.broadcast_to(WINE * 1.2, Q.shape) * (1 + .22 * np.sin(6 * th) * f + 1.0 * (step - .08))[..., None]; C = np.where((np.abs(np.sin(1.5 * th)) < .07)[..., None] & (f < .86)[..., None], WINE * .4, C); C = np.where((f > .87)[..., None], CREAM, C); C = np.where((np.abs(f - .86) < .015)[..., None], DARK, C); C = np.where(((np.abs(f - .74) < .035) & (np.sin(12 * th) > .80))[..., None], CREAM * 1.1, C); B.grid(Q, worn(C, 33, .30)); B.grid(Q - ax * .5, C * .4)
 
 
-BOB = ((5.8, .1, .5, .1), (5.4, 2.0, .6, 2.2), (4.3, 3.25, .7, 3.6), (2.5, 3.95, .85, 4.3), (0, 4.15, 1.1, 4.4), (-3, 4.05, 1.5, 4.1), (-5.5, 3.5, 1.9, 3.3), (-7.6, 2.5, 2.2, 2.2), (-9.2, .2, 2.5, .2))
+BOB = ((5.8, .1, .5, .1), (5.4, 2.0, .6, 2.2), (4.3, 3.1, .7, 3.6), (2.5, 3.65, .85, 4.2), (0, 3.8, 1.0, 4.2), (-3, 3.7, 1.3, 3.9), (-5.5, 3.5, 1.9, 3.3), (-7.6, 2.5, 2.2, 2.2), (-9.2, .2, 2.5, .2))
+
+
+TUFT = np.random.default_rng(4).random((46, 6))
 
 
 def head(B, man, t, blink):
-    G = Body(); face(G, SKIN, HAIR * .55, blink); sw = lambda lag: math.sin(TAU * 2 * t - lag); hair_mass(G, HAIR, lambda lag: .55 * sw(lag), BOB, 3.1)
-    for s in (-1, 1): G.ball((s * 3.35, .2, -.3), (.5, .9, 1.3), SKIN * .95, 10)
-    # the tuft on the head: tied with a cord, it bends back in one soft piece
-    v = np.linspace(0, 1, 44); m = 80; th = np.linspace(0, TAU, m, endpoint=False)[None]; w = v[:, None]; push = 1.6 if ACTION == 'at' else 1.
-    P = xyz([.9 * push * sw(1.5) * v ** 2, 1.2 + .9 * v + 6.2 * v ** 2, 5.0 + 7.0 * v - 4.6 * v ** 2.6 + .5 * sw(1.0) * v ** 2], -1); g = strands(th, 4 * w); r = np.interp(v, (0, .16, .24, .45, .75, 1), (1.5, 1.15, 1.2, 1.9, 1.5, .08))[:, None]; G.tube(P, r * (1 + .05 * g + .13 * np.sin(4 * th + 3 * w) * w), HAIR * (.95 + .22 * g + .2 * np.sin(4 * th + 3 * w) * w)[..., None], m, .85, ('carried', (1, 0, 0))); G.tube(P[7:11], (1.38, 1.5, 1.5, 1.38), WINE * 2.0, 16, 1., ('carried', (1, 0, 0)))
+    G = Body(); man_face(G, SKIN * .80, HAIR * .40, blink); sw = lambda lag: math.sin(TAU * 2 * t - lag); hair_mass(G, HAIR * .62, lambda lag: .55 * sw(lag), BOB, 3.1); side_hair(G, HAIR * .62, lambda lag: .55 * sw(lag), 3.95); locks(G, HAIR, lambda lag: .55 * sw(lag), wide=3.95)
+    # the tuft on the head: a cord holds it, and thin locks of different length fall to the back
+    v = np.linspace(0, 1, 22); push = 1.6 if ACTION == 'at' else 1.
+    for i, o in enumerate(TUFT):
+        a = TAU * i * .382; w = np.interp(v, (0, .18, .30, .65, 1), (1.15, .75, .85, 1.25, .8)) * math.sqrt(o[0]); L = .72 + .40 * o[1]; P = np.stack([w * math.cos(a) + (.9 * push * sw(1.5) + 1.5 * (o[2] - .5)) * v ** 2, 1.0 + .85 * w * math.sin(a) + L * (.9 * v + 5.6 * v ** 2), 5.0 + .5 * w * math.sin(a) + L * (6.4 * v - 5.6 * v ** 2.5) + (.5 * sw(1.0) + 1.2 * (o[3] - .5)) * v ** 2], -1); G.tube(P, np.interp(v, (0, .3, .75, 1), (.40, .42, .32, .03)) * (.7 + .6 * o[4]), HAIR * (.55 + 1.1 * o[5]), 6)
+    G.tube([(0, 1.05, 6.0), (0, 1.15, 6.5), (0, 1.3, 7.0)], (1.0, 1.12, 1.0), WINE * 1.1, 16, 1., ('carried', (1, 0, 0)))
     yaw, nod = man.q['head']; at = man.at + man.chest @ (0, -.9, 30.2)
-    for V, C, F in zip(G.V, G.C, G.F): B.V.append(nod_and_turn(V, float(yaw), float(nod)) @ man.chest.T + at); B.C.append(C); B.F.append(F + B.n)
+    for V, C, F in zip(G.V, G.C, G.F): B.V.append(nod_and_turn(V * 1.06, float(yaw), float(nod)) @ man.chest.T + at); B.C.append(C); B.F.append(F + B.n)
     B.n += G.n
 
 
 def trail(B, t):
     """The blue light behind the blade. It comes from the real path of the sword and gets stronger with its speed."""
-    n, m = 60, 40; back = 2.6 / 16; T = np.linspace(max(t - back, 5.6 / 16), t, n)
+    n, m = 60, 40; back = 1.7 / LONG['at']; T = np.linspace(max(t - back, 4.8 / LONG['at']), min(t, 7.6 / LONG['at']), n)   # only the cut gives light, not the way back
     if T[-1] - T[0] < .004: return
-    M = [Man(float(x)) for x in T]; hilt, d = np.array([a.grip for a in M]), np.array([a.sword_dir for a in M]); u = np.linspace(0, 1, m)[None]; ker = np.hanning(13)[1:-1]; ker /= ker.sum(); soft = lambda a: xyz([np.convolve(np.pad(a[:, i], 5, 'edge'), ker, 'valid') for i in range(3)], 1); mix = np.linspace(0, 1, n)[:, None] ** 6; hilt, d = lerp(soft(hilt), hilt, mix), lerp(soft(d), d, mix); P = hilt[:, None] + d[:, None] * (15 + 35.5 * u)[..., None]; speed = np.linalg.norm(np.gradient(P[:, -1], T * 16, axis=0), axis=1); k = np.clip((speed - 12) / 45, 0, 1)[:, None]; age = np.clip((t - T) / back, 0, 1)[:, None]
+    M = [Man(float(x)) for x in T]; hilt, d = np.array([a.grip for a in M]), np.array([a.sword_dir for a in M]); u = np.linspace(0, 1, m)[None]; ker = np.hanning(13)[1:-1]; ker /= ker.sum(); soft = lambda a: xyz([np.convolve(np.pad(a[:, i], 5, 'edge'), ker, 'valid') for i in range(3)], 1); mix = np.linspace(0, 1, n)[:, None] ** 6; hilt, d = lerp(soft(hilt), hilt, mix), lerp(soft(d), d, mix); P = hilt[:, None] + d[:, None] * (15 + 35.5 * u)[..., None]; speed = np.linalg.norm(np.gradient(P[:, -1], T * LONG['at'], axis=0), axis=1); k = np.clip((speed - 12) / 45, 0, 1)[:, None]; age = np.clip((t - T) / back, 0, 1)[:, None]
     streak = .5 + .30 * np.sin(u * 13 + 1.5 * np.sin(u * 5) + age * 2.5) + .20 * np.sin(u * 37 + 2 * age); C = lerp(np.array((.012, .085, .55)), np.array((.11, .74, .80)), (np.clip(1.5 * streak * (1 - .75 * age) - .12, 0, 1))[..., None]); alpha = k * (1 - age) ** 1.1 * (.72 + .28 * streak) * ease(u / .30)
     B.light(P, np.concatenate([C, np.clip(alpha, 0, .95)[..., None]], -1))
 
 
 def person(f):
-    t = f / FRAMES if ACTION != 'die' else f / (FRAMES - 1); man = Man(t); B = Body(); trunk(B, man, t); guard(B, man); blink = ACTION == 'die' and t > .7 or ACTION == 'bat' and .25 < t < .7 or ACTION == 'st' and f in (6, 7, 30, 31, 57, 58)
+    t = f / FRAMES if ACTION != 'die' else f / (FRAMES - 1); man = Man(t); B = Body(); trunk(B, man, t); guard(B, man); blink = ACTION == 'die' and t > .7 or ACTION == 'bat' and .25 < t < .7 or ACTION == 'st' and f in (20, 21)
     for k in (-1, 1): leg(B, man, k, t); arm(B, man, k, t)
     head(B, man, t, blink); scabbard(B, man, t)
     if ACTION != 'wlk': sword(B, man.grip, man.sword_dir)
