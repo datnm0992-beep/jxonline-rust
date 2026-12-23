@@ -1,6 +1,6 @@
 id = "340"
 name = "Ngân Đao Xạ Nguyệt"
-active = "v4"   # change it with: art use 340 v1
+active = "v5"   # change it with: art use 340 v1
 
 [target]
 table = "settings/Missles.txt"
