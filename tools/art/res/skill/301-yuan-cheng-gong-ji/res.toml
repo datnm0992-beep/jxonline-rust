@@ -1,6 +1,6 @@
 id = "301"
 name = "Truy Tinh Trục Điện"
-active = "v1"   # change it with: art use 301 v1
+active = "v2"   # change it with: art use 301 v1
 
 [target]
 table = "settings/Missles.txt"

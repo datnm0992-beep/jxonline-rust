@@ -19,4 +19,5 @@ Request: more detail, same size as the original, so that the picture matches the
 
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
-| v1 | 2026-12-23 | Knife with ridge, wrapped grip, ring and a small silk end that moves, a glint on the edge; 8 frames for each direction instead of 1 | waiting |
+| v1 | 2026-12-23 | Knife with ridge, wrapped grip, ring and a small silk end that moves, a glint on the edge; 8 frames for each direction instead of 1 | make it bigger |
+| v2 | 2026-12-23 | 1.4 times as large around the same middle, wider blade. Larger than the original at the wish of the user; the collision does not change | waiting |

@@ -1,6 +1,6 @@
 id = "302"
 name = "Bạo Vũ Lê Hoa"
-active = "v1"   # change it with: art use 302 v1
+active = "v2"   # change it with: art use 302 v1
 
 [target]
 table = "settings/Missles.txt"

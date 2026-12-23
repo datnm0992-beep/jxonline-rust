@@ -25,4 +25,5 @@ Request: more detail, same size as the original, so that the picture matches the
 | v2 | 2026-12-23 | Slim sabres with a long point, a white cutting edge and dark grooves; thinner rings; clean seal lines with a dark edge; less glow | "make width bigger and length shorter" |
 | v3 | 2026-12-23 | Sabres about 1.8 times as wide and a quarter shorter | "change the shape, look like small throwing knives, it is a hidden weapon" |
 | v4 | 2026-12-23 | 46 small throwing knives instead of 17 sabres: leaf blade with two bright edges, short grip, ring and silk threads | "does not look like a dao anymore, make bigger like the original" |
-| v5 | 2026-12-23 | 22 dao with the outline and size of the original: square shoulder, one white cutting edge, cut point, gold key pattern along the back, corded grip with a hooked end | waiting |
+| v5 | 2026-12-23 | 22 dao with the outline and size of the original: square shoulder, one white cutting edge, cut point, gold key pattern along the back, corded grip with a hooked end | reduce the width |
+| v6 | 2026-12-23 | Dao about 0.7 times as wide, same length | waiting |
