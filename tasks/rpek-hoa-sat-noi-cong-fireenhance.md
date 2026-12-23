@@ -4,7 +4,7 @@ type: task
 priority: 2
 parent: yveq
 deps: []
-owner:
+owner: datnm0992-beep
 ---
 
 # [Kỹ năng] Công thức hỏa sát nội công và fireenhance_p theo bản gốc (mọi phái)
