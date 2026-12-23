@@ -1,0 +1,25 @@
+id = "382"
+name = "Băng Tâm Tuyết Liên"
+active = "v1"   # change it with: art use 382 v1
+
+[target]
+table = "settings/Missles.txt"
+key_col = "MissleId"
+key = "188"
+
+[original]   # the row before the upgrade; "art use 382 old" writes it back
+AnimFile2 = '\spr\skill\cy\冰心雪莲爆炸.spr'
+AnimFileInfo2 = '"22,1,1"'
+
+[install]
+file = "Spr/skill/cy/382-bing-xin-xue-lian@2x.spr"
+[install.cells]
+AnimFile2 = '\Spr\skill\cy\382-bing-xin-xue-lian@2x.spr'
+AnimFileInfo2 = '"{total},{dirs},1"'
+
+[sprite]   # canvas and ref are in sprite pixels
+canvas = 640
+ref = [324, 302]
+density = 2
+dirs = 1
+frames = 22
