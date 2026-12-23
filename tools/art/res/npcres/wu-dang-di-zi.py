@@ -14,6 +14,7 @@ from person3d import *
 RID, SIZE, FOOT, FRAMES = spec(__file__)      # one unit is one pixel of the original
 GAMMA, GAIN = 1.70, (.96, .92, .96)
 BLUE, NAVY, WHITE, ORANGE, GOLD = map(np.array, ((.140, .172, .245), (.028, .033, .062), (.560, .545, .500), (.560, .285, .065), (.560, .290, .075)))
+BRONZE = np.array((.330, .200, .078))
 SKIN, HAIR, BLACK, RED, PURPLE, SHOE = map(np.array, ((.560, .350, .235), (.075, .038, .024), (.018, .017, .020), (.620, .020, .016), (.105, .070, .150), (.085, .050, .036)))
 Z1, A1, B1 = np.array([(40.6, 6.4, 4.5), (43, 6.6, 4.7), (46, 7.3, 5.2), (50, 8.5, 5.7), (53.5, 9.0, 5.8), (56, 8.6, 5.2), (58, 6.6, 4.3), (59.4, 4.3, 3.5), (60.6, 3.1, 2.9), (61.8, 2.7, 2.6)]).T      # the chest
 Z2, A2, B2 = np.array([(1.4, 9.9, 7.4), (8, 9.3, 6.9), (18, 8.5, 6.3), (30, 7.5, 5.5), (38, 6.7, 4.8), (42.5, 6.3, 4.5)]).T                                                                              # the robe
@@ -65,11 +66,18 @@ def arm(B, s, S, wrist, pole, aim, curl, up, t):
 
 
 def sword(B, t, br):
-    """The sword in its scabbard, across the back from the right shoulder to the left hip, with a red tassel."""
-    top, tip = np.array((-18.4, 7.1, 75.7 + .5 * br)), np.array((17.6, 7.9, 32.0 + .3 * br)); d = tip - top; L = np.linalg.norm(d); d /= L; at = lambda x: top + d * x; m = 18; th = np.linspace(0, TAU, m, endpoint=False)[None]; ref = ('carried', (0, 1., 0))
-    u = np.linspace(0, 1, 40); wind = .5 + .5 * np.sin(u * 62); B.tube([at(1 + 9.2 * x) for x in u], 1.08 + .13 * wind, PURPLE * (.7 + 1.5 * wind)[:, None], 14, .85, ref); B.ball(at(.3), (1.65, 1.45, 1.65), GOLD, 14); g = np.cross(d, (0, 1., 0)); B.tube([at(10.3) + g * x for x in (-3.9, -3.0, -1.2, 1.2, 3.0, 3.9)], (.60, 1.15, 1.10, 1.10, 1.15, .60), GOLD * 1.05, 12, .8, ref)
-    n = 120; u = np.linspace(0, 1, n); w = u[:, None]; ring = (np.abs(w - .02) < .02) | (np.abs(w - .22) < .010) | (np.abs(w - .27) < .010) | (w > .955); C = np.broadcast_to(NAVY * 1.5, (n, m, 3)) * (1 + .5 * (np.abs(np.cos(th)) > .8) + .2 * np.sin(9 * w * TAU))[..., None]; C = paint(C, np.broadcast_to(ring, (n, m)), GOLD * .75); B.tube([at(10.8 + (L - 10.8) * x) for x in u], 1.58 * (1 + .14 * ring) * np.interp(w, (0, .95, 1), (1, .85, .5)), worn(C, 95, .25), m, .62, ref)
-    s = lambda lag: math.sin(TAU * 2 * t - lag); v = np.linspace(0, 1, 30); x0 = at(-.6); B.tube(xyz([x0[0] + .5 * s(.4) * v, x0[1] + .2 * v, x0[2] - 6.4 * v], -1), .24, WHITE * .8, 7); x1 = x0 + (.5 * s(.4), .2, -6.4); B.ball(x1, (.75, .75, .75), GOLD, 10); Q = np.random.default_rng(3).random((22, 4))
+    """A straight sword in a flat lacquered scabbard, across the back from the right shoulder to the left hip and well away from the head, with a red tassel.
+    The wide side lies on the back. Fittings are aged bronze: knob, guard with wings to the blade, mouth, two bands with rings, a long tip."""
+    top, tip = np.array((-25.6, 7.4, 72.4 + .5 * br)), np.array((15.6, 7.9, 32.4 + .3 * br)); d = tip - top; L = np.linalg.norm(d); d /= L; at = lambda x: top + d * x; g = np.cross(d, (0, 1., 0)); g /= np.linalg.norm(g); ref = ('carried', g); m = 28; th = np.linspace(0, TAU, m, endpoint=False)[None]
+    def part(x0, x1, u, r, C, flat, seed=95, k=.30): B.tube([at(x0 + (x1 - x0) * q) for q in u], r, worn(np.broadcast_to(C, (len(u), m, 3)) * 1., seed, k), m, flat, ref)
+    rim = lambda u: (1 + .55 * (np.abs(np.cos(th)) > .93) - .35 * np.abs(np.sin(th)) ** 6) * np.ones_like(u)                                                          # worn bright edges
+    u = np.linspace(0, 1, 26); w = u[:, None]; part(-.4, 2.4, u, np.interp(w, (0, .12, .35, .6, .82, 1), (.15, .95, 1.55, 1.65, 1.15, .80)) * (1 + .10 * np.abs(np.cos(2 * th))), BRONZE * (rim(w) * (1 - .45 * (np.abs(w - .72) < .07)))[..., None], .62)      # the knob
+    u = np.linspace(0, 1, 90); w = u[:, None]; cord = np.maximum(np.sin(w * 40 + 2 * th), np.sin(w * 40 - 2 * th)); part(2.2, 10.4, u, np.interp(w, (0, .3, .55, 1), (.88, 1.08, 1.08, .92)) * (1 + .07 * cord), PURPLE * (.62 + 1.0 * np.clip(cord, 0, 1))[..., None], .70, 93, .2)
+    u = np.linspace(-1, 1, 44); a = np.abs(u); P = [at(11.0 + 1.5 * q ** 2.2) + g * 3.7 * k for k, q in zip(u, a)]; r = np.interp(a, (0, .22, .5, .82, .95, 1), (1.25, 1.05, .72, .95, .70, .10)); C = BRONZE * (1 + .5 * (np.abs(np.sin(th)) > .9) - .4 * (np.abs(a[:, None] - .30) < .05))[..., None]; B.tube(P, r, worn(C, 94, .3), m, .85, ('carried', d))      # the guard
+    n = 150; u = np.linspace(0, 1, n); w = u[:, None]; metal = (w < .055) | (np.abs(w - .20) < .017) | (np.abs(w - .44) < .017) | (w > .885); line = (np.abs(w - .068) < .006) | (np.abs(w - .872) < .006) | (np.abs(np.abs(w - .20) - .024) < .005) | (np.abs(np.abs(w - .44) - .024) < .005); lacquer = np.array((.040, .030, .036)) * (1 + 2.6 * np.exp(-((np.sin(th) + .45) / .22) ** 2) + .5 * noise((n, m), (22, 6), 92))[..., None]
+    C = np.where(metal[..., None], BRONZE * (rim(w) * (1 + .25 * np.sin(w * 260) * (w > .885)))[..., None], lacquer); C = np.where(line[..., None], BRONZE * .35, C); part(12.0, L, u, 1.62 * (1 + .13 * metal) * np.interp(w, (0, .8, .96, 1), (1, .86, .74, .20)), C, .50)
+    for x in (.20, .44): c = at(12 + (L - 12) * x) + g * -2.3; q = np.linspace(0, TAU, 17); B.tube([c + d * .75 * math.cos(k) + g * .75 * math.sin(k) for k in q], .24, BRONZE * 1.1, 7, 1., ('carried', (0, 1., 0)))
+    s = lambda lag: math.sin(TAU * 2 * t - lag); v = np.linspace(0, 1, 30); x0 = at(-.6); B.tube(xyz([x0[0] + .5 * s(.4) * v, x0[1] + .2 * v, x0[2] - 6.4 * v], -1), .24, WHITE * .8, 7); x1 = x0 + (.5 * s(.4), .2, -6.4); B.ball(x1, (.62, .62, .70), BRONZE * 1.2, 10); Q = np.random.default_rng(3).random((22, 4))
     for i, q in enumerate(Q): a = i * 2.4; o = .95 * math.sqrt(q[0]); B.tube(xyz([x1[0] + o * math.cos(a) * np.sin(v * 1.7) + 1.3 * s(1.2 + .4 * q[1]) * v ** 1.5, x1[1] + o * math.sin(a) * np.sin(v * 1.7), x1[2] - .3 - (9.8 + 1.6 * q[2]) * v], -1),   .36 * (1 - .5 * v), RED * (.7 + .7 * q[3]), 6)
 
 

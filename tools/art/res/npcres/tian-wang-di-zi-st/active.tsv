@@ -1,0 +1,7 @@
+file	Spr/npcres/enemy/enemy165/tian-wang-di-zi-st@2x.spr	v1/sprite.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy165	FightStand	tian-wang-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy165	NormalStand1	tian-wang-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy165	SitDown	tian-wang-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy165	FightStand	"384,8,100"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy165	NormalStand1	"384,8,100"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy165	SitDown	"384,8,100"

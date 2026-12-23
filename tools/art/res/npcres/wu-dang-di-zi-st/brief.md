@@ -5,7 +5,7 @@
 - A Taoist with a short dark beard, brown hair tied up in a knot with a gold pin.
 - Slate blue vest and long robe with white edges and a white hem; a small yin-yang on the front panel and a large one on the back; a dark emblem at the knee.
 - Wide orange sleeves with blue cuffs, black wrist guards with a white band.
-- A sword across the back, purple grip, gold guard, red tassel.
+- A sword across the back, purple grip, bronze guard, red tassel; the grip stays clear of the head.
 - The left hand is in front of the belt and goes up to the beard.
 
 ## Weak points to improve
@@ -21,4 +21,5 @@
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
 | v1 | 2026-12-23 | Own model from `../wu-dang-di-zi.py` with twice the pixels; 48 frames instead of 14: breathing, the hand that strokes the beard, a blink, moving tassel and robe | sword a bit too small |
-| v2 | 2026-12-23 | Sword about 40 % thicker, with a wider guard, and slightly longer | approved |
+| v2 | 2026-12-23 | Sword about 40 % thicker, with a wider guard, and slightly longer | approved, then: make the sword more real and move it away from the head |
+| v3 | 2026-12-23 | Real sword: flat dark scabbard with aged bronze fittings, cord grip, guard with wings; the grip is further from the head | approved |

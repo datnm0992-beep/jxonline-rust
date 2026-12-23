@@ -1,7 +1,7 @@
 id = "wu-dang-di-zi-st"
 name = "Đệ tử Võ Đang"
 kind = "file"    # compared with the original file below
-active = "v2"   # change it with: art use wu-dang-di-zi-st v1
+active = "v3"   # change it with: art use wu-dang-di-zi-st v1
 script = "../wu-dang-di-zi.py"   # the model; "art draft" and "art render" start it
 
 [install]

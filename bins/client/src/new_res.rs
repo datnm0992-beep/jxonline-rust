@@ -207,11 +207,12 @@ mod tests {
             let s = f.spr(&a.path).expect("standing sprite");
             (a.path, a.dirs, s.frames.len(), a.frame_secs)
         };
-        // Lễ Quan, Bạch Bào Tẩu, Đệ tử Võ Đang
+        // Lễ Quan, Bạch Bào Tẩu, Đệ tử Võ Đang, Đệ tử Thiên Vương
         for (template, frames, secs, new_frames, new_secs) in [
             (377, 152, 0.08, 512, 0.08),
             (108, 80, 0.15, 512, 0.08),
             (188, 112, 0.15, 384, 0.1),
+            (184, 152, 0.16, 384, 0.1),
         ] {
             let (o, n) = (load(&old, template), load(&new, template));
             assert_eq!((o.1, o.2, o.3), (8, frames, secs), "{template}");

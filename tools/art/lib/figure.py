@@ -112,11 +112,11 @@ def strands(p, v):
     return .45 * np.sin(17 * p + 1.6 * v + .8 * np.sin(3 * p)) + .33 * np.sin(31 * p - 2.1 * v + 1.3 * np.sin(5 * p)) + .22 * np.sin(53 * p + 3 * v)
 
 
-def locks(G, col, sway, n=230, seed=5, wide=4.4, end=-6.2):
-    """Fine loose locks over "hair_mass" and "side_hair", from the crown to the jaw and the neck. Each has its own length, colour and bend, so the hair does not look like a helmet."""
+def locks(G, col, sway, n=230, seed=5, wide=4.4, end=-6.2, front=.62):
+    """Fine loose locks over "hair_mass" and "side_hair", from the crown to the jaw and the neck. Each has its own length, colour and bend, so the hair does not look like a helmet. front: the angle beside the face where they start; about 1.3 leaves the cheeks free."""
     v = np.linspace(0, 1, 26); Q = np.random.default_rng(seed).random((n, 7))
     for i, q in enumerate(Q):
-        a = (.62 + (TAU - 1.24) * (i + q[0]) / n); s = math.sin(a); c = math.cos(a); back = max(0, -c); low = end - 2.6 * back - 3.4 * q[1] ** 2.5 + 2.2 * (q[1] < .3); z = 5.35 + (low - 5.35) * v ** (1.12 - .2 * q[2]); k = np.interp(z, (-9, -5, 0, 2.6, 4.4, 5.4), (.74, .90, 1, .97, .72, .34)); out = .10 + .42 * q[3]; b = np.array([sway(.8 + 1.5 * x + .8 * q[4]) for x in v]) * v ** 2; bend = .30 * np.sin(5 * v + 6 * q[5]) * v
+        a = (front + (TAU - 2 * front) * (i + q[0]) / n); s = math.sin(a); c = math.cos(a); back = max(0, -c); low = end - 2.6 * back - 3.4 * q[1] ** 2.5 + 2.2 * (q[1] < .3); z = 5.35 + (low - 5.35) * v ** (1.12 - .2 * q[2]); k = np.interp(z, (-9, -5, 0, 2.6, 4.4, 5.4), (.74, .90, 1, .97, .72, .34)); out = .10 + .42 * q[3]; b = np.array([sway(.8 + 1.5 * x + .8 * q[4]) for x in v]) * v ** 2; bend = .30 * np.sin(5 * v + 6 * q[5]) * v
         P = np.stack([s * (wide + out) * k + .9 * b + bend * c, .6 - c * ((4.4 if c > 0 else 4.7) + out) * k + .3 * b + bend * s, z], -1); tone = (.55 + 1.15 * q[6] ** 1.6) * (1.12 - .45 * v + .30 * np.exp(-((v - .22) / .10) ** 2)); G.tube(P, np.interp(v, (0, .2, .7, 1), (.22, .40, .34, .03)) * (.65 + .6 * q[4]), np.asarray(col)[None] * tone[:, None], 6)
 
 
