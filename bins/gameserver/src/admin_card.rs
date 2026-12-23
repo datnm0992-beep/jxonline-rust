@@ -142,6 +142,7 @@ enum Page {
     Gold,
     Horses(usize),
     Blue(usize),
+    Purple { page: usize, empty: bool },
     Levels,
     Points,
     Repute,
@@ -163,6 +164,7 @@ enum Action {
     SectGold(u16),
     Horse { particular: u16, level: i32 },
     Blue(u8),
+    Purple { detail: u8, empty: bool },
     SetLevel(i32),
     AddLevels(i32),
     Ask(Points),
@@ -348,6 +350,8 @@ fn render(role: &mut Role, world: &World, uid: u32, page: Page) -> String {
                 ("Tặng 10 vạn lượng".into(), Action::AddCash(100_000)),
                 ("Nhận Thần Hành Phù".into(), Action::GiveShenXingFu),
                 ("Triệu hồi Boss Hoàng Kim".into(), Action::SpawnGoldBoss),
+                ("Trang bị tím ngẫu nhiên".into(), Action::Open(Page::Purple { page: 0, empty: false })),
+                ("Trang bị tím 6 ô trống".into(), Action::Open(Page::Purple { page: 0, empty: true })),
             ],
         ),
         Page::Series => (
@@ -472,6 +476,12 @@ fn render(role: &mut Role, world: &World, uid: u32, page: Page) -> String {
                 "Chọn loại trang bị xanh",
                 paginated(page, options, Page::Blue),
             )
+        }
+        Page::Purple { page, empty } => {
+            let options = BLUE_SLOTS.iter().enumerate()
+                .map(|(detail, name)| ((*name).into(), Action::Purple { detail: detail as u8, empty }))
+                .collect();
+            ("Chọn loại trang bị tím", paginated(page, options, |page| Page::Purple { page, empty }))
         }
     };
     if !matches!(page, Page::Main) {
@@ -830,6 +840,9 @@ fn grant(role: &mut Role, world: &World, action: Action) -> (String, bool) {
             .map(|horse| vec![horse]),
         Action::Blue(detail) => catalog
             .make_card_blue(detail, role.stats.series, next_uid(world))
+            .map(|item| vec![item]),
+        Action::Purple { detail, empty } => catalog
+            .make_card_purple(detail, role.stats.series, next_uid(world), empty)
             .map(|item| vec![item]),
         _ => unreachable!(),
     };

@@ -4557,7 +4557,9 @@ fn sync_map_objs(
 fn drop_label_color(hovered: bool, is_money: bool, quality: u8) -> Color {
     if hovered {
         Color::srgb(1.0, 1.0, 0.35)
-    } else if is_money || quality >= 2 {
+    } else if !is_money && quality == 3 {
+        Color::srgb(0.74, 0.45, 1.0)
+    } else if is_money || quality == 2 {
         Color::srgb(1.0, 0.86, 0.22)
     } else if quality > 0 {
         Color::srgb(0.45, 0.82, 1.0)

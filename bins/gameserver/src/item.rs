@@ -200,7 +200,7 @@ pub struct ItemInstance {
     pub req_dex: i32,
     /// `magic_requiremenpai` (39): `Some(0..=9)` for sect-restricted Hoàng Kim gear.
     pub req_faction: Option<u8>,
-    pub quality: u8, // 0 = normal (white), 1 = magic (blue), 2 = gold (Hoàng Kim)
+    pub quality: u8, // 0 = white, 1 = blue, 2 = gold, 3 = purple
     pub price: i32,
     pub icon: String,
     pub obj_idx: i32,
@@ -2012,6 +2012,49 @@ impl ItemCatalog {
         let series = series.min(4);
         let magic = self.roll_equip_magic_with_levels(tpl, series, 0, 0, Some([10; 6]), seed);
         (!magic.is_empty()).then(|| Self::build_equip_instance(tpl, series, magic, uid))
+    }
+
+    pub(crate) fn make_card_purple(&self, detail: u8, series: u8, uid: u32, empty: bool) -> Option<ItemInstance> {
+        if detail >= 10 {
+            return None;
+        }
+        let templates: Vec<_> = self.templates.iter()
+            .filter(|tpl| tpl.detail == detail && tpl.level == 10)
+            .collect();
+        let seed = splitmix(u64::from(uid));
+        let tpl = templates.get((seed as usize).checked_rem(templates.len())?)?;
+        let series = series.min(4);
+        let mut magic: Vec<MagicLine> = Vec::with_capacity(6);
+        for slot in 0..6 {
+            if empty {
+                magic.push(MagicLine { attr_id: 0, val: 0, param3: 0 });
+                continue;
+            }
+            let candidates: Vec<_> = self.magic_rows.iter().filter(|row| {
+                row.attr_id != 0
+                    && row.drop_rates[detail as usize] > 0
+                    && row.req_level <= 10
+                    && row.series_req.is_none_or(|required| required == series)
+                    && !magic.iter().any(|line| line.attr_id == row.attr_id)
+            }).collect();
+            let slot_seed = splitmix(seed ^ slot);
+            let row = candidates.get((slot_seed as usize).checked_rem(candidates.len())?)?;
+            let roll = |min: i32, max: i32, salt: u64| {
+                let span = i64::from(max.max(min)) - i64::from(min) + 1;
+                (i64::from(min) + (splitmix(slot_seed ^ salt) % span as u64) as i64) as i32
+            };
+            magic.push(MagicLine {
+                attr_id: row.attr_id,
+                val: roll(row.min_val, row.max_val, 1),
+                param3: roll(row.min_val3, row.max_val3, 3),
+            });
+        }
+        let mut item = Self::build_equip_instance(tpl, series, magic, uid);
+        item.quality = 3;
+        if empty {
+            item.magic_level_sum = 0;
+        }
+        Some(item)
     }
 
     /// Builds an `ItemInstance` from Lua `AddItem(genre, detail, particular, level, series, luck)` parameters.

@@ -271,6 +271,17 @@ pub fn item_lines(
         out.push(line(format!("Yêu cầu môn phái: {}", faction_label(faction)), need(meets.faction)));
     }
 
+    if item.quality == 3 {
+        for (i, &(attr, value)) in item.magic.iter().enumerate() {
+            if attr == 0 {
+                out.push(line("Ô trống", PURPLE));
+            } else {
+                let param3 = item.magic_times.get(i).copied().unwrap_or(0);
+                out.push(line(format_magic_line_with_param3(attr, value, param3), PURPLE));
+            }
+        }
+        return out;
+    }
     let hidden = item.magic.len() / 2;
     let active = if worn.is_some() { (item.active_count as usize).min(hidden) } else { 0 };
     for (i, &(attr, value)) in item.magic.iter().enumerate() {
@@ -805,6 +816,14 @@ mod tests {
         assert_eq!(story_text("luyện tập <Phi Long Tại Thiên>."), "luyện tập <Phi Long Tại Thiên>.");
         assert_eq!(story_text("a < b"), "a < b");
         assert_eq!(story_text("天山冰蚕"), "");
+    }
+
+    #[test]
+    fn lfn4_purple_tooltip_shows_each_empty_slot() {
+        let item = sword(3, 0, 25, "85:10,0:0,0:0,0:0,0:0,0:0");
+        let lines = item_lines(&item, None, None, &PlayerStats::default(), false);
+        assert_eq!(lines[0].color, PURPLE);
+        assert_eq!(lines.iter().filter(|line| line.text == "Ô trống").count(), 5);
     }
 
     #[test]

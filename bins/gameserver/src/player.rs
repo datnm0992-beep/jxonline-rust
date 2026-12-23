@@ -2006,6 +2006,9 @@ impl CharacterStats {
         if item.is_broken() {
             return 0;
         }
+        if item.quality == 3 {
+            return 3;
+        }
         if item.gold_set_id > 0 && item.gold_set_total > 0 {
             let mut distinct_ids: Vec<u16> = Vec::new();
             for other in self.equipped.iter().flatten() {

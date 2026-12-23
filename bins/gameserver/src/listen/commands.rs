@@ -1359,10 +1359,10 @@ pub(super) fn enter_role(world: &World, acct_name: &str, role_name: &str, sessio
             .equipped
             .iter()
             .flatten()
-            .any(|i| i.quality >= 2 && i.detail != 10);
+            .any(|i| i.quality == 2 && i.detail != 10);
         let needs_sect_weapons = !required_weapon_codes.iter().all(|&wc| {
             s.equipped[2].as_ref().is_some_and(|w| (w.detail as i32) * 100 + w.particular as i32 == wc)
-                || s.bag.iter().any(|it| it.quality >= 2 && (it.detail as i32) * 100 + it.particular as i32 == wc)
+                || s.bag.iter().any(|it| it.quality == 2 && (it.detail as i32) * 100 + it.particular as i32 == wc)
         });
         let needs_vip_stats = s.strength < 150 || s.dexterity < 150 || s.vitality < 150 || s.energy < 100 || s.equipped[10].is_none();
         if is_vip && (s.level < 150 || s.series != vip_series || !has_gold || !has_canonical_skills || needs_sect_weapons || needs_vip_stats) {
@@ -1459,7 +1459,7 @@ pub(super) fn enter_role(world: &World, acct_name: &str, role_name: &str, sessio
                     .is_some_and(|w| (w.detail as i32) * 100 + w.particular as i32 == wc)
                     || s.bag
                         .iter()
-                        .any(|it| it.quality >= 2 && (it.detail as i32) * 100 + it.particular as i32 == wc);
+                        .any(|it| it.quality == 2 && (it.detail as i32) * 100 + it.particular as i32 == wc);
                 if !already {
                     let uid = wp.uid;
                     if s.add_to_bag(wp).is_ok() && idx == 0 {
@@ -3835,7 +3835,7 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                     .equipped
                     .iter()
                     .flatten()
-                    .any(|i| i.quality >= 2 && i.detail != 10);
+                    .any(|i| i.quality == 2 && i.detail != 10);
                 let camp = crate::pk::base_camp(&other.stats);
                 let curse_ids = active_visual_state_ids(other, &world.player_tables, now);
                 let curses_field = format_curses_field(&curse_ids);

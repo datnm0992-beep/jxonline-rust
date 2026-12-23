@@ -723,6 +723,86 @@ fn nhan_dang_son_loads_with_npcs_traps_and_open_entry() {
     );
 }
 
+#[test]
+fn lfn4_admin_grants_preserve_purple_slots_in_saved_roles() {
+    use crate::item::{ItemTemplate, MagicAttrRow};
+    let root = DataRoot::open(Path::new(env!("CARGO_MANIFEST_DIR")).join("src")).unwrap();
+    let mut world = world_with_role_from_root("acc", root);
+    world.item_catalog.templates.push(ItemTemplate {
+        name: "Mẫu kiểm thử".into(),
+        detail: 0,
+        particular: 3,
+        level: 10,
+        req_level: 1,
+        req_sex: None,
+        price: 100,
+        icon: String::new(),
+        obj_idx: 0,
+        min_dmg: 5,
+        max_dmg: 10,
+        defense: 0,
+        attack_rating_pct: 0,
+        min_dmg_range: (5, 5),
+        max_dmg_range: (10, 10),
+        defense_range: (0, 0),
+        max_durability_range: (10, 10),
+        attack_rating_pct_range: (0, 0),
+        base_attribs: Vec::new(),
+        max_durability: 10,
+        width: 1,
+        height: 1,
+    });
+    world.item_catalog.magic_rows = (80..=86).map(|attr_id| MagicAttrRow {
+        is_prefix: true,
+        series_req: None,
+        req_level: 1,
+        attr_id,
+        min_val: 5,
+        max_val: 10,
+        min_val2: 0,
+        max_val2: 0,
+        min_val3: 0,
+        max_val3: 0,
+        drop_rates: if attr_id == 86 { [0; 10] } else { [1, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    }).collect();
+    assert!(world.item_catalog.make_card_purple(10, 0, 123, true).is_none());
+    world.admin_card_accounts.insert("acc".into());
+    let uid = {
+        let mut accounts = world.accounts.lock().unwrap();
+        let role = accounts.get_mut("acc").unwrap().role.as_mut().unwrap();
+        assert!(crate::admin_card::issue(role, &world, "acc"));
+        role.stats.bag.iter().find(|item| crate::admin_card::is_card(item)).unwrap().uid
+    };
+    let run = |line: &str| command(line, &mut Some("acc".into()), 1, &world);
+    for label in ["Trang bị tím ngẫu nhiên", "Trang bị tím 6 ô trống"] {
+        let menu = run(&format!("useitem {uid}"));
+        let index = menu.lines().find_map(|line| {
+            let (index, text) = line.strip_prefix("dlg_opt ")?.split_once(' ')?;
+            (text == label).then_some(index)
+        }).unwrap();
+        assert!(run(&format!("choose {index}")).contains("Chọn loại trang bị tím"));
+        assert!(run("choose 0").contains("Đã nhận 1 trang bị"));
+    }
+    let mut accounts = world.accounts.lock().unwrap();
+    let role = accounts.get_mut("acc").unwrap().role.as_mut().unwrap();
+    let filled = role.stats.bag.iter().find(|it| it.quality == 3 && it.magic[0].attr_id != 0).unwrap();
+    let ids: std::collections::BTreeSet<_> = filled.magic.iter().map(|line| line.attr_id).collect();
+    assert_eq!(ids, (80..=85).collect());
+    assert!(filled.magic.iter().all(|line| (5..=10).contains(&line.val)));
+    let empty = role.stats.bag.iter().position(|it| it.quality == 3 && it.magic[0].attr_id == 0).unwrap();
+    role.stats.store_box.push(role.stats.bag.remove(empty));
+    let data = role.to_role_data("acc");
+    let saved = serde_json::to_vec(&data).unwrap();
+    let decoded = serde_json::from_slice(&saved).unwrap();
+    let restored = Role::from_role_data(&decoded, &world.player_tables, &world.item_catalog, &HashMap::new(), (53, 1, 1));
+    let empty = restored.stats.store_box.iter().find(|it| it.quality == 3).unwrap();
+    assert_eq!(empty.magic.len(), 6);
+    assert!(empty.magic.iter().all(|line| line.attr_id == 0));
+    assert!(empty.protocol_fields(0).contains("0:0,0:0,0:0,0:0,0:0,0:0"));
+    let filled = restored.stats.bag.iter().find(|it| it.quality == 3).unwrap();
+    assert_eq!(filled.magic.iter().map(|line| line.attr_id).collect::<std::collections::BTreeSet<_>>(), ids);
+}
+
 /// A server with the real item tables, no maps, and one role in game.
 fn world_with_role(acct: &str) -> Option<World> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");
