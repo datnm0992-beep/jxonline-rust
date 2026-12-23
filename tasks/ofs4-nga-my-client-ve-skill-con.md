@@ -30,6 +30,12 @@ Nơi vẽ skill con: `bins/client/src/jx_features.rs:2834`.
 - [ ] Đã thử 82, 328, 380 trong game.
 - [ ] Có test cho các điểm trên, `cargo test -p client` đạt.
 
+## Ghi chú kiểm thử
+
+- Ba unit test với dữ liệu giả lập đã đạt trên bản sao kiểm thử. Đã kiểm tra mốc 10/11 của 328 và 380, cấp cố định của 243, số viên của 331 ở cấp 1/11/14/15/19/20 và vị trí xuất phát quanh người đánh.
+- Giữ `open` vì thiếu `data/client`. Lệnh `cargo test -p client` dừng khi nhúng tám file `cursors/*.cur`. Bản sao kiểm thử dùng dữ liệu con trỏ rỗng và lọc test đọc con trỏ, báo 211 đạt và 24 lỗi ở các nhóm giao diện, phông chữ và dữ liệu. Test đối chiếu script thật tự bỏ qua.
+- Cần chạy lại với dữ liệu SHXT 2006 và Lua 5.4, sau đó thử 82, 328 và 380 trong game trước khi đánh dấu hoàn thành.
+
 ## Ngoài phạm vi
 
 Sát thương của skill con trên server, thuộc `8jtw`.
