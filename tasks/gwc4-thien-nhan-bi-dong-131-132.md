@@ -4,7 +4,7 @@ type: task
 priority: 2
 parent: yveq
 deps: []
-owner:
+owner: datnm0992-beep
 ---
 
 # [Kỹ năng] Thiên Nhẫn: bị động 131 Đao pháp và 132 Mâu pháp
