@@ -21,6 +21,13 @@ tools/art/art see
 
 Trang này đặt hình gốc và mọi phiên bản cạnh nhau, có chuyển động, hướng, phóng to và màu nền.
 
+Với công trình, xem ngay tại vị trí thật trên map (`53` là Ba Lăng Huyện):
+
+```bash
+tools/art/art map bl-tap-hoa 53
+tools/art/art map 51240,50547 53    # một điểm bất kỳ trên map
+```
+
 ## Làm một hình
 
 ```bash

@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><title>Old and new on the map</title>
+<style>body{margin:0;background:#1d211d;color:#e8e8e0;font:15px sans-serif}p{margin:12px}#b{position:relative;display:inline-block}img{display:block}#n{position:absolute;left:0;top:0;clip-path:inset(0 0 0 50%)}#l{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff;pointer-events:none}</style>
+<p>Move the mouse over the picture. Left of the line: old. Right of the line: new.</p><div id="b"><img src="old.png" alt="old"><img id="n" src="new.png" alt="new"><div id="l"></div></div>
+<script>b.onmousemove=e=>{const x=e.clientX-b.getBoundingClientRect().left;n.style.clipPath=`inset(0 0 0 ${x}px)`;l.style.left=x+'px'}</script>

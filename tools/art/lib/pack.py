@@ -1,6 +1,7 @@
 """Pack frames into one SPR (palette of 256, one alpha per run). Runs in Blender, which brings numpy.
 Frames are f_*.npy from stage.py, or *.png from an artist, in name order.
-argv: OUT FOLDER JSON{w, h, cx, cy, n, dirs, interval, margin}"""
+argv: OUT FOLDER JSON{w, h, cx, cy, n, dirs, interval, margin, boxes, fixed}
+boxes are the frame boxes of the original. A new frame is never smaller, and with "fixed" its top left corner must stay."""
 import glob, json, struct, sys
 import numpy as np
 
@@ -59,7 +60,7 @@ cube = np.stack(np.meshgrid(*[np.arange(64) * 4 + 2] * 3, indexing='ij'), -1).re
 lut = near(cube, C.astype(np.float32)).astype(np.uint8)
 
 B, T, off = [], [], 0
-for i in I:
+for fi, i in enumerate(I):
     a = (i[..., 3].astype(int) + 4) // 8 * 8
     a = np.where(a < 8, 0, np.minimum(a, 255))
     if a.any():
@@ -69,6 +70,10 @@ for i in I:
             assert y0 > 0 and x0 > 0 and y1 < H and x1 < W, 'a frame touches the canvas edge; make the canvas larger'
     else:
         y0, y1, x0, x1 = 0, 1, 0, 1
+    if J.get('boxes'):
+        bx0, by0, bx1, by1 = J['boxes'][fi]
+        x0, y0, x1, y1 = (min(x0, bx0), min(y0, by0), max(x1, bx1), max(y1, by1)) if a.any() else (bx0, by0, bx1, by1)
+        assert not J['fixed'] or (x0, y0) == (bx0, by0), f'frame {fi} grows to the left or up, so the piece would move on the map'
     a = a[y0:y1, x0:x1]
     q = i[y0:y1, x0:x1, :3].astype(int) >> 2
     idx = lut[q[..., 0] * 4096 + q[..., 1] * 64 + q[..., 2]]

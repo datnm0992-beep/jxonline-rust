@@ -16,6 +16,8 @@ The new art is only seen with JX_NEW_RES=1. The original art and data/ never cha
   art png ID VER DIR        make a version from PNG files (same count and size as the export), without a model
 
   art see [ID]              compare old and new in the browser: animation, direction, zoom. No game needed
+  art map ID WORLD          the same on a map, at its real place, for example: art map bl-tap-hoa 53
+  art map X,Y WORLD         any place of a map, with all active art
   art use ID VER|old        choose the version that JX_NEW_RES=1 shows, or the original art
   art list                  all resources, their versions and the active one
   art find TEXT             skills/missiles that match an id or a name, their sprites, and who shares them
@@ -127,6 +129,9 @@ def build(r, v, test=False):
 def pack(r, v, src, spr, n, dirs):
     bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender'); sp = r.sprite(v); w, h = sp.get('size', [sp['canvas']] * 2); c = sp.get('center', sp['ref'])
     job = dict(w=w, h=h, cx=c[0], cy=c[1], n=n, dirs=sp.get('header_dirs', dirs) if n == sp['dirs'] * sp['frames'] else dirs, interval=sp.get('interval', 50), margin=not r.file)
+    if r.file and n == sp['dirs'] * sp['frames']:   # the client ignores the offset of fixed map pieces, so their boxes must stay
+        s = load(original(r)); cx, cy = s['ref']; fs = [s['frame'](i) for i in range(s['n'])]
+        job |= dict(boxes=[[f[2] + cx, f[3] + cy, f[2] + cx + f[0], f[3] + cy + f[1]] for f in fs], fixed=r.c['install']['file'].startswith('游戏资源/'))
     q = subprocess.run([bl, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(ROOT / 'lib/pack.py'), '--', str(spr), str(src), json.dumps(job)], capture_output=True, text=True)
     if q.returncode: die('pack failed: ' + next((l for l in reversed((q.stdout + q.stderr).splitlines()) if 'Error' in l), (q.stdout + q.stderr)[-800:]))
 def finish(r, v):
@@ -156,6 +161,19 @@ def see(want=''):
     if not os.environ.get('ART_NO_BROWSER'): webbrowser.open(url)
     try: srv.serve_forever()
     except KeyboardInterrupt: pass
+
+def map_view(what, world):   # a picture of the map with the old and the new art, without the game
+    m = re.search(rf'(?m)^{int(world)}=(.+?)\s*$', (DATA / 'settings/MapList.ini').read_bytes().decode('utf-8', 'replace')) or die(f'no world {world} in MapList.ini')
+    at = [int(x) for x in what.split(',')] if ',' in what else None; r = None if at else res(what)
+    if r and not r.file: die('only for resources from "art new-file"; use: art see')
+    newest = lambda x: x.active if x.active != 'old' else next((v for v in reversed(x.versions()) if (x.dir / v / 'sprite.spr').exists()), None)
+    swaps = [[x.c['install']['file'], str(x.dir / newest(x) / 'sprite.spr')] for x in all_res() if x.file and newest(x)]
+    out = WORK / f'map-{world}-{what.replace(",", "-")}'; out.mkdir(parents=True, exist_ok=True); bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender')
+    job = dict(data=str(DATA), map=str(real('maps/' + vpath(m[1]))), out=str(out), swaps=swaps, find=r.c['install']['file'] if r else '', at=at, size=[1100, 900])
+    q = subprocess.run([bl, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(ROOT / 'lib/mapview.py'), '--', json.dumps(job)], capture_output=True, text=True)
+    if q.returncode: die('map failed: ' + next((l for l in reversed((q.stdout + q.stderr).splitlines()) if 'Error' in l), (q.stdout + q.stderr)[-600:]))
+    print(*[l for l in q.stdout.splitlines() if l.startswith('PLACE')], sep='\n'); shutil.copy(ROOT / 'lib/map.html', out / 'index.html'); print(out / 'index.html')
+    if not os.environ.get('ART_NO_BROWSER'): import webbrowser; webbrowser.open((out / 'index.html').as_uri())
 
 # ---------- commands ----------
 def find(q):
@@ -279,7 +297,7 @@ def todo(what=''):
         u = next((u for u in us if u['name'] == what), None) or die(f'no group or unit {what}'); print(u['title'], u['facts'], '', *u['start'], sep='\n')
 def task(name): b, u = unit(name); p, made = b.task_file(GAME / 'tasks', u, CFG['epic']); print('wrote' if made else 'exists already:', p.relative_to(GAME))
 CMDS = {'list': (listing, 0), 'find': (find, 1), 'new': (new, 3), 'new-file': (new_file, 3), 'export': (export, 2), 'png': (png, 3), 'copy': (copy, 3), 'test': (lambda i, v: build(res(i), v, True), 2), 'build': (lambda i, v: build(res(i), v), 2),
-        'todo': (todo, 1), 'task': (task, 1), 'use': (use, 2), 'see': (see, 1)}
+        'todo': (todo, 1), 'map': (map_view, 2), 'task': (task, 1), 'use': (use, 2), 'see': (see, 1)}
 if __name__ == '__main__':
     a = sys.argv[1:]
     if not a or a[0] not in CMDS or len(a) - 1 != CMDS[a[0]][1] and not (a[0] in ('see', 'todo') and len(a) == 1): sys.exit(__doc__)

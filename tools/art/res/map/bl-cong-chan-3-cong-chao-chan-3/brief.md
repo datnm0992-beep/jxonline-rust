@@ -1,0 +1,18 @@
+# bl-cong-chan-3 Cổng chào chân 3
+
+Made by `tools/art/res/map/ba-lang.py`, a Blender script with own 3D models. It uses no pixel of the original art.
+
+## Soul (must stay)
+
+- A stone gate with four posts, three roofs and boards with letters.
+
+## Must not change
+
+- The gate is on 7 maps. Its five files must match.
+- The footprint and the cut into pieces. The client places each piece by its top left corner.
+
+## History
+
+| Version | Date | What changed | User's verdict |
+|---|---|---|---|
+| v1 | 2026-12-23 | Own 3D model: stone posts with drum stones, three green glazed roofs, red boards with gold letters, lanterns | waiting |

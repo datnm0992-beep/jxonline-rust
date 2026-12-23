@@ -1,0 +1,18 @@
+id = "bl-cong-dinh"
+name = "Cổng chào (phần trên)"
+kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
+active = "v1"   # change it with: art use bl-cong-dinh v1
+
+[install]
+file = "游戏资源/美术图素/城市/通用/室外/牌坊/building013/tga(fz)/b013_v2_top.spr"
+
+[sprite]   # the game needs the same size, center, frame count and frame order as the original
+canvas = 440
+size = [140, 440]
+center = [0, 0]
+ref = [0, 0]
+density = 1
+dirs = 1
+header_dirs = 4
+frames = 4
+interval = 1
