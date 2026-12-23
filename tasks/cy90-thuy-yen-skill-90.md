@@ -25,7 +25,7 @@ owner: hukadev
 
 ## Hoàn thành khi
 
-- [ ] Kích thước, vị trí trên đất và số hướng giống hình gốc.
+- [x] Kích thước, vị trí trên đất và số hướng giống hình gốc.
 - [ ] `cargo test -p client new_res` đạt.
 - [ ] Người dùng đã so sánh hình cũ và mới, và đồng ý.
 

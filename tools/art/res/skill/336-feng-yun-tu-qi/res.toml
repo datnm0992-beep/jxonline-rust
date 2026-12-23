@@ -1,0 +1,25 @@
+id = "336"
+name = "Băng Tung Vô ảnh"
+active = "v1"   # change it with: art use 336 v1
+
+[target]
+table = "settings/Missles.txt"
+key_col = "MissleId"
+key = "146"
+
+[original]   # the row before the upgrade; "art use 336 old" writes it back
+AnimFile2 = '\spr\skill\翠烟\mag_cy_01_风云突起.spr'
+AnimFileInfo2 = '"48,16,1"'
+
+[install]
+file = "Spr/skill/cui-yan/336-feng-yun-tu-qi@2x.spr"
+[install.cells]
+AnimFile2 = '\Spr\skill\cui-yan\336-feng-yun-tu-qi@2x.spr'
+AnimFileInfo2 = '"{total},{dirs},1"'
+
+[sprite]   # canvas and ref are in sprite pixels
+canvas = 560
+ref = [280, 330]
+density = 2
+dirs = 16
+frames = 12

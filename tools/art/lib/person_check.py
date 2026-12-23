@@ -1,5 +1,5 @@
 """Picture and checks of a person: the new frames next to the original. "art draft" and "art render" start it in Blender, for numpy.
-argv: JSON{old: original sprite, new: folder with frame_*.png or a sprite, out, dirs, frames, per, density, ref: foot of the original, foot, zoom, all}"""
+argv: JSON{old: original sprite, new: folder with frame_*.png or a sprite, out, dirs, frames, per, density, ref: foot of the original, foot, zoom, narrow, all}"""
 import json, struct, sys, zlib
 from pathlib import Path
 import numpy as np
@@ -81,21 +81,26 @@ def tone(frames):
 
 
 n0, d0, old_frame = sprite(J['old'])
-old = {d: old_frame(d * d0 // 8 * (n0 // d0)) for d in J['dirs']}
+per0 = n0 // d0
+old = {d: old_frame(d * d0 // 8 * per0) for d in J['dirs']}
+moment = {(d, f): old_frame(d * d0 // 8 * per0 + f * per0 // PER) for d in J['dirs'] for f in J['frames']}      # the same moment of the action
 new = (lambda i: png(f"{J['new']}/frame_{i:03}.png")) if Path(J['new']).is_dir() else sprite(J['new'])[2]
 got = {(d, f): new(d * PER + f) for d in J['dirs'] for f in J['frames']}
 
-# the picture: the original in the first row, then one row for each frame
+# the picture: the original in the first row, then one row for each frame; a draft of an action shows the original at the same moment above each row
 Z = J['zoom']
 h, w = next(iter(got.values())).shape[:2]
-w = min(w, int((FOOT[0] + 26) * K))
-rows = [np.concatenate([cell(big(old[d], K), round((FOOT[0] - REF[0]) * K), round((FOOT[1] - REF[1]) * K), (h, w)) for d in J['dirs']], 1)]
-rows += [np.concatenate([cell(got[d, f], 0, 0, (h, w)) for d in J['dirs']], 1) for f in J['frames']]
+w = min(w, int((FOOT[0] + 26) * K)) if J['narrow'] else w
+row = lambda pick, k, x=0, y=0: np.concatenate([cell(big(pick(d), k), x, y, (h, w)) for d in J['dirs']], 1)
+at = round((FOOT[0] - REF[0]) * K), round((FOOT[1] - REF[1]) * K)
+rows = [row(lambda d: old[d], K, *at)] if J['narrow'] else []
+for f in J['frames']:
+    rows += ([] if J['narrow'] else [row(lambda d: moment[d, f], K, *at)]) + [row(lambda d: got[d, f], 1)]
 write(J['out'], big(np.concatenate(rows), Z))
 
-m = np.mean([extent(g, FOOT, K) - extent(old[d], REF, 1) for (d, _), g in got.items()], 0)
+m = np.mean([extent(g, FOOT, K) - extent(moment[i], REF, 1) for i, g in got.items()], 0)
 print('place, new minus old in pixels of the original: foot x %.1f, foot y %.1f, top %.1f' % tuple(m), '' if np.abs(m).max() < 3 else '<- too far, change the model')
-(a, ca), (b, cb) = tone(old.values()), tone(got.values())
+(a, ca), (b, cb) = tone(moment.values()), tone(got.values())
 print('colour: old', a.round(), 'contrast %.2f, new' % ca, b.round(), 'contrast %.2f' % cb, '' if np.abs(a - b).max() < 14 else '<- change GAIN and GAMMA in the script')
 if J['all']:
     for d in (0, 3, 6):

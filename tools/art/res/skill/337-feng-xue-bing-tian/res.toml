@@ -1,0 +1,25 @@
+id = "337"
+name = "Băng Tâm Tiên Tử"
+active = "v1"   # change it with: art use 337 v1
+
+[target]
+table = "settings/Missles.txt"
+key_col = "MissleId"
+key = "147"
+
+[original]   # the row before the upgrade; "art use 337 old" writes it back
+AnimFile2 = '\spr\skill\cy\风雪冰天.spr'
+AnimFileInfo2 = '"128,16,1"'
+
+[install]
+file = "Spr/skill/cy/337-feng-xue-bing-tian@2x.spr"
+[install.cells]
+AnimFile2 = '\Spr\skill\cy\337-feng-xue-bing-tian@2x.spr'
+AnimFileInfo2 = '"{total},{dirs},1"'
+
+[sprite]   # canvas and ref are in sprite pixels
+canvas = 640
+ref = [324, 416]
+density = 2
+dirs = 16
+frames = 16
