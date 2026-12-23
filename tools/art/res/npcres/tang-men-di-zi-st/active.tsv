@@ -1,0 +1,23 @@
+file	Spr/npcres/enemy/enemy158/tang-men-di-zi-st@2x.spr	v1/sprite.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy158	FightStand	tang-men-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy158	NormalStand1	tang-men-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy158	NormalStand2	tang-men-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy158	FightWalk	tang-men-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy158	NormalWalk	tang-men-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy158	FightRun	tang-men-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy158	NormalRun	tang-men-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy158	Wound	tang-men-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy158	Die	tang-men-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy158	SitDown	tang-men-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy158	JunpFly	tang-men-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy158	FightStand	"256,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy158	NormalStand1	"256,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy158	NormalStand2	"256,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy158	FightWalk	"256,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy158	NormalWalk	"256,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy158	FightRun	"256,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy158	NormalRun	"256,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy158	Wound	"256,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy158	Die	"256,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy158	SitDown	"256,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy158	JunpFly	"256,8,80"
