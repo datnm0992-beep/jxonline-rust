@@ -4,7 +4,7 @@ type: task
 priority: 2
 parent: yveq
 deps: []
-owner:
+owner: datnm0992-beep
 ---
 
 # [Kỹ năng] Thiên Nhẫn: skill vùng và tường lửa (138, 148, 362)
