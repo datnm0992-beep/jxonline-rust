@@ -22,4 +22,5 @@ Request: more detail, same size as the original, so that the picture matches the
 |---|---|---|---|
 | v1 | 2026-12-23 | The moon seal of 339 in gold, 17 sabres with groove, guard and ring, light behind them, sparks where they hit; three rings | "make 340 more sharp" |
 | v2 | 2026-12-23 | Slim sabres with a long point, a white cutting edge and dark grooves; thinner rings; clean seal lines with a dark edge; less glow | "make width bigger and length shorter" |
-| v3 | 2026-12-23 | Sabres about 1.8 times as wide and a quarter shorter | waiting |
+| v3 | 2026-12-23 | Sabres about 1.8 times as wide and a quarter shorter | "change the shape, look like small throwing knives, it is a hidden weapon" |
+| v4 | 2026-12-23 | 46 small throwing knives instead of 17 sabres: leaf blade with two bright edges, short grip, ring and silk threads | waiting |
