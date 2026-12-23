@@ -16,7 +16,7 @@ The new art is only seen with JX_NEW_RES=1. The original art and data/ never cha
   art png ID VER DIR        make a version from PNG files (same count and size as the export), without a model
 
   art see [ID]              compare old and new in the browser: side by side, with a slider, or on the map. No game needed
-  art map ID WORLD          the same on a map, at its real place, for example: art map nha-tap-hoa 53
+  art map ID WORLD          the same on a map, at its real place, for example: art map fang-wu-067-2 53
   art map X,Y WORLD         any place of a map, with all active art
   art use ID VER|old        choose the version that JX_NEW_RES=1 shows, or the original art
   art list                  all resources, their versions and the active one
@@ -207,9 +207,9 @@ def new(i, slug, missile):
     row = Table(MISSLES).get('MissleId', missile, ['MissleName', 'AnimFile2', 'AnimFileInfo2']); old = row['AnimFile2']
     if not old.strip(): die(f'missile {missile} has no flight sprite (AnimFile2)')
     p = real(old)
-    s = load(p); (W, _), (cx, cy) = s['size'], s['ref']; folder = p.relative_to(DATA).parent; f = f'art_{i}_{slug.replace("-", "_")}@2x.spr'; d = ROOT / 'res/skill' / f'{i}-{slug}'; (d / 'v1').mkdir(parents=True)
+    s = load(p); (W, _), (cx, cy) = s['size'], s['ref']; sys.path.insert(0, str(ROOT / 'lib')); from backlog import slug as pinyin; folder = '/'.join(x if x.isascii() else pinyin(x) for x in p.relative_to(DATA).parent.parts); f = f'{i}-{slug}@2x.spr'; d = ROOT / 'res/skill' / f'{i}-{slug}'; (d / 'v1').mkdir(parents=True)
     tail = row['AnimFileInfo2'].strip().strip('"').split(',')[-1]
-    vp = '\\' + str(folder / f).replace('/', '\\')
+    vp = '\\' + f'{folder}/{f}'.replace('/', '\\')
     (d / 'res.toml').write_text(f'''id = "{i}"
 name = "{row['MissleName'].strip()}"
 active = "old"   # change it with: art use {i} v1
@@ -224,7 +224,7 @@ AnimFile2 = '{old}'
 AnimFileInfo2 = '{row['AnimFileInfo2']}'
 
 [install]
-file = "{folder / f}"
+file = "{folder}/{f}"
 [install.cells]
 AnimFile2 = '{vp}'
 AnimFileInfo2 = '"{{total}},{{dirs}},{tail}"'
@@ -240,7 +240,7 @@ frames = {s['n'] // s['dirs']}
     (d / 'v1/params.toml').write_text('note = ""\n\n[params]\nsize = 1.0\nglow = 1.0\nfire = 1.0\nbrightness = 1.0\n'); (d / 'v1/model.py').write_text('from stage import *\n\ndef build(f):\n    raise NotImplementedError("make the meshes for frame f here")\n\nrun(build)\n')
     sheet(d / 'original.png', [(x, 2) for x in pick(s, 16)], 4); print(f'made {d}\nNext: write brief.md, then v1/model.py')
 def new_file(i, path):
-    if not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', i): die('ID: Vietnamese without marks, a-z, 0-9 and single "-", for example su-tu-phai')
+    if not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', i): die('ID: the pinyin of the original name, a-z, 0-9 and single "-", for example shi-shi-da-you')
     p = real(path); rel = p.relative_to(DATA)
     for r in all_res():
         if r.id == i or r.file and r.c['install']['file'] == rel.as_posix(): die(f'{r.id} {r.dir.name} exists already')

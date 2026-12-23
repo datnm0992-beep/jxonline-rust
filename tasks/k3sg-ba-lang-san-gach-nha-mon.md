@@ -15,9 +15,9 @@ Khu trung tâm là sân gạch phía sau cổng chào, có cổng nha môn, tư�
 
 ## Việc cần làm
 
-- Sân gạch: `road005.spr`, tạo bằng `tools/art/res/map/san-gach.py`. Mọi cạnh ô gạch phải ghép được với nhau.
-- Cổng nha môn: `house092/psd(fz)/a.spr`, tạo bằng `tools/art/res/map/nha-mon.py`.
-- Tường trắng `135.spr` và `45.spr`, trống `b1.spr`, hai sư tử đá: tạo bằng `tools/art/res/map/san-nha-mon.py`.
+- Sân gạch: `road005.spr`, tạo bằng `tools/art/res/map/dao-lu.py`. Mọi cạnh ô gạch phải ghép được với nhau.
+- Cổng nha môn: `house092/psd(fz)/a.spr`, tạo bằng `tools/art/res/map/ya-men.py`.
+- Tường trắng `135.spr` và `45.spr`, trống `b1.spr`, hai sư tử đá: tạo bằng `tools/art/res/map/ya-men-wai.py`.
 - Dựng mô hình riêng, không dùng pixel của hình gốc. Giữ vẻ cũ và tông màu trung bình của hình gốc.
 
 ## Hoàn thành khi

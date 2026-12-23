@@ -31,7 +31,7 @@ Learn the subject, colours, size, direction and movement from the old sprite. A 
 1. **Find.** For a skill, run `tools/art/art find <id or name>`. Read which missile and sprites it uses, and which other missiles share them. For other art, find its `.spr` file in the game's `data/client`.
 2. **Start.** Run `tools/art/art new <id> <slug> <missile>` for a skill, or `tools/art/art new-file <id> <path>` for other art. It makes the folder, reads the old values, and writes `original.png`.
 3. **Look.** Open `original.png`. Write in `brief.md` what the soul is, what is weak, and what must not change. Ask the user only if the request does not say it.
-4. **Model.** Write `v1/model.py`. Use `tools/art/res/skill/357-phi-long-tai-thien/v1/model.py` as the example. For buildings, items and icons, PNG files are often easier: `tools/art/art export`, draw, then `tools/art/art png` (then skip steps 5 and 6).
+4. **Model.** Write `v1/model.py`. Use `tools/art/res/skill/357-fei-long-zai-tian/v1/model.py` as the example. For buildings, items and icons, PNG files are often easier: `tools/art/art export`, draw, then `tools/art/art png` (then skip steps 5 and 6).
 5. **Test.** Run `tools/art/art test <id> v1` and open `v1/test.png`, at most three times. Correct the model until the shape reads well at game size.
 6. **Build.** Run `tools/art/art build <id> v1`. Do not open the images: the user compares in `tools/art/art see`.
 7. **Choose.** Run `tools/art/art use <id> v1`. It writes `active.tsv`, which the client reads.
@@ -63,7 +63,7 @@ The user compares old and new in `tools/art/art see`, so images and long text in
 
 ## NPCs, buildings, items and characters
 
-- **Names:** write every name that we make (folder, ID, script) in Vietnamese without marks, in lower case, with `-` between words: `<thing>-<detail>-<number>`, for example `su-tu-phai`, `cay-soi-2`. Do not repeat words, do not shorten to unclear letters, and do not use Chinese characters. Chinese stays only in `[install] file` and in `active.tsv`, because it is the address of the original file in the game data.
+- **Names:** write every name that we make (folder, ID, script, path of a new sprite) as the pinyin of the original Chinese name, without tone marks, in lower case, one word for each character, with `-` between words: 丐帮 is `gai-bang`, 石狮大右 is `shi-shi-da-you`, 杉树/2 is `shan-shu-2`. Do not translate the name and do not repeat words. `lib/pinyin.tsv` holds the characters. The Vietnamese name goes in `name` in `res.toml`. Chinese stays only where it is the address of an original file in the game data (`[install] file`, `[original]`, `active.tsv`).
 - `new-file` puts the new sprite in the place of the original file, for each map, NPC or item that uses it.
 - The size, center, frame count and frame order must stay as in the original. The tool checks the size and the count.
 - These sprites have normal density: the client draws 2x only for skill effects. More detail here means better drawing in the same pixels.
@@ -72,7 +72,7 @@ The user compares old and new in `tools/art/art see`, so images and long text in
 - **Same tone:** compare the mean colour and the contrast with the original, and set `tone` and `gamma` of `shot()` until they are close.
 - **Own art:** make a new model or drawing. Do not paint on, recolour or trace the original pixels.
 - **On the map:** judge a building or a tree in its scene, not alone: `tools/art/art map <id or x,y> <world>`, or the view "on the map" in `art see`. The town Ba Lăng Huyện is world 53, and its square is at `51400,50700`.
-- **Examples:** `tools/art/res/map/ba-lang.py` makes buildings that are cut into several files. `tools/art/res/map/cay.py` makes trees with many frames. Both use `lib/build3d.py`.
+- **Examples:** `tools/art/res/map/ba-ling-xian.py` makes buildings that are cut into several files. `tools/art/res/map/shu-mu.py` makes trees with many frames. Both use `lib/build3d.py`.
 - **Frame boxes:** the client ignores the frame offset of fixed map pieces. The packer keeps the original top left corner and stops if the new art grows to the left or up.
 - **Shared files:** the same file stands on many maps. Do not add anything that fits only one place, for example a shop sign.
 - **Building:** in `游戏资源/美术图素/`. Often one building is several files, and each frame is a part. The edges must still meet, so keep the outline.

@@ -1,0 +1,25 @@
+id = "357"
+name = "Phi Long Tại Thiên"
+active = "v1"   # change it with: art use 357 old|v1
+
+[target]
+table = "settings/Missles.txt"
+key_col = "MissleId"
+key = "166"
+
+[original]   # the row before the upgrade, for reference
+AnimFile2 = '\spr\skill\丐帮\mag_gb_05_亢龙有悔.spr'
+AnimFileInfo2 = '"80,16,1"'
+
+[install]
+file = "Spr/skill/gai-bang/357-fei-long-zai-tian@2x.spr"
+[install.cells]
+AnimFile2 = '\spr\skill\gai-bang\357-fei-long-zai-tian@2x.spr'
+AnimFileInfo2 = '"{total},{dirs},1"'
+
+[sprite]   # canvas and ref are in sprite pixels
+canvas = 800
+ref = [400, 450]
+density = 2
+dirs = 16
+frames = 10

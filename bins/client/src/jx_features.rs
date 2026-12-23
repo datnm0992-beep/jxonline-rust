@@ -3957,7 +3957,7 @@ mod tests {
 
     #[test]
     fn spr_density_reads_the_2x_suffix() {
-        assert_eq!(spr_density(r"\spr\skill\丐帮\mag_gb_357_phi_long@2x.spr"), 2.0);
+        assert_eq!(spr_density(r"\spr\skill\gai-bang\357-fei-long-zai-tian@2x.spr"), 2.0);
         assert_eq!(spr_density(r"\spr\skill\丐帮\mag_gb_05_亢龙有悔.spr"), 1.0);
     }
 

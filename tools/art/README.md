@@ -28,7 +28,7 @@ tools/art/art see
 Xem thẳng một chỗ trên map, không cần mở trang trên (`53` là Ba Lăng Huyện):
 
 ```bash
-tools/art/art map nha-tap-hoa 53
+tools/art/art map fang-wu-067-2 53
 tools/art/art map 51240,50547 53    # một điểm bất kỳ trên map
 ```
 
@@ -42,7 +42,7 @@ tools/art/art task gaibang-359  # tạo file task trong tasks/
 
 Sau đó đưa cho agent prompt trong `prompts/upgrade-res.md`. Vẽ tay cũng được: `art export` ghi khung hình ra PNG, `art png` đóng lại thành sprite.
 
-Đặt tên thư mục, ID và script bằng tiếng Việt không dấu, chữ thường, nối bằng `-`, ví dụ `su-tu-phai`, `cay-soi-2`. Không dùng chữ Hán. Chữ Hán chỉ còn trong `[install] file` và `active.tsv`, vì đó là địa chỉ của file gốc trong dữ liệu game.
+Đặt tên thư mục, ID, script và đường dẫn hình mới bằng phiên âm (pinyin) của tên gốc, không dấu, chữ thường, nối bằng `-`: 丐帮 là `gai-bang`, 石狮大右 là `shi-shi-da-you`. Bảng chữ ở `lib/pinyin.tsv`. Tên tiếng Việt ghi ở `name` trong `res.toml`. Chữ Hán chỉ còn ở địa chỉ file gốc trong dữ liệu game.
 
 Muốn sửa một hình đã xong: `art copy 357 v1 v2`, sửa `v2/params.toml`, rồi `art build 357 v2`. Phiên bản cũ vẫn còn.
 

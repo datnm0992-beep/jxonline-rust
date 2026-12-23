@@ -6,7 +6,11 @@ from pathlib import Path
 FACTIONS = 'shaolin tianwang tangmen wudu emei cuiyan gaibang tianren wudang kunlun'.split()
 
 
-def slug(s):
+PINYIN = dict(l.split('\t') for l in Path(__file__).with_name('pinyin.tsv').read_text(encoding='utf-8').splitlines())   # every Chinese character in the names of the game sprites
+
+
+def slug(s):   # Chinese becomes pinyin, a word for each character: 丐帮 -> gai-bang
+    s = ''.join(f'-{PINYIN[c]}-' if c in PINYIN else c for c in s)
     s = unicodedata.normalize('NFD', s.replace('đ', 'd').replace('Đ', 'D'))
     return re.sub(r'[^a-z0-9]+', '-', ''.join(c for c in s if not unicodedata.combining(c)).lower()).strip('-')
 
@@ -68,7 +72,7 @@ def units(data, table, vpath, resources):
         also = ', '.join(f'{u[2]} {u[3]}' for u in users if u[2] != sid)
         add('skill', f'{fac}-{sid}', f'Skill {sid} {name}', 1 if lv >= 80 else 2 if lv >= 50 else 3,
             f'Phái {fac}, cấp {lv}, missile {mid}. Sprite gốc: `{sprites[vpath(missiles[mid]["AnimFile2"]).lower()]}`.' + (f' Đổi luôn: {also}.' if also else ''),
-            start=[f'tools/art/art new {sid} {slug(name)} {mid}'])
+            start=[f'tools/art/art new {sid} {slug(''.join(c if c in PINYIN else ' ' for c in Path(vpath(missiles[mid]["AnimFile2"])).stem)) or slug(name)} {mid}'])
     for n, (k, users) in enumerate(effects.items(), 1):
         who = sorted({f'{u[2]} {u[3]}' for u in users})
         add('effect', f'e{n:03}', f'Hiệu ứng {Path(k).stem}', 1 if any(u[1] >= 80 for u in users) else 2,
