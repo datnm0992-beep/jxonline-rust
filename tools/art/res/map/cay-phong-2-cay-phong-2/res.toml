@@ -1,0 +1,18 @@
+id = "cay-phong-2"
+name = "Cây phong đỏ 2"
+kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
+active = "old"   # change it with: art use cay-phong-2 v1
+
+[install]
+file = "游戏资源/美术图素/城市/两湖/室外/树木/枫树2.spr"
+
+[sprite]   # the game needs the same size, center, frame count and frame order as the original
+canvas = 310
+size = [310, 289]
+center = [152, 237]
+ref = [152, 237]
+density = 1
+dirs = 1
+header_dirs = 7
+frames = 7
+interval = 1
