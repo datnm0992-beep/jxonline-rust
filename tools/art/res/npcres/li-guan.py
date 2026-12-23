@@ -7,56 +7,12 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 ART = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ART / 'lib'))
-from build3d import *
+from person3d import *
 
-argv = sys.argv[sys.argv.index('--') + 1:]
-OUT[0], SAMPLES = Path(argv[0]).resolve(), int(argv[1]) if len(argv) > 1 else 32
-pick = lambda i, n: [int(x) for x in argv[i].split(',')] if len(argv) > i else list(range(n))
-RID, W, H, FOOT, DENSITY, DIRS, FRAMES = 'li-guan-st', 72, 80, (24, 70), 2, 8, 64      # one unit is one pixel of the original
+RID, W, H, FOOT, FRAMES = 'li-guan-st', 72, 80, (24, 70), 64      # one unit is one pixel of the original
 GAMMA, GAIN = 1.70, (.90, .80, .84)                                                      # brings the mean colour to that of the original
 GREEN, PALE, NAVY, BLUE, OCHRE = map(np.array, ((.185, .285, .165), (.225, .270, .200), (.027, .031, .060), (.056, .068, .140), (.175, .100, .060)))
 CREAM, SKIN, HAIR, WHITE, HEM, JADE = map(np.array, ((.470, .400, .215), (.600, .365, .235), (.012, .010, .011), (.560, .545, .480), (.190, .135, .070), (.030, .200, .080)))
-xyz = lambda L, axis: np.stack(np.broadcast_arrays(*L), axis)
-lerp = lambda a, b, k: np.asarray(a, float) * (1 - k) + np.asarray(b, float) * k
-
-
-def ease(x): x = np.clip(x, 0, 1); return x * x * x * (x * (6 * x - 15) + 10)
-
-
-def noise(shape, cells, seed, wrap=True):
-    """Soft noise from -1 to 1 that is fixed to the cloth, so stains do not swim when the person moves."""
-    g = np.random.default_rng(seed).uniform(-1, 1, (cells[0] + 2, cells[1] + 1)); g[:, -1] = g[:, 0] if wrap else g[:, -1]
-    y, x = np.linspace(0, cells[0], shape[0]), np.linspace(0, cells[1], shape[1]); i, j = np.minimum(y.astype(int), cells[0] - 1), np.minimum(x.astype(int), cells[1] - 1); u, v = (y - i), (x - j); u, v = (u * u * (3 - 2 * u))[:, None], (v * v * (3 - 2 * v))[None]
-    return g[i][:, j] * (1 - u) * (1 - v) + g[i + 1][:, j] * u * (1 - v) + g[i][:, j + 1] * (1 - u) * v + g[i + 1][:, j + 1] * u * v
-
-
-def worn(C, seed, k=.36):   # faded and stained cloth
-    s = C.shape[:2]; return C * (1 + k * noise(s, (4, 6), seed) + k * .7 * noise(s, (14, 20), seed + 1) + k * .5 * np.random.default_rng(seed).uniform(-1, 1, s))[..., None]
-
-
-def material(name, rough, bump):
-    m = bpy.data.materials.new(name); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = next(n for n in N if n.type == 'BSDF_PRINCIPLED'); b.inputs['Roughness'].default_value = rough
-    c = N.new('ShaderNodeVertexColor'); c.layer_name = 'c'; ao = N.new('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value = 3; ao.samples = 4; L.new(c.outputs[0], ao.inputs['Color'])
-    p = N.new('ShaderNodeMath'); p.operation = 'POWER'; p.inputs[1].default_value = 1.5; L.new(ao.outputs['AO'], p.inputs[0]); s = N.new('ShaderNodeVectorMath'); s.operation = 'SCALE'; L.new(c.outputs[0], s.inputs[0]); L.new(p.outputs[0], s.inputs['Scale']); L.new(s.outputs[0], b.inputs['Base Color']); return m
-
-
-class Body:
-    """x is the left hand side of the person, y is behind the person, z is up. The person looks to -y, at the viewer."""
-    def __init__(s): s.V, s.F, s.C, s.n = [], [], [], 0
-    def grid(s, P, C, closed=True):
-        a, b = P.shape[:2]; i, j = np.meshgrid(np.arange(a - 1), np.arange(b if closed else b - 1), indexing='ij'); k = (j + 1) % b
-        s.F.append((xyz([i * b + j, i * b + k, (i + 1) * b + k, (i + 1) * b + j], -1) + s.n).reshape(-1, 4)); s.V.append(P.reshape(-1, 3)); s.C.append(np.broadcast_to(C, P.shape).reshape(-1, 3)); s.n += a * b
-    def ball(s, c, r, col, n=14):
-        f, t = np.meshgrid(np.linspace(0, math.pi, n), np.linspace(0, TAU, 2 * n, endpoint=False), indexing='ij'); s.grid(xyz([np.sin(f) * np.cos(t), np.sin(f) * np.sin(t), np.cos(f)], -1) * r + np.asarray(c, float), np.asarray(col, float))
-    def tube(s, P, r, col, m=16, flat=1., ref=(0, 1., 0)):
-        """r and col: one value, one for each point of the path, or one for each point and angle."""
-        P = np.asarray(P, float); n = len(P); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-9; U = np.cross(T, np.array(ref, float)); U /= np.linalg.norm(U, axis=1, keepdims=True) + 1e-9; X = np.cross(U, T); t = np.linspace(0, TAU, m, endpoint=False)
-        r = np.asarray(r, float); r = r[:, None] if r.ndim == 1 else r; r = np.broadcast_to(r, (n, m)); col = np.asarray(col, float); col = col[:, None] if col.ndim == 2 else col; col = np.broadcast_to(col, (n, m, 3))
-        Q = P[:, None] + r[..., None] * (np.cos(t)[None, :, None] * U[:, None] + flat * np.sin(t)[None, :, None] * X[:, None]); s.grid(np.concatenate([P[:1, None].repeat(m, 1), Q, P[-1:, None].repeat(m, 1)]), np.concatenate([col[:1], col, col[-1:]]))
-
-
-def turn(P, at, yaw, roll=0.):
-    c, s = math.cos(yaw), math.sin(yaw); P = P - at; x, y, z = P[..., 0], P[..., 1], P[..., 2]; x, y = c * x - s * y, s * x + c * y; c, s = math.cos(roll), math.sin(roll); return xyz([c * x - s * z, y, s * x + c * z], -1) + at
 
 
 Z1, A1, B1 = np.array([(40.0, 6.1, 4.3), (42, 6.3, 4.4), (45, 7.2, 5.0), (49, 8.4, 5.7), (52.5, 9.0, 5.9), (55, 8.8, 5.3), (57, 7.2, 4.4), (58.6, 4.9, 3.6), (59.8, 3.2, 2.9), (60.8, 2.7, 2.6)]).T      # the chest
@@ -64,17 +20,11 @@ Z2, A2, B2 = np.array([(1.6, 8.3, 6.7), (8, 8.0, 6.4), (18, 7.7, 6.1), (30, 7.1,
 
 
 def arm(B, s, S, wrist, pole, aim, curl, up):
-    """Upper arm and forearm keep their length; the elbow goes to the side of "pole"."""
-    l1, l2 = 11.6, 10.4; d = wrist - S; D = min(np.linalg.norm(d), l1 + l2 - .05); d /= np.linalg.norm(d); k = (l1 * l1 - l2 * l2 + D * D) / (2 * D); h = math.sqrt(max(l1 * l1 - k * k, 0)); p = pole - d * (pole @ d); p /= np.linalg.norm(p); E = S + d * k + p * h; wrist = S + d * D
-    v = np.linspace(0, 1, 74); P = np.where(v[:, None] < .52, lerp(0, 1, v[:, None] / .52) * (E - S) + S, (v[:, None] - .52) / .48 * (wrist - E) + E); Q = np.pad(P, ((9, 9), (0, 0)), 'reflect', reflect_type='odd'); ker = np.hanning(19)[1:-1]; ker /= ker.sum(); P = xyz([np.convolve(Q[:, i], ker, 'same')[9:-9] for i in range(3)], 1)
+    v, P, D = limb(S, wrist, pole, 11.6, 10.4)
     m = 40; t = np.linspace(0, TAU, m, endpoint=False)[None]; w = v[:, None]; bend = math.exp(-((D - 14) / 7) ** 2); r = np.interp(v, (0, .1, .3, .52, .75, .90, .95, 1), (2.9, 3.0, 2.6, 2.15, 2.15, 2.45, 2.85, 3.3))[:, None]
     fold = np.sin(w * 40 + 1.8 * np.sin(t + s) + s) * np.exp(-((w - .52) / .17) ** 2) * (.09 + .10 * bend) + np.sin(w * 26 + 2 * t + 2 * s) * .035 + np.sin(5 * t + 6 * w) * .03 * (w > .6) + .05 * np.sin(w * 60 + t) * np.exp(-((w - .84) / .08) ** 2)
     C = np.broadcast_to(GREEN, (74, m, 3)) * (1 + .38 * ((np.sin(9 * t + 3 * (np.round(w * 17) % 2)) > .45) & (np.abs(w * 17 - np.round(w * 17)) < .24)))[..., None]; C = np.where(((w > .915) | (w < .035))[..., None], BLUE, C); C = np.where(((w > .885) & (w < .915))[..., None], OCHRE * 1.6, C); B.tube(P, r * (1 + fold), worn(C, 40 + s), m)
-    T = P[-1] - P[-4]; T /= np.linalg.norm(T); B.tube([P[-1] - T * 2.2, P[-1] + T * .5], (2.4, 2.1), WHITE * .7, 14); aim = aim / np.linalg.norm(aim); side = np.cross(aim, up); side /= np.linalg.norm(side); nrm = np.cross(side, aim); h = P[-1] - T * .3
-    B.tube([h, h + aim * 1.3, h + aim * 2.6], (1.05, 1.45, 1.35), SKIN, 12, .62, nrm)
-    for j in range(4):
-        q = h + aim * 2.4 + side * (j - 1.5) * .68; a1 = aim * math.cos(curl) - nrm * math.sin(curl); a2 = aim * math.cos(2 * curl) - nrm * math.sin(2 * curl); l = (1.15, 1.4, 1.35, 1.05)[j]; B.tube([q, q + a1 * l, q + a1 * l + a2 * l], (.42, .40, .30), SKIN * (1.0 - .07 * (j % 2)), 8)
-    q = h + aim * .8 - side * 1.2 * s; B.tube([q, q + aim * 1.1 - side * .7 * s - nrm * .3, q + aim * 2.3 - side * .7 * s - nrm * .7], (.5, .46, .32), SKIN * 1.05, 8)
+    T = P[-1] - P[-4]; T /= np.linalg.norm(T); B.tube([P[-1] - T * 2.2, P[-1] + T * .5], (2.4, 2.1), WHITE * .7, 14); hand(B, s, P[-1] - T * .3, aim, curl, up, SKIN)
 
 
 def panel(B, mid, half, hem, off, t, seed, swag, low):
@@ -89,13 +39,9 @@ def panel(B, mid, half, hem, off, t, seed, swag, low):
 
 def head(B, at, yaw, nod, blink, t):
     """A clean, lined face; hair behind it; the soft cap."""
-    G = Body(); n, m = 90, 120; f, p = np.meshgrid(np.linspace(0, math.pi, n), np.linspace(0, TAU, m, endpoint=False), indexing='ij'); X, Y, Z = np.sin(f) * np.cos(p), np.sin(f) * np.sin(p), np.cos(f); g = lambda x, z, a, b: np.exp(-((X - x) / a) ** 2 - ((Z - z) / b) ** 2) * (Y < 0); two = lambda x, z, a, b: g(x, z, a, b) + g(-x, z, a, b)
-    jaw = 1 - .30 * np.clip(-Z - .1, 0, 1) ** 1.3; r = 1 + .26 * g(0, -.10, .13, .20) + .10 * g(0, .12, .10, .22) - .10 * two(.36, .13, .20, .13) + .07 * two(.38, .36, .28, .09) + .06 * two(.50, -.12, .22, .18) - .05 * two(.52, -.45, .16, .22) + .05 * g(0, -.47, .24, .05) + .05 * g(0, -.60, .20, .06) + .10 * g(0, -.85, .25, .14)
-    P = xyz([X * 3.35 * jaw * r, Y * 3.95 * (1 - .12 * np.clip(-Z, 0, 1)) * r, Z * 4.75], -1); C = np.broadcast_to(SKIN, P.shape) * (1 + .22 * two(.5, -.1, .25, .2) + .18 * g(0, -.05, .14, .2) - .30 * two(.36, .13, .20, .12) - .22 * two(.30, -.33, .07, .16))[..., None]; front = Y < -.2
-    eye = front & (np.abs(np.abs(X) - .37) < .20) & (np.abs(Z - .12) < (.035 if blink else .075)); C = np.where(eye[..., None], HAIR if blink else WHITE * .75, C); C = np.where((eye & (np.abs(np.abs(X) - .36) < .10))[..., None], HAIR, C); C = np.where((front & (np.abs(np.abs(X) - .38) < .27) & (np.abs(Z - .335 - .10 * (np.abs(X) - .3)) < .050))[..., None], HAIR * 1.5, C)
-    C = np.where((front & (np.abs(X) < .23) & (np.abs(Z + .52) < .055))[..., None], np.array((.26, .075, .055)), C); C = C * (1 - .22 * (front & (Z < -.62) & (np.abs(X) < .6)))[..., None]; G.grid(P, C)
+    G = Body(); face(G, SKIN, HAIR * 1.5, blink)
     for s in (-1, 1): G.ball((s * 3.3, .5, -.2), (.55, 1.0, 1.35), SKIN * .95, 10); G.tube([(s * 3.1, -1.3, 2.0), (s * 3.25, -1.2, -.6), (s * 3.05, -.9, -3.0)], (.62, .55, .15), HAIR, 8, .7)
-    f = f[:, :]; k = 1 + .035 * np.sin(22 * p); G.grid(xyz([X * 3.85 * k, 1.3 + Y * 3.45 * k, .7 + Z * 4.7], -1), HAIR * (1.0 + .9 * (np.sin(22 * p) > .6))[..., None])
+    f, p = np.meshgrid(np.linspace(0, math.pi, 90), np.linspace(0, TAU, 120, endpoint=False), indexing='ij'); X, Y, Z = np.sin(f) * np.cos(p), np.sin(f) * np.sin(p), np.cos(f); k = 1 + .035 * np.sin(22 * p); G.grid(xyz([X * 3.85 * k, 1.3 + Y * 3.45 * k, .7 + Z * 4.7], -1), HAIR * (1.0 + .9 * (np.sin(22 * p) > .6))[..., None])
     v = np.linspace(0, 1, 34)                                                                                       # long hair on the back
     for j in range(7):
         x = (j - 3) * .62; lag = math.sin(TAU * 2 * t - 1.6 - j * .3); G.tube(xyz([x * (1 - .45 * v) + .55 * lag * v ** 2, 3.6 + 2.2 * np.sin(v * 1.9) + 3.1 * v + .25 * lag * v, -1.5 - (13.5 + 1.8 * math.cos(j * 2.1)) * v], -1), np.interp(v, (0, .3, .8, 1), (.9, .75, .45, .1)), HAIR * (1 + .8 * (j % 2)), 8)
@@ -136,20 +82,4 @@ def person(f):
     top = turn(np.array([[0, -.3, 60.3 + .5 * br]]), at, 0, roll)[0] + (shift, 0, 0); B.tube([top - (0, -.3, 3), top + (0, -.3, 3)], (2.2, 2.0), SKIN * .85, 14); head(B, top + (0, -.5, 4.1), .42 * look - .10 * math.sin(TAU * t) * (1 - look), -.20 + .03 * math.sin(TAU * 2 * t) - .03 * look, f in (7, 8, 34, 35), t); return B
 
 
-def main():
-    setup(W, H, SAMPLES); w, h = W * DENSITY, H * DENSITY; SC.render.resolution_x, SC.render.resolution_y = w * SS, h * SS
-    for o in SC.objects:
-        if o.type == 'LIGHT': key = o.data.energy > 1; o.rotation_euler = Vector((-.62, -.50, 1.22) if key else (1, -1, .8)).to_track_quat('Z', 'Y').to_euler(); o.data.angle = math.radians(4 if key else 50); o.data.energy = 4.6 if key else .55
-    bpy.ops.mesh.primitive_plane_add(size=900); bpy.context.object.is_shadow_catcher = True; mat = material('cloth', .78, .3); raw = []; tmp = f'{RID}-tmp-{"-".join(argv[2:]).replace(",", "_")[:40]}'
-    for f in pick(3, FRAMES):
-        B = person(f); me = bpy.data.meshes.new('p'); V, F, C = np.concatenate(B.V), np.concatenate(B.F), np.concatenate(B.C); me.from_pydata(V.tolist(), [], F.tolist()); me.polygons.foreach_set('use_smooth', [True] * len(F)); at = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT'); c = np.ones((len(V), 4)); c[:, :3] = np.clip(C, 0, 1); at.data.foreach_set('color', c.ravel()); me.materials.append(mat)
-        o = bpy.data.objects.new('p', me); SC.collection.objects.link(o); o.location = (FOOT[0] + .5, -2 * (FOOT[1] - 1.2), 0); o.scale = (1, 1, .96); GROUPS.clear(); GROUPS['all'] = [o]
-        for d in pick(2, DIRS):                                   # 0 looks at the viewer, then clockwise from above
-            o.rotation_euler = (0, 0, -d * TAU / DIRS); a = shot(tmp, w, h, sharp=.55, grain=0); dark = (a[..., :3].max(-1) < 7) & (a[..., 3] < 235); a[..., 3] = np.where(dark, np.clip(a[..., 3] - 40, 0, 255), a[..., 3]); raw.append(a[a[..., 3] > 235][:, :3]); a[..., :3] = np.clip(255 * (np.clip(a[..., :3], 0, 255) / 255) ** GAMMA * GAIN, 0, 255); save(RID, d * FRAMES + f, a, w, h)
-            for i in list(bpy.data.images): bpy.data.images.remove(i)
-        bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
-    raw = np.concatenate(raw); print('TONE raw mean', raw.mean(0).round(1), 'contrast', round(float(raw.std() / raw.mean()), 2))
-
-
-OUT[0].mkdir(parents=True, exist_ok=True)
-main()
+render(RID, person, (W, H), FOOT, FRAMES, gamma=GAMMA, gain=GAIN, lift=1.2, tall=.96)
