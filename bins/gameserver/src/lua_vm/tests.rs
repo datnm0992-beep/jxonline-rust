@@ -2,6 +2,32 @@ use super::*;
 use std::path::Path;
 
 #[test]
+fn zero_ne4_outer_damage_uses_independent_skill_attributes() {
+    use crate::player::SkillDef;
+    if lua_lib().is_err() && std::env::var_os("JX_LUA_LIB").is_none() {
+        return;
+    }
+    let root = DataRoot::open(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/0ne4")).unwrap();
+    let tables = PlayerTables::load(&root);
+    for (id, coefficient, uses_ar, bonuses) in [
+        (135, 2, false, (0, 0, 0)),
+        (141, 3, false, (7, 0, 0)),
+        (142, 4, true, (0, 5, 0)),
+        (361, 5, true, (0, 0, 6)),
+    ] {
+        let def = tables.skill_def(id).unwrap();
+        assert_eq!(def.is_use_ar, uses_ar);
+        assert!(def.check_weapon(3).is_ok());
+        assert!(def.check_weapon(103).is_err());
+        for level in [1, 10, 20] {
+            let hit = SkillDef::evaluate_skill_damage(&root, Some(def), id, 100, level, 1);
+            assert_eq!(hit.phys_dmg, 100 + coefficient * level);
+            assert_eq!((hit.deadly_pct, hit.steal_life, hit.steal_mana), bonuses);
+        }
+    }
+}
+
+#[test]
 fn team_view_values_match_spec_r9() {
     let none = ScriptTeamView::default();
     assert_eq!((none.size(), none.member(1)), (0, 0));

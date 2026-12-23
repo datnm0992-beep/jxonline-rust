@@ -32,3 +32,10 @@ Bốn kỹ năng ngoại công nhánh Chiến Nhẫn gồm:
 ## Ngoài phạm vi
 
 Không sửa nhánh Ma Nhẫn (`138`, `145`, `148`, `362`).
+
+## Đặc tả triển khai của dự án
+
+- Lệnh `cast` kiểm tra vũ khí và trạng thái chiến đấu trước khi đặt đạn vòng gây sát thương. Đội hình và số viên dùng cấu hình đã giải theo cấp qua Lua.
+- Bảng thử khai báo `EqtLimit` và `IsUseAR` cho 135, 141, 142 và 361. Dùng trị số giả lập để kiểm chứng các chỉ số sát thương, chí mạng, hút máu và hút mana ở cấp 1, 10 và 20.
+- Hai test `zero_ne4` chạy với Lua 5.4.8 và bảng thử đi kèm. Không cần dữ liệu game.
+- Giữ task mở. Chưa xác minh trị số bản gốc, chưa thử trong game và chưa đạt toàn bộ bộ test server.
