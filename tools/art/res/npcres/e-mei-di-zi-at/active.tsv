@@ -1,0 +1,7 @@
+file	Spr/npcres/enemy/enemy056/e-mei-di-zi-at@2x.spr	v1/sprite.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy056	Attack1	e-mei-di-zi-at@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy056	Attack2	e-mei-di-zi-at@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy056	Magic	e-mei-di-zi-at@2x.spr
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy056	Attack1	"160,8,72"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy056	Attack2	"160,8,72"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy056	Magic	"160,8,72"

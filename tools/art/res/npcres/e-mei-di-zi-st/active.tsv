@@ -1,0 +1,21 @@
+file	Spr/npcres/enemy/enemy056/e-mei-di-zi-st@2x.spr	v1/sprite.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy056	FightStand	e-mei-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy056	NormalStand1	e-mei-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy056	FightWalk	e-mei-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy056	NormalWalk	e-mei-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy056	FightRun	e-mei-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy056	NormalRun	e-mei-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy056	Wound	e-mei-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy056	Die	e-mei-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy056	SitDown	e-mei-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy056	JunpFly	e-mei-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy056	FightStand	"384,8,100"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy056	NormalStand1	"384,8,100"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy056	FightWalk	"384,8,100"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy056	NormalWalk	"384,8,100"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy056	FightRun	"384,8,100"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy056	NormalRun	"384,8,100"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy056	Wound	"384,8,100"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy056	Die	"384,8,100"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy056	SitDown	"384,8,100"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy056	JunpFly	"384,8,100"

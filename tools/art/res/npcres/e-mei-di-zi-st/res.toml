@@ -1,0 +1,33 @@
+id = "e-mei-di-zi-st"
+name = "Đệ tử Nga Mi"
+kind = "file"    # compared with the original file below
+active = "v1"   # change it with: art use e-mei-di-zi-st v1
+script = "../e-mei-di-zi.py"   # the model; "art draft" and "art render" start it
+
+[install]
+file = "Spr/npcres/enemy/enemy056/enemy056_st.spr"   # the original
+as = "Spr/npcres/enemy/enemy056/e-mei-di-zi-st@2x.spr"   # the new sprite has its own name; @2x means twice the pixels on the same area
+
+# the NPC tables must name the new file and its frames
+[[install.tables]]
+table = "settings/npcres/普通npc资源.txt"
+key_col = "NpcList"
+key = "enemy056"
+cells = { FightStand = "e-mei-di-zi-st@2x.spr", NormalStand1 = "e-mei-di-zi-st@2x.spr", FightWalk = "e-mei-di-zi-st@2x.spr", NormalWalk = "e-mei-di-zi-st@2x.spr", FightRun = "e-mei-di-zi-st@2x.spr", NormalRun = "e-mei-di-zi-st@2x.spr", Wound = "e-mei-di-zi-st@2x.spr", Die = "e-mei-di-zi-st@2x.spr", SitDown = "e-mei-di-zi-st@2x.spr", JunpFly = "e-mei-di-zi-st@2x.spr" }
+
+[[install.tables]]
+table = "settings/npcres/普通npc资源信息.txt"
+key_col = "NpcList"
+key = "enemy056"
+cells = { FightStand = '"{total},{dirs},{interval}"', NormalStand1 = '"{total},{dirs},{interval}"', FightWalk = '"{total},{dirs},{interval}"', NormalWalk = '"{total},{dirs},{interval}"', FightRun = '"{total},{dirs},{interval}"', NormalRun = '"{total},{dirs},{interval}"', Wound = '"{total},{dirs},{interval}"', Die = '"{total},{dirs},{interval}"', SitDown = '"{total},{dirs},{interval}"', JunpFly = '"{total},{dirs},{interval}"' }
+
+[sprite]   # canvas, size, center and ref are in sprite pixels: two for one pixel of the original
+canvas = 244
+size = [244, 180]
+center = [104, 142]
+ref = [104, 142]
+density = 2
+dirs = 8
+header_dirs = 8
+frames = 48
+interval = 100
