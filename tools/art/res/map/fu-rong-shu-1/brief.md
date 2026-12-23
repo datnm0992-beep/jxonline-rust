@@ -17,4 +17,5 @@
 
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
-| v1 | 2026-12-23 | Own model from `../shu-mu.py`, no original pixels | waiting |
+| v1 | 2026-12-23 | Own model from `../shu-mu.py`, no original pixels | refused: leaves and shape not like the original |
+| v2 | 2026-12-23 | New model: crown outline, trunk, light and shadow follow each original frame; own large pointed leaves; about 20 pink flowers in the size and colour of the original | waiting |

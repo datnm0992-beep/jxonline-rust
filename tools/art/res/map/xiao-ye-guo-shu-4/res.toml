@@ -1,7 +1,7 @@
 id = "xiao-ye-guo-shu-4"
 name = "Cây lá nhỏ 4"
 kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
-active = "v1"   # change it with: art use xiao-ye-guo-shu-4 v1
+active = "v2"   # change it with: art use xiao-ye-guo-shu-4 v1
 
 [install]
 file = "游戏资源/美术图素/城市/西南/室外/树木/小叶果树/4.spr"
