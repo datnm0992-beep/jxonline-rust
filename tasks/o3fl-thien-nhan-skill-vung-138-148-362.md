@@ -33,3 +33,10 @@ Nhánh Ma Nhẫn có ba kỹ năng vùng/đạn đặc biệt:
 ## Ngoài phạm vi
 
 Kích hoạt chiêu con `192` và `363` thuộc task `570r`. Vẽ phía client thuộc task `l05g`.
+
+## Đặc tả triển khai của dự án
+
+- Đạn vùng đứng yên có thời gian tồn tại dùng luồng mô phỏng đạn của server. Tường đứng yên đặt tại điểm đích, vuông góc với hướng ngắm. Số viên, khoảng cách và thời gian lấy từ cấu hình. Vùng đặt tại mục tiêu dùng điểm đích làm tâm.
+- Mỗi vùng đứng yên dùng hình vuông theo ô 32 px. `DmgRange` là số ô tối đa trên mỗi trục, tính cả biên. Vùng định kỳ tuân theo khoảng cách giữa các lần gây sát thương. Vùng chỉ cấu hình nổ hết hạn chờ hết thời gian rồi mới gây sát thương.
+- Test `o3fl` dùng bảng giả lập, kiểm tra số viên, vị trí, thời gian tồn tại, biên ô và sát thương khi hết hạn. Test chạy không cần dữ liệu game.
+- Giữ task mở vì chưa đối chiếu các trị số bản gốc và chưa chạy đạt bộ test server đầy đủ.
