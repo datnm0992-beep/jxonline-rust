@@ -19,4 +19,4 @@
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
 | v1 | 2026-12-23 | Standing: breathing, weight on the other foot, a look aside while he weighs the sword in his hand, a blink; 64 frames instead of 16 | refused: nose and ears like small balls |
-| v2 | 2026-12-23 | Simple breathing, 32 frames. Natural narrow face without ears, loose hair of fine dark brown locks, lighter blue clothes | waiting |
+| v2 | 2026-12-23 | Simple breathing, 32 frames. Natural narrow face without ears, loose hair of fine dark brown locks, lighter blue clothes | approved |
