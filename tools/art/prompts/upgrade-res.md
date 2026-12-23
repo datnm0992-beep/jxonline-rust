@@ -70,7 +70,10 @@ The user compares old and new in `tools/art/art see`, so images and long text in
 - **Old look:** an old town needs old things: worn stone, dirty plaster, dark wood, moss, uneven edges. Nothing clean, shiny or new, and no new colours. `lib/build3d.py` has such materials.
 - **Same tone:** compare the mean colour and the contrast with the original, and set `tone` and `gamma` of `shot()` until they are close.
 - **Own art:** make a new model or drawing. Do not paint on, recolour or trace the original pixels.
-- **Building on the map:** compare with `tools/art/art map <id> <world>`. Example with 3D models for several files: `tools/art/res/map/ba-lang.py`.
+- **On the map:** judge a building or a tree in its scene, not alone: `tools/art/art map <id or x,y> <world>`, or the view "on the map" in `art see`. The town Ba Lăng Huyện is world 53, and its square is at `51400,50700`.
+- **Examples:** `tools/art/res/map/ba-lang.py` makes buildings that are cut into several files. `tools/art/res/map/cay.py` makes trees with many frames. Both use `lib/build3d.py`.
+- **Frame boxes:** the client ignores the frame offset of fixed map pieces. The packer keeps the original top left corner and stops if the new art grows to the left or up.
+- **Shared files:** the same file stands on many maps. Do not add anything that fits only one place, for example a shop sign.
 - **Building:** in `游戏资源/美术图素/`. Often one building is several files, and each frame is a part. The edges must still meet, so keep the outline.
 - **Character:** `Spr/npcres/man` and `woman`, about 8,300 files. Body, head, hands and weapon are separate layers that must match in each frame. Do these last.
 

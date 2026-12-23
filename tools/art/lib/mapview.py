@@ -6,36 +6,35 @@ from pathlib import Path
 import numpy as np
 
 J = json.loads(sys.argv[sys.argv.index('--') + 1]); D = Path(J['data']); M = Path(J['map']); OUT = Path(J['out'])
-IDX=None
-def index():
-    global IDX
-    if IDX is None:
-        IDX={}
-        for top in os.listdir(D):
-            if top.lower() in('maps','music','sound'):continue
-            for p in (D/top).rglob('*.[sS][pP][rR]'): IDX[p.relative_to(D).as_posix().lower()]=p
-    return IDX
+DIRS = {}
+def locate(k):      # the game ignores upper and lower case; look only into the folders that are needed
+    p = D
+    for part in k.split('/'):
+        if p not in DIRS: DIRS[p] = {e.name.lower(): p / e.name for e in os.scandir(p)} if p.is_dir() else {}
+        p = DIRS[p].get(part)
+        if p is None: return None
+    return p
 def key(n): return re.sub('/+','/',n.replace('\\','/')).strip('/').lower()
 OVER={}
 C={}
 def spr(n):
     k=key(n)
     if k in C:return C[k]
-    p=OVER.get(k) or index().get(k); C[k]=dec(Path(p).read_bytes()) if p else None
+    p=OVER.get(k) or locate(k); C[k]=dec(Path(p).read_bytes()) if p else None
     return C[k]
+class Frames:       # decodes a frame when it is needed
+    def __init__(s, b, pal, t, n): s.b, s.pal, s.t, s.base, s.got = b, pal, t, t + 8 * n, {}
+    def __getitem__(s, i):
+        if i in s.got: return s.got[i]
+        b = s.b; o, l = struct.unpack_from('<II', b, s.t + 8 * i); q = s.base + o; w, h, ox, oy = struct.unpack_from('<2H2h', b, q); q += 8; e = s.base + o + l; x = 0; a = np.zeros((h * w, 4), np.uint8)
+        while q < e and x < w * h:
+            c, al = b[q], b[q + 1]; q += 2
+            if al: a[x:x + c, :3] = s.pal[np.frombuffer(b, np.uint8, c, q)]; a[x:x + c, 3] = al; q += c
+            x += c
+        s.got[i] = ox, oy, a.reshape(h, w, 4); return s.got[i]
 def dec(b):
-    W,H,cx,cy,n,nc,dirs,iv=struct.unpack_from('<2H2h4H',b,4)
-    pal=np.frombuffer(b,np.uint8,nc*3,32).reshape(-1,3); t=32+nc*3; base=t+8*n; F=[]
-    for i in range(n):
-        o,l=struct.unpack_from('<II',b,t+8*i); q=base+o; w,h,ox,oy=struct.unpack_from('<2H2h',b,q); q+=8
-        a=np.zeros((h*w,4),np.uint8); x=0; e=base+o+l
-        while q<e and x<w*h:
-            c,al=b[q],b[q+1]; q+=2
-            if al:
-                a[x:x+c,:3]=pal[np.frombuffer(b,np.uint8,c,q)]; a[x:x+c,3]=al; q+=c
-            x+=c
-        F.append((ox,oy,a.reshape(h,w,4)))
-    return dict(W=W,H=H,cx=cx,cy=cy,n=n,dirs=dirs,iv=iv,f=F)
+    W, H, cx, cy, n, nc, dirs, iv = struct.unpack_from('<2H2h4H', b, 4); t = 32 + nc * 3
+    return dict(W=W, H=H, cx=cx, cy=cy, n=n, dirs=dirs, iv=iv, f=Frames(b, np.frombuffer(b, np.uint8, nc * 3, 32).reshape(-1, 3), t, n))
 def sec(d,i):
     n=struct.unpack_from('<I',d)[0]; o,l=struct.unpack_from('<II',d,4+i*8); return d[4+n*8+o:4+n*8+o+l]
 def nm(b): return b.split(b'\0')[0].decode('gb18030','replace')

@@ -15,7 +15,7 @@ The new art is only seen with JX_NEW_RES=1. The original art and data/ never cha
   art export ID DIR         write the original frames as PNG files, as a reference or to paint on
   art png ID VER DIR        make a version from PNG files (same count and size as the export), without a model
 
-  art see [ID]              compare old and new in the browser: animation, direction, zoom. No game needed
+  art see [ID]              compare old and new in the browser: side by side, with a slider, or on the map. No game needed
   art map ID WORLD          the same on a map, at its real place, for example: art map bl-tap-hoa 53
   art map X,Y WORLD         any place of a map, with all active art
   art use ID VER|old        choose the version that JX_NEW_RES=1 shows, or the original art
@@ -139,10 +139,11 @@ def finish(r, v):
 
 # ---------- compare in the browser ----------
 def see(want=''):
-    import http.server, webbrowser
+    import http.server, threading, webbrowser
+    busy = threading.Lock()
     if want: res(want)
     def listing_json():
-        return [dict(id=r.id, name=r.c['name'], active=r.active, versions=[dict(name='old', density=1)] + [dict(name=v, density=r.sprite(v)['density'], note=r.vtoml(v).get('note', '')) for v in r.versions() if (r.dir / v / 'sprite.spr').exists()]) for r in all_res()]
+        return [dict(id=r.id, name=r.c['name'], active=r.active, file=r.file, place=r.file and r.c['install']['file'].startswith('游戏资源/'), versions=[dict(name='old', density=1)] + [dict(name=v, density=r.sprite(v)['density'], note=r.vtoml(v).get('note', '')) for v in r.versions() if (r.dir / v / 'sprite.spr').exists()]) for r in all_res()]
     class H(http.server.BaseHTTPRequestHandler):
         def log_message(s, *a): pass
         def send(s, code, kind, body): s.send_response(code); s.send_header('Content-Type', kind); s.send_header('Content-Length', str(len(body))); s.send_header('Cache-Control', 'no-store'); s.end_headers(); s.wfile.write(body)
@@ -153,6 +154,11 @@ def see(want=''):
                 if not p: return s.send(200, 'text/html; charset=utf-8', (ROOT / 'lib/see.html').read_bytes())
                 if p == ['list']: return s.send(200, 'application/json', json.dumps(listing_json()).encode())
                 if len(p) == 3 and p[0] == 'spr': r = res(p[1]); return s.send(200, 'application/octet-stream', (original(r) if p[2] == 'old' else r.ver(p[2]) / 'sprite.spr').read_bytes())
+                if len(p) in (3, 4) and p[0] == 'map' and p[1].isdigit() and re.fullmatch(r'\d+,\d+|[\w-]+', p[2]):   # /map/WORLD/WHAT draws, /map/WORLD/WHAT/old.png shows
+                    if len(p) == 4 and p[3] in ('old.png', 'new.png'): return s.send(200, 'image/png', (WORK / f'map-{p[1]}-{p[2].replace(",", "-")}' / p[3]).read_bytes())
+                    if len(p) == 3:
+                        with busy: draw_map(p[2], p[1], again=False)
+                        return s.send(200, 'application/json', b'{}')
             except (SystemExit, OSError) as e: return s.send(404, 'text/plain; charset=utf-8', str(e).encode())
             s.send(404, 'text/plain', b'not found')
     try: srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8357), H)
@@ -162,17 +168,20 @@ def see(want=''):
     try: srv.serve_forever()
     except KeyboardInterrupt: pass
 
-def map_view(what, world):   # a picture of the map with the old and the new art, without the game
+def draw_map(what, world, again=True):   # a picture of the map with the old and the new art, without the game
     m = re.search(rf'(?m)^{int(world)}=(.+?)\s*$', (DATA / 'settings/MapList.ini').read_bytes().decode('utf-8', 'replace')) or die(f'no world {world} in MapList.ini')
     at = [int(x) for x in what.split(',')] if ',' in what else None; r = None if at else res(what)
     if r and not r.file: die('only for resources from "art new-file"; use: art see')
     newest = lambda x: x.active if x.active != 'old' else next((v for v in reversed(x.versions()) if (x.dir / v / 'sprite.spr').exists()), None)
     swaps = [[x.c['install']['file'], str(x.dir / newest(x) / 'sprite.spr')] for x in all_res() if x.file and newest(x)]
     out = WORK / f'map-{world}-{what.replace(",", "-")}'; out.mkdir(parents=True, exist_ok=True); bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender')
+    if not again and (out / 'new.png').exists() and (out / 'swaps').exists() and (out / 'swaps').read_text() == json.dumps(swaps) and all(Path(p).stat().st_mtime < (out / 'new.png').stat().st_mtime for _, p in swaps): return out
     job = dict(data=str(DATA), map=str(real('maps/' + vpath(m[1]))), out=str(out), swaps=swaps, find=r.c['install']['file'] if r else '', at=at, size=[1100, 900])
     q = subprocess.run([bl, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(ROOT / 'lib/mapview.py'), '--', json.dumps(job)], capture_output=True, text=True)
     if q.returncode: die('map failed: ' + next((l for l in reversed((q.stdout + q.stderr).splitlines()) if 'Error' in l), (q.stdout + q.stderr)[-600:]))
-    print(*[l for l in q.stdout.splitlines() if l.startswith('PLACE')], sep='\n'); shutil.copy(ROOT / 'lib/map.html', out / 'index.html'); print(out / 'index.html')
+    (out / 'swaps').write_text(json.dumps(swaps)); return out
+def map_view(what, world):
+    out = draw_map(what, world); shutil.copy(ROOT / 'lib/map.html', out / 'index.html'); print(out / 'index.html')
     if not os.environ.get('ART_NO_BROWSER'): import webbrowser; webbrowser.open((out / 'index.html').as_uri())
 
 # ---------- commands ----------

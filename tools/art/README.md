@@ -19,9 +19,13 @@ Hình nào chưa làm thì client tự dùng hình gốc. Chỉ client đọc c�
 tools/art/art see
 ```
 
-Trang này đặt hình gốc và mọi phiên bản cạnh nhau, có chuyển động, hướng, phóng to và màu nền.
+Ô **View** có ba cách xem:
 
-Với công trình, xem ngay tại vị trí thật trên map (`53` là Ba Lăng Huyện):
+- **side by side**: hình gốc và mọi phiên bản cạnh nhau, có chuyển động, hướng, phóng to và màu nền.
+- **slider**: chồng hai phiên bản lên nhau, rê chuột để kéo đường chia.
+- **on the map**: vẽ cả khu vực trên map với toàn bộ hình mới, rê chuột để so sánh. Nhập số map và ID của hình, hoặc tọa độ `x,y`.
+
+Xem thẳng một chỗ trên map, không cần mở trang trên (`53` là Ba Lăng Huyện):
 
 ```bash
 tools/art/art map bl-tap-hoa 53
@@ -40,4 +44,4 @@ Sau đó đưa cho agent prompt trong `prompts/upgrade-res.md`. Vẽ tay cũng �
 
 Muốn sửa một hình đã xong: `art copy 357 v1 v2`, sửa `v2/params.toml`, rồi `art build 357 v2`. Phiên bản cũ vẫn còn.
 
-Cần Python 3.11 trở lên. Cần thêm Blender cho `test`, `build` và `png`. Trên Windows, gọi `python tools/art/art`.
+Cần Python 3.11 trở lên. Cần thêm Blender cho `test`, `build`, `png`, `map` và chế độ **on the map**. Trên Windows, gọi `python tools/art/art`.
