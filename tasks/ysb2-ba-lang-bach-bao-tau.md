@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 type: task
 priority: 3
 parent: ygzd
@@ -24,7 +24,7 @@ Bạch Bào Tẩu (`enemy081`) đứng gần sân gạch. Làm theo phong cách 
 
 - [x] Điểm đặt chân, chiều cao và số hướng giống hình gốc.
 - [x] `cargo test -p client new_res` đạt.
-- [ ] Người dùng đã so sánh hình cũ và mới, và đồng ý.
+- [x] Người dùng đã so sánh hình cũ và mới, và đồng ý.
 
 ## Ngoài phạm vi
 

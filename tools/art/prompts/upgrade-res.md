@@ -13,7 +13,7 @@ Do not touch: <for example: hit effect, cast effect, sound>
 To change a resource that exists:
 
 ```text
-Change <id>: <for example: 20% smaller, less fire, darker scales>.
+Change <id>: <for example: less fire, darker scales, sharper claws>.
 Make a new version. Keep the old version.
 ```
 
@@ -48,7 +48,7 @@ The user compares old and new in `tools/art/art see`, so images and long text in
 - Look at `test.png` after a change of shape, at most three times for one version. Change several things between two looks.
 - Do not open `.spr` files or exported frames, and do not describe the art in the chat.
 - After a build, say only that `<id> <version>` is ready in `art see`, and one line about what changed.
-- For a change of size, glow, fire or brightness, edit `params.toml` and build. Do not look at an image.
+- For a change of glow, fire or brightness, edit `params.toml` and build. Do not look at an image.
 
 ## Facts about the game
 
@@ -81,6 +81,7 @@ The user compares old and new in `tools/art/art see`, so images and long text in
 
 - For a skill, use a new file name (`tools/art/art new` does this). Many skills share one sprite, so an overwrite changes other skills.
 - Never edit the game's `data/` folder. The client puts the new art on top of it.
+- **A skill keeps its size.** The visible body of each frame must have the same width, height and place on the ground (`ref`) as in the original, in each direction. The game takes the collision from `CollidRange` and `DmgRange` in `settings/Missles.txt`, not from the sprite: a larger or smaller picture shows hits in the wrong place. Put more detail inside the same outline. With `@2x`, the size on the screen stays the same. Compare the sizes before you build, and do not change `CollidRange` or `DmgRange` to fit the art.
 - Upgrade one part at a time. Do not change damage, speed, missile count, flight path or sound.
 - Do not edit a version that the user approved. Run `tools/art/art copy <id> v1 v2` and edit the copy.
 - Stay in the SHXT era: no graphics for skills 120, 150 or later systems.
