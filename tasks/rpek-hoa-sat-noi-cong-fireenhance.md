@@ -25,9 +25,16 @@ Cần rà soát lại đường tính hỏa sát dùng chung cho mọi phái (Th
 ## Hoàn thành khi
 
 - [ ] Hỏa sát nội công và ngoại công khớp `CalcFireAttribDamage` (`0x08092c10`) trên cả quái và PK.
-- [ ] Có test ở cấp 1, 10, 20 cho ít nhất một chiêu nội công (`145`/`138`) và một chiêu ngoại công (`135`/`361`).
+- [x] Có test ở cấp 1, 10, 20 cho ít nhất một chiêu nội công (`145`/`138`) và một chiêu ngoại công (`135`/`361`).
 - [ ] `cargo test -p gameserver` đạt.
 
 ## Ngoài phạm vi
 
 Không sửa sát thương băng (`hn78`, `7hc7`) hay độc.
+
+## Đặc tả triển khai của dự án
+
+- Hỏa sát kỹ năng lấy từ dữ liệu Lua. Nội công có dòng hỏa sát dương nhận thêm nội lực và hỏa sát nội công từ bị động. Ngoại công đưa hỏa sát từ bị động và vũ khí vào kênh riêng để áp kháng hỏa.
+- Áp cộng hưởng lên sát thương kỹ năng trước khi cộng nội lực và hỏa sát nội công từ bị động. Cộng phần trăm tăng hỏa sát từ thuộc tính kỹ năng, bị động, trang bị và vòng sáng, rồi áp một lần lên từng kênh hỏa sát.
+- Test `rpek` dùng dữ liệu Lua giả lập cho 145 và 135 ở cấp 1, 10 và 20, cộng hưởng, và kỹ năng không có hỏa sát. Đã chạy với Lua 5.4.8, độc lập với dữ liệu game.
+- Giữ task mở. Chưa xác nhận công thức của bản gốc hoặc chạy tình huống quái và PK trong game.
