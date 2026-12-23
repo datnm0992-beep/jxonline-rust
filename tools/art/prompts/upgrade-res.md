@@ -67,6 +67,8 @@ The user compares old and new in `tools/art/art see`, so images and long text in
 - The size, center, frame count and frame order must stay as in the original. The tool checks the size and the count.
 - These sprites have normal density: the client draws 2x only for skill effects. More detail here means better drawing in the same pixels.
 - **NPC:** 8 directions, one file for each action, in `Spr/npcres/`. Upgrade all actions of one NPC together, or it changes its look when it moves.
+- **Old look:** an old town needs old things: worn stone, dirty plaster, dark wood, moss, uneven edges. Nothing clean, shiny or new, and no new colours. `lib/build3d.py` has such materials.
+- **Same tone:** compare the mean colour and the contrast with the original, and set `tone` and `gamma` of `shot()` until they are close.
 - **Own art:** make a new model or drawing. Do not paint on, recolour or trace the original pixels.
 - **Building on the map:** compare with `tools/art/art map <id> <world>`. Example with 3D models for several files: `tools/art/res/map/ba-lang.py`.
 - **Building:** in `游戏资源/美术图素/`. Often one building is several files, and each frame is a part. The edges must still meet, so keep the outline.
