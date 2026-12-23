@@ -2,6 +2,32 @@ use super::*;
 use std::path::Path;
 
 #[test]
+fn uk2n_passive_lua_controls_attack_and_cast_intervals() {
+    use crate::player::PlayerSkill;
+    if lua_lib().is_err() && std::env::var_os("JX_LUA_LIB").is_none() {
+        return;
+    }
+    let root = DataRoot::open(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/uk2n")).unwrap();
+    let tables = PlayerTables::load(&root);
+    let mut stats = CharacterStats::new_wood(&tables);
+    let run_speed = stats.run_speed;
+    for level in [1, 10, 20, 30] {
+        stats.skills = [910, 911, 912, 252].map(|id| PlayerSkill { id, level, exp: 0 }).into();
+        assert!(stats.stat_line(&tables).contains(&format!(" as={} cs={} ", 7 * level, 3 * level)));
+        assert_eq!(stats.attack_interval_ms(&tables, 1), u128::from((18 * 100 / (100 + 7 * level)) as u32) * 1000 / 18);
+        assert_eq!(stats.attack_interval_ms(&tables, 912), u128::from((18 * 100 / (100 + 3 * level)) as u32) * 1000 / 18);
+        assert_eq!(stats.run_speed, run_speed);
+    }
+    let mut spear = crate::item::ItemCatalog::make_sect_gold_weapons("天忍教", &mut || 1).remove(0);
+    spear.magic.clear();
+    stats.equipped[2] = Some(spear);
+    assert!(stats.stat_line(&tables).contains(" as=540 cs=90 "));
+    stats.skills.clear();
+    assert_eq!(stats.attack_interval_ms(&tables, 1), 1000);
+    assert_eq!(stats.attack_interval_ms(&tables, 912), 1000);
+}
+
+#[test]
 fn team_view_values_match_spec_r9() {
     let none = ScriptTeamView::default();
     assert_eq!((none.size(), none.member(1)), (0, 0));

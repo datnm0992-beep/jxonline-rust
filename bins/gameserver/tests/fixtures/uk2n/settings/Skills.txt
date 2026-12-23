@@ -1,0 +1,5 @@
+SkillId	SkillStyle	EqtLimit	IsPhysical	LvlSetScript	LvlSetting1	LvlData1	LvlSetting2	LvlData2	LvlSetting3	LvlData3
+910	3	-2	0	speed.lua	attackspeed_v	7	castspeed_v	3	runspeed_v	9
+911	3	3	0	speed.lua	attackspeed_v	11
+912	0	-2	0	speed.lua	attackspeed_v	40
+252	3	-2	0
