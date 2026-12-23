@@ -1959,9 +1959,17 @@ impl CharacterStats {
         (learned + bonus).clamp(1, 63)
     }
 
+    /// Skills contributing to damage and auras with the current equipment.
+    /// Weapon changes must not modify the character's learned skills.
     pub fn skills_with_equip_bonus(&self, tables: &PlayerTables) -> Vec<PlayerSkill> {
+        let weapon = self.equipped_weapon_code();
         self.skills
             .iter()
+            .filter(|s| {
+                // gwc4: only apply the weapon gate to Thiên Nhẫn's two passives.
+                !matches!(s.id, 131 | 132)
+                    || tables.skill_def(s.id).is_some_and(|def| def.check_weapon(weapon).is_ok())
+            })
             .map(|s| PlayerSkill {
                 id: s.id,
                 level: if s.level > 0 {

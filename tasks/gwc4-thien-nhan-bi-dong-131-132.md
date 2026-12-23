@@ -22,9 +22,15 @@ Hai kỹ năng bị động cơ bản của Thiên Nhẫn là `131` (Đao pháp,
 
 ## Hoàn thành khi
 
-- [ ] `131` và `132` chỉ lấy chỉ số từ script Lua, đúng điều kiện vũ khí.
-- [ ] Có test cho `132` khi cầm mâu vs không cầm mâu.
+- [x] `131` và `132` chỉ lấy chỉ số từ script Lua, đúng điều kiện vũ khí.
+- [x] Có test cho `132` khi cầm mâu vs không cầm mâu.
 - [ ] `cargo test -p gameserver` đạt.
+
+## Ghi chú kiểm thử
+
+Hai test `gwc4` dùng bảng và script thử riêng, không cần dữ liệu game. Đã chạy với Lua 5.4.8, kiểm tra tay không, mâu, đao, vũ khí tầm xa và sát thương 135/141/142/361 ở cấp 1/10/20. Không có dữ liệu gốc để đối chiếu trị số thực trong `tianren.lua`.
+
+Giữ `open` vì 31 test cần thư mục `data/server` chưa có trên máy. Nhánh gốc `2168e71` cũng lỗi đúng 31 test này.
 
 ## Ngoài phạm vi
 

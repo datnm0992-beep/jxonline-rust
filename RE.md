@@ -101,6 +101,11 @@ Tài liệu chung ghi lại binary server C++ **`~/jxser_6_bachkim/server1/jx_li
 
 ### 1.6 `KSkill` & `ISkill` (15 hàm) — Sinh đạn, kiểm tra & sự kiện kỹ năng con
 
+**Điều kiện vũ khí của bị động Thiên Nhẫn (`gwc4`)**
+
+- `KSkill::CanCastSkill` (`0x08101010`) bỏ qua kiểm tra vũ khí khi `EqtLimit = -2`. Các trường hợp khác dùng `KItemList::GetWeaponType` (`0x08075210`) và `GetWeaponParticular` (`0x08077e90`). Mâu cận chiến có mã 3. Vũ khí tầm xa có cùng chỉ số loại con mang mã 103.
+- `KSkill::CastPassivitySkill` (`0x08100ab0`) áp các thuộc tính trạng thái của kỹ năng. Trong Rust, `skills_with_equip_bonus` kiểm tra giới hạn từ bảng cho 131 và 132 trước khi gom thuộc tính Lua, giữ nguyên danh sách đã học.
+
 | Hàm C++ gốc | Địa chỉ | Size | Trạng thái | Ghi chú / đối chiếu Rust |
 |---|---|---|---|---|
 | `KSkill::GetMissleGenerateTime(int)` | `0x08100bd0` | 222 | ✅ Có | Đã merge qua PR #79 (`f29e1500e`) |

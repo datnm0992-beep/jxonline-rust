@@ -1,6 +1,80 @@
 use super::*;
 use std::path::Path;
 
+fn gwc4_fixture() -> (DataRoot, PlayerTables, CharacterStats) {
+    use crate::player::PlayerSkill;
+    let root = DataRoot::open(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/gwc4")).unwrap();
+    let tables = PlayerTables::load(&root);
+    let mut stats = CharacterStats::new_wood(&tables);
+    stats.skills = vec![
+        PlayerSkill { id: 131, level: 3, exp: 0 },
+        PlayerSkill { id: 132, level: 4, exp: 0 },
+    ];
+    (root, tables, stats)
+}
+
+#[test]
+fn gwc4_weapon_swap_filters_only_tianren_passives() {
+    use crate::player::PlayerSkill;
+    let (_, tables, mut stats) = gwc4_fixture();
+    // A different sect with the same synthetic weapon limit must be unaffected.
+    stats.skills.push(PlayerSkill { id: 252, level: 1, exp: 0 });
+    let ids = |s: &CharacterStats| {
+        s.skills_with_equip_bonus(&tables).into_iter().map(|sk| sk.id).collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&stats), [131, 252]);
+    let mut spear = crate::item::ItemCatalog::make_sect_gold_weapons("天忍教", &mut || 1).remove(0);
+    assert_eq!((spear.detail, spear.particular), (0, 3));
+    stats.equipped[2] = Some(spear.clone());
+    assert_eq!(ids(&stats), [131, 132, 252]);
+    spear.detail = 1;
+    stats.equipped[2] = Some(spear);
+    assert_eq!(ids(&stats), [131, 252]);
+    stats.equipped[2] = crate::item::ItemCatalog::make_sect_gold_weapons("少林派", &mut || 2)
+        .into_iter()
+        .next();
+    assert_eq!(stats.equipped_weapon_code(), 1);
+    assert_eq!(ids(&stats), [131, 252]);
+    stats.equipped[2] = None;
+    assert_eq!(stats.have_magic(132), 4);
+    assert_eq!(ids(&stats), [131, 252]);
+}
+
+#[test]
+fn gwc4_lua_passives_stack_once_on_outer_skills() {
+    use crate::player::SkillDef;
+    if lua_lib().is_err() {
+        eprintln!("gwc4: Lua 5.4 unavailable, skipping damage test");
+        return;
+    }
+    let (root, mut tables, mut stats) = gwc4_fixture();
+    let spear = crate::item::ItemCatalog::make_sect_gold_weapons("天忍教", &mut || 1).remove(0);
+    for (weapon, bonus) in [(None, 6), (Some(spear), 26), (None, 6)] {
+        stats.equipped[2] = weapon;
+        let learned = stats.skills_with_equip_bonus(&tables);
+        for id in [135, 141, 142, 361] {
+            let def = tables.skill_def(id).unwrap();
+            for level in [1, 10, 20] {
+                let hit = SkillDef::evaluate_skill_damage_with_passives(
+                    &root, Some(&tables), &learned, Some(def), id, 100, level, 42,
+                );
+                // Active skill adds level percent. 131 adds 2*3, eligible 132 adds 5*4.
+                assert_eq!(hit.phys_dmg, 100 + level + bonus, "skill {id}, level {level}");
+            }
+        }
+    }
+    // Removing the Lua sources must remove both bonuses, even with the spear equipped.
+    for id in [131, 132] {
+        tables.skills.get_mut(&id).unwrap().lvl_set_script.clear();
+    }
+    stats.equipped[2] = crate::item::ItemCatalog::make_sect_gold_weapons("天忍教", &mut || 1).pop();
+    let learned = stats.skills_with_equip_bonus(&tables);
+    let hit = SkillDef::evaluate_skill_damage_with_passives(
+        &root, Some(&tables), &learned, tables.skill_def(135), 135, 100, 10, 42,
+    );
+    assert_eq!(hit.phys_dmg, 110);
+}
+
 #[test]
 fn team_view_values_match_spec_r9() {
     let none = ScriptTeamView::default();
