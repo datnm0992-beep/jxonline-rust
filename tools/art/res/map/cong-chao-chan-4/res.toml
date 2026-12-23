@@ -1,7 +1,7 @@
-id = "bl-cong-chan-4"
+id = "cong-chao-chan-4"
 name = "Cổng chào chân 4"
 kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
-active = "v2"   # change it with: art use bl-cong-chan-4 v1
+active = "v2"   # change it with: art use cong-chao-chan-4 v1
 
 [install]
 file = "游戏资源/美术图素/城市/通用/室外/牌坊/building013/tga(fz)/b013_v2_Z4.spr"

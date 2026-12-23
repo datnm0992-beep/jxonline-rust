@@ -1,4 +1,4 @@
-# bl-cong-dinh Cổng chào (phần trên)
+# cong-chao-chan-1 Cổng chào chân 1
 
 Made by `tools/art/res/map/ba-lang.py`, a Blender script with own 3D models. It uses no pixel of the original art.
 

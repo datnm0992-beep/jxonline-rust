@@ -29,7 +29,7 @@ Learn the subject, colours, size, direction and movement from the old sprite. A 
 ## Steps
 
 1. **Find.** For a skill, run `tools/art/art find <id or name>`. Read which missile and sprites it uses, and which other missiles share them. For other art, find its `.spr` file in the game's `data/client`.
-2. **Start.** Run `tools/art/art new <id> <slug> <missile>` for a skill, or `tools/art/art new-file <id> <slug> <path>` for other art. It makes the folder, reads the old values, and writes `original.png`.
+2. **Start.** Run `tools/art/art new <id> <slug> <missile>` for a skill, or `tools/art/art new-file <id> <path>` for other art. It makes the folder, reads the old values, and writes `original.png`.
 3. **Look.** Open `original.png`. Write in `brief.md` what the soul is, what is weak, and what must not change. Ask the user only if the request does not say it.
 4. **Model.** Write `v1/model.py`. Use `tools/art/res/skill/357-phi-long-tai-thien/v1/model.py` as the example. For buildings, items and icons, PNG files are often easier: `tools/art/art export`, draw, then `tools/art/art png` (then skip steps 5 and 6).
 5. **Test.** Run `tools/art/art test <id> v1` and open `v1/test.png`, at most three times. Correct the model until the shape reads well at game size.
@@ -63,6 +63,7 @@ The user compares old and new in `tools/art/art see`, so images and long text in
 
 ## NPCs, buildings, items and characters
 
+- **Names:** write every name that we make (folder, ID, script) in Vietnamese without marks, in lower case, with `-` between words: `<thing>-<detail>-<number>`, for example `su-tu-phai`, `cay-soi-2`. Do not repeat words, do not shorten to unclear letters, and do not use Chinese characters. Chinese stays only in `[install] file` and in `active.tsv`, because it is the address of the original file in the game data.
 - `new-file` puts the new sprite in the place of the original file, for each map, NPC or item that uses it.
 - The size, center, frame count and frame order must stay as in the original. The tool checks the size and the count.
 - These sprites have normal density: the client draws 2x only for skill effects. More detail here means better drawing in the same pixels.

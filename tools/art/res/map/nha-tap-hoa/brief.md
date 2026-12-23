@@ -1,4 +1,4 @@
-# bl-tap-hoa Nhà tiệm tạp hóa
+# nha-tap-hoa Nhà tiệm tạp hóa
 
 Made by `tools/art/res/map/ba-lang.py`, a Blender script with own 3D models. It uses no pixel of the original art.
 

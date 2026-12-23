@@ -106,10 +106,10 @@ def house():
         for a0, a1, b0, b1 in ((-106, -99, 128, 136), (-99, -92, 128, 136), (-106, -99, 136, 143), (-99, -92, 136, 143)): g.box('rubble', (a0, a1), (b0, b1), (146 + k * 6.4, 152.2 + k * 6.4), BRICK, .45, .7)
     g.box('dark', (-103, -95), (131, 140), (203, 204.2), (.01, .01, .01))
     g.out(); setup(W, H, SAMPLES); im = shot('house', W, H, tone=(.96, .965, .96), gamma=1.15)
-    for k, x in enumerate((0, 142, 258, 471)): save('bl-tap-hoa', k, cut(im, x, 0, (142, 116, 213, W - 471)[k], H), 272, 366)
+    for k, x in enumerate((0, 142, 258, 471)): save('nha-tap-hoa', k, cut(im, x, 0, (142, 116, 213, W - 471)[k], H), 272, 366)
     yy, xx = np.mgrid[0:176, 0:272] + .5; P = ((1, 58), (114, 1), (270, 95), (194, 175)); ins = np.ones(xx.shape, bool)   # the fifth frame is a flat black floor
     for (x0, y0), (x1, y1) in zip(P, P[1:] + P[:1]): ins &= (x1 - x0) * (yy - y0) - (y1 - y0) * (xx - x0) >= 0
-    save('bl-tap-hoa', 4, np.stack([xx * 0, xx * 0, xx * 0, ins * 255.], -1), 272, 366)
+    save('nha-tap-hoa', 4, np.stack([xx * 0, xx * 0, xx * 0, ins * 255.], -1), 272, 366)
 
 
 def gate():
@@ -170,11 +170,11 @@ def gate():
             for k in range(6): r = 22 * (1 - (k / 6) ** 1.6); up.box('stone', tuple(sorted((a + sd * 6, a + sd * (6 + r)))), (-3, 3), (zt - 4.4 - k * 4.2, zt - k * 4.2), STONE, .15, .5)
             up.turn('stone', (a + sd * 9, 0, zt - 28), [(4.4, -4), (5.4, 0), (4.4, 4)], PALE, 12, 'b')
     lo.out(); up.out(); setup(W, H, SAMPLES); old = dict(tone=(.95, .92, .86), gamma=1.2); U, Lw = shot('gate_up', W, H, ('up',), **old), shot('gate_lo', W, H, ('lo',), **old)
-    for k, (x, w) in enumerate(((36, 100), (136, 140), (276, 75), (351, 129))): save('bl-cong-dinh', k, cut(U, x, 9, w, 440), 140, 440)
+    for k, (x, w) in enumerate(((36, 100), (136, 140), (276, 75), (351, 129))): save('cong-chao-dinh', k, cut(U, x, 9, w, 440), 140, 440)
     yy, xx = np.mgrid[0:H, 0:W] + .5; app = ((xx - 65) + 2 * (yy - 397)) / 2; free = np.ones((H, W), bool)
     for k, ((a, _, _), (x, y), w1, h) in enumerate(zip(post, ((8, 287), (90, 325), (228, 394), (310, 433)), (95, 96, 97, 95), (151, 151, 151, 150))):
         mine = free & (xx - 65 - a < 61) & (app - a < 14); free &= ~mine; P = Lw * mine[..., None]; wf = (21, 20, 21, 21)[k]; f0, f1 = cut(P, x, y, wf, h), cut(P, x + wf, y, w1, h)
-        print('LOST', k + 1, (P[..., 3] > 40).sum() - (f0[..., 3] > 40).sum() - (f1[..., 3] > 40).sum()); save(f'bl-cong-chan-{k + 1}', 0, f0, w1, h); save(f'bl-cong-chan-{k + 1}', 1, f1, w1, h)
+        print('LOST', k + 1, (P[..., 3] > 40).sum() - (f0[..., 3] > 40).sum() - (f1[..., 3] > 40).sum()); save(f'cong-chao-chan-{k + 1}', 0, f0, w1, h); save(f'cong-chao-chan-{k + 1}', 1, f1, w1, h)
     print('LOST top', (U[..., 3] > 40).sum() - (U[9:449, 36:480, 3] > 40).sum())
 
 

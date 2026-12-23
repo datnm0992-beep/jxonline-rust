@@ -1,4 +1,4 @@
-# bl-cong-chan-2 Cổng chào chân 2
+# cong-chao-chan-4 Cổng chào chân 4
 
 Made by `tools/art/res/map/ba-lang.py`, a Blender script with own 3D models. It uses no pixel of the original art.
 

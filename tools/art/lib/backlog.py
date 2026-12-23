@@ -43,7 +43,7 @@ def units(data, table, vpath, resources):
                 i = f'{base}-x{n}'
             ids.add(i)
             if k.lower() not in have:
-                cmds.append(f'tools/art/art new-file {i} {i} "{k}"')
+                cmds.append(f'tools/art/art new-file {i} "{k}"')
         if cmds:
             out.append(dict(group=group, name=name, title=title, priority=priority, facts=facts, start=cmds))
 

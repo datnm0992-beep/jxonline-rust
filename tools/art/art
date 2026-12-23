@@ -8,7 +8,7 @@ The new art is only seen with JX_NEW_RES=1. The original art and data/ never cha
   art task NAME             write one unit as a task file in tasks/
 
   art new ID SLUG MISSILE   start a resource for the flight sprite of a skill missile (2x detail)
-  art new-file ID SLUG PATH start a resource for any other sprite, for example an NPC action or a building
+  art new-file ID PATH      start a resource for any other sprite, for example an NPC action or a building
   art copy ID FROM TO       start a new version from an old one, for example: art copy 357 v1 v2
   art test ID VER           quick render of 4 directions, 1 frame, to test.png
   art build ID VER          full render, to sprite.spr
@@ -16,7 +16,7 @@ The new art is only seen with JX_NEW_RES=1. The original art and data/ never cha
   art png ID VER DIR        make a version from PNG files (same count and size as the export), without a model
 
   art see [ID]              compare old and new in the browser: side by side, with a slider, or on the map. No game needed
-  art map ID WORLD          the same on a map, at its real place, for example: art map bl-tap-hoa 53
+  art map ID WORLD          the same on a map, at its real place, for example: art map nha-tap-hoa 53
   art map X,Y WORLD         any place of a map, with all active art
   art use ID VER|old        choose the version that JX_NEW_RES=1 shows, or the original art
   art list                  all resources, their versions and the active one
@@ -239,21 +239,21 @@ frames = {s['n'] // s['dirs']}
     (d / 'brief.md').write_text((ROOT / 'prompts/brief-template.md').read_text().replace('{ID}', i).replace('{NAME}', row['MissleName'].strip()))
     (d / 'v1/params.toml').write_text('note = ""\n\n[params]\nsize = 1.0\nglow = 1.0\nfire = 1.0\nbrightness = 1.0\n'); (d / 'v1/model.py').write_text('from stage import *\n\ndef build(f):\n    raise NotImplementedError("make the meshes for frame f here")\n\nrun(build)\n')
     sheet(d / 'original.png', [(x, 2) for x in pick(s, 16)], 4); print(f'made {d}\nNext: write brief.md, then v1/model.py')
-def new_file(i, slug, path):
-    if not re.fullmatch(r'[\w-]+', i) or not re.fullmatch(r'[a-z0-9-]+', slug): die('ID: letters, digits and "-". SLUG: a-z, 0-9 and "-"')
+def new_file(i, path):
+    if not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', i): die('ID: Vietnamese without marks, a-z, 0-9 and single "-", for example su-tu-phai')
     p = real(path); rel = p.relative_to(DATA)
     for r in all_res():
         if r.id == i or r.file and r.c['install']['file'] == rel.as_posix(): die(f'{r.id} {r.dir.name} exists already')
     if p.suffix.lower() != '.spr': die('only .spr files')
     s = load(p); (w, h), (cx, cy) = s['size'], s['ref']; top = rel.parts[1].lower() if rel.parts[0].lower() == 'spr' else 'map'
     dirs = s['dirs'] if s['dirs'] in (8, 16, 32) and s['n'] % s['dirs'] == 0 else 1; ref = [cx, cy] if cx or cy else [160, 192] if w > 160 else [0, 0]
-    d = ROOT / 'res' / top / f'{i}-{slug}'; (d / 'v1').mkdir(parents=True)
+    d = ROOT / 'res' / top / i; (d / 'v1').mkdir(parents=True)
     (d / 'res.toml').write_text(f'''id = "{i}"
-name = "{slug}"
+name = "{i}"   # the Vietnamese name with marks
 kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
 active = "old"   # change it with: art use {i} v1
 
-[install]
+[install]   # the address of the original file in the game data; the map and table files use this exact name
 file = "{rel.as_posix()}"
 
 [sprite]   # the game needs the same size, center, frame count and frame order as the original
@@ -267,7 +267,7 @@ header_dirs = {s['dirs']}
 frames = {s['n'] // dirs}
 interval = {s['interval']}
 ''')
-    (d / 'brief.md').write_text((ROOT / 'prompts/brief-template.md').read_text().replace('{ID}', i).replace('{NAME}', slug))
+    (d / 'brief.md').write_text((ROOT / 'prompts/brief-template.md').read_text().replace('{ID}', i).replace('{NAME}', i))
     (d / 'v1/params.toml').write_text('note = ""\n\n[params]\nsize = 1.0\nglow = 0.0\nfire = 0.0\nbrightness = 1.0\n')
     sheet(d / 'original.png', [(x, 2 if w < 200 else 1) for x in pick(s, 16)], 4); print(f'made {d}: {s["n"]} frames of {w}x{h}\nNext: write brief.md, then v1/model.py for "art build", or use "art export" and "art png"')
 def export(i, folder):
@@ -306,7 +306,7 @@ def todo(what=''):
     else:
         u = next((u for u in us if u['name'] == what), None) or die(f'no group or unit {what}'); print(u['title'], u['facts'], '', *u['start'], sep='\n')
 def task(name): b, u = unit(name); p, made = b.task_file(GAME / 'tasks', u, CFG['epic']); print('wrote' if made else 'exists already:', p.relative_to(GAME))
-CMDS = {'list': (listing, 0), 'find': (find, 1), 'new': (new, 3), 'new-file': (new_file, 3), 'export': (export, 2), 'png': (png, 3), 'copy': (copy, 3), 'test': (lambda i, v: build(res(i), v, True), 2), 'build': (lambda i, v: build(res(i), v), 2),
+CMDS = {'list': (listing, 0), 'find': (find, 1), 'new': (new, 3), 'new-file': (new_file, 2), 'export': (export, 2), 'png': (png, 3), 'copy': (copy, 3), 'test': (lambda i, v: build(res(i), v, True), 2), 'build': (lambda i, v: build(res(i), v), 2),
         'todo': (todo, 1), 'map': (map_view, 2), 'task': (task, 1), 'use': (use, 2), 'see': (see, 1)}
 if __name__ == '__main__':
     a = sys.argv[1:]
