@@ -177,14 +177,32 @@ lua_cb!(cb_add_note, |ctx, lib, l| {
 });
 
 lua_cb!(cb_show_ladder, |ctx, lib, l| {
-    let mut is_integer = 0;
-    let id = (lib.tointegerx)(l, 1, &mut is_integer);
-    let valid = is_integer != 0 && (1..=jx_role::LADDER_COUNT as i64).contains(&id);
-    if valid {
-        ctx.outcome.ladder_board = Some(id as usize);
+    // Matches `LuaShowLadder` (`0x081236e0`): `ShowLadder(nLadderCount, id1, id2, ...)`,
+    // clamps `count = min(nLadderCount, argc - 1)`, sends opcode `0x97`, always returns 0.
+    let argc = (lib.gettop)(l);
+    if argc > 1 {
+        let mut ok = 0;
+        let requested = (lib.tonumberx)(l, 1, &mut ok);
+        let raw_count = if ok != 0 { requested.round() as i64 } else { 0 };
+        if raw_count > 0 {
+            let count = raw_count.min((argc - 1) as i64).min(51) as usize;
+            let mut boards = Vec::with_capacity(count);
+            for i in 0..count {
+                let mut id_ok = 0;
+                let raw_id = (lib.tonumberx)(l, (i + 2) as c_int, &mut id_ok);
+                if id_ok != 0 {
+                    let id = raw_id.round() as i64;
+                    if (1..=jx_role::LADDER_COUNT as i64).contains(&id) {
+                        boards.push(id as usize);
+                    }
+                }
+            }
+            if !boards.is_empty() {
+                ctx.outcome.ladder_boards = boards;
+            }
+        }
     }
-    (lib.pushinteger)(l, i64::from(valid));
-    1
+    0
 });
 
 lua_cb!(cb_msg2player, |ctx, lib, l| {
