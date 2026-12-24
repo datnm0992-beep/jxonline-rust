@@ -19,3 +19,4 @@
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
 | v1 | 2026-12-24 | Own model from `../shi-qiao.py`, no original pixels | approved |
+| v2 | 2026-12-24 | Sharper, to match the post: plain faces, light edges, dark grooves | approved |

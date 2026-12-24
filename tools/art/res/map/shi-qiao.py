@@ -13,7 +13,7 @@ argv = sys.argv[sys.argv.index('--') + 1:]
 OUT[0], WHAT, SAMPLES = Path(argv[0]).resolve() / 'raw', argv[1], int(argv[2]) if len(argv) > 2 else 32
 sys.argv = ['art', 'list']; A = runpy.run_path(str(ART / 'art'), run_name='lib')
 MAT.update(flag=material('flag', .85, .20, .26, .7, moss=.10, crack=.45, dirt=.55), brick=material('brick', .9, .30, .36, .9, moss=.22, streak=.30, dirt=.7), curb=material('curb', .95, .22, .50, .9, moss=.22, crack=.3, dirt=.5),
-           carved=material('carved', .85, .30, .38, .8, moss=.12, streak=.30, dirt=.95), rail=material('rail', .85, .22, .34, .6, streak=.25, dirt=.8))
+           carved=material('carved', .85, .30, .38, .8, moss=.12, streak=.30, dirt=.95), rail=material('rail', .85, .22, .34, .6, streak=.25, dirt=.8), cut=material('cut', .8, .10, .12, .25, streak=.15, dirt=.85))      # cut: plain, for things of a few pixels
 FLAG, BRICK, RING, CURB, DARK = (.196, .202, .236), (.118, .118, .114), (.235, .185, .132), (.100, .094, .082), (.012, .013, .015)
 BROWN, GREY, PALE = (.205, .150, .120), (.130, .138, .124), (.330, .345, .310)
 
@@ -106,7 +106,7 @@ def bridge():
 
 def small(w, h, make, strong, split=None):
     """One small thing and its soft shadow on the road."""
-    g = Batch(); make(g); g.out(); setup(w, h, SAMPLES); crisp = make is post; im = shot(WHAT, w, h, sharp=1. if crisp else .6, grain=.01 if crisp else .035)
+    g = Batch(); make(g); g.out(); setup(w, h, SAMPLES); crisp = make is not tower; im = shot(WHAT, w, h, sharp=1. if crisp else .6, grain=.01 if crisp else .035)
     bpy.ops.mesh.primitive_plane_add(size=5000); p = bpy.context.object; p.is_shadow_catcher = True; sun = [o for o in SC.objects if o.type == 'LIGHT'][0]; sun.data.angle = math.radians(30); s = shot(WHAT + '-shadow', w, h, sharp=0, grain=0)
     ims = [im] if not split else split(im); al = [i[..., 3:] / 255 for i in ims]; sh = [s] if not split else split(s); ims = tone(ims, *((1.05, 1.9) if crisp else (.75, 1.35))); full = []
     X, Y = np.arange(w)[None, :, None], np.arange(h)[:, None, None]; end = np.clip((w - 3 - X) / 24, 0, 1) * np.clip((h - 1 - Y) / 6, 0, 1); end = [end] if not split else split(np.repeat(end, 4, 2))
@@ -117,7 +117,7 @@ def small(w, h, make, strong, split=None):
 
 def post(g):
     """The post is only 14 pixels wide, so each part is one or two pixels: light edges, dark grooves, plain faces without stains."""
-    ORG[:] = [17, 44.3]; MAT['cut'] = material('cut', .8, .10, .12, .25, streak=.15, dirt=.85); brown, grey, pale = map(np.array, ((.240, .165, .130), (.190, .200, .194), (.500, .515, .475)))
+    ORG[:] = [17, 44.3]; brown, grey, pale = map(np.array, ((.240, .165, .130), (.190, .200, .194), (.500, .515, .475)))
     ring = lambda r, z0, z1, col: g.box('cut', (-r, r), (-r, r), (z0, z1), col)
     ring(4.4, 0, 3.2, brown * .75); ring(3.9, 3.2, 4.4, brown * .25); ring(4.1, 4.4, 6.2, pale * .62); ring(2.5, 6, 40, grey * .30)      # the foot, a groove, a light lip, and the dark ground of the panels
     for x in (-1, 1):
@@ -143,29 +143,36 @@ def plate(g, mat, b, z, t, col, solid, step=.45):        # an upright plate with
 
 
 def panel(g):
-    ORG[:] = [9, 53.6]; N = 43
-    for b in (3, 19, 35): g.box('carved', (-2.6, 2.6), (b, b + 5.5), (0, 4.6), np.array(GREY) * .9, .1, .2)
+    """Like the post: light edges, dark grooves under the rails, plain faces."""
+    ORG[:] = [9, 53.6]; N = 43; brown, grey, pale = map(np.array, ((.235, .172, .142), (.245, .240, .212), (.560, .555, .500)))
+    box = lambda a, b, z, col: g.box('cut', (-a, a), b, z, col)
+    for b in (3, 19, 35): box(2.6, (b, b + 5.5), (0, 3.4), grey * 1.1); box(2.8, (b - .2, b + 5.7), (3.2, 4.4), pale * .55)
     def cloud(x, z):                                       # three lobes, wide at the foot
         for c in (9.2, 21.8, 34.4):
             for u, v, r in ((-2.1, -2.0, 2.4), (2.1, -2.0, 2.4), (0, 1.7, 2.4)):
                 if (x - c - u) ** 2 + (z - 16 - v) ** 2 < r * r: return False
         return True
-    plate(g, 'carved', (.6, N - .6), (8, 23), .8, np.array(GREY) * 1.15, cloud)
-    for c in (9.2, 21.8, 34.4):                           # a raised rim around each hole, and a thin line between them
-        t = np.linspace(.0, TAU, 26); r = 4.3 + .6 * np.cos(3 * (t - math.pi / 2)); g.tube('carved', np.stack([np.full(26, 1.2), c + np.cos(t) * r, 16 + np.sin(t) * r], -1), .42, np.array(GREY) * 1.5, 5)
-    for b in (.3, N - 1.7): g.box('rail', (-1.2, 1.2), (b, b + 1.4), (8, 23), np.array(BROWN) * .85, .08, .1)
-    g.box('rail', (-1.7, 1.7), (0, N), (4.4, 8.4), BROWN, 0, .15); g.box('rail', (-1.1, 1.1), (0, N), (22.6, 25), BROWN, 0, .15)
-    for b in (5.4, 14, 22.6, 31.2, 38.6): g.turn('rail', (0, b, 25), [(1.2, 0), (.8, 1.6), (1.2, 4), (.8, 5.6), (1.2, 7)], np.array(GREY) * 1.3, 8)
-    g.box('rail', (-1.4, 1.4), (-.6, N + .6), (31.8, 34.6), np.array(BROWN) * 1.1, 0, .15)
+    plate(g, 'cut', (.6, N - .6), (8, 23), .8, grey, cloud)
+    for c in (9.2, 21.8, 34.4):                           # a raised light rim around each hole
+        t = np.linspace(.0, TAU, 26); r = 4.4 + .6 * np.cos(3 * (t - math.pi / 2)); g.tube('cut', np.stack([np.full(26, 1.2), c + np.cos(t) * r, 16 + np.sin(t) * r], -1), .55, pale, 6)
+    for b in (.2, N - 1.8): box(1.3, (b, b + 1.6), (8, 23), brown)
+    for c in (15.5, 28.1): box(1.1, (c - .5, c + .5), (9.6, 21.6), pale * .5)      # a thin rib between two holes
+    box(.95, (1.8, N - 1.8), (8.2, 9.4), grey * .2); box(.95, (1.8, N - 1.8), (21.5, 22.8), grey * .2)
+    box(1.8, (0, N), (4.4, 8.4), brown * .8); box(1.95, (0, N), (7.3, 8.5), brown * 1.25); box(1.2, (0, N), (22.6, 24), brown * .75); box(1.35, (0, N), (23.8, 25.2), brown * 1.25)
+    for b in (5.4, 14, 22.6, 31.2, 38.6): box(.8, (b - .8, b + .8), (25, 32), pale * .5)
+    box(1.4, (-.6, N + .6), (31.8, 33.2), brown * .7); box(1.6, (-.6, N + .6), (33, 34.8), brown * 1.35)
 
 
 def fence(g):
-    ORG[:] = [6.8, 50]; N = 43
+    ORG[:] = [6.8, 50]; N = 43; brown, grey, pale = map(np.array, ((.250, .170, .135), (.150, .160, .152), (.400, .415, .400)))
+    box = lambda a, b, z, col: g.box('cut', (-a, a), b, z, col)
     def moons(x, z): return not any((x - c) ** 2 + (z - 29) ** 2 < 5.2 ** 2 and z < 29 for c in (8, 21.5, 35))
-    plate(g, 'carved', (0, N), (21.5, 31), .9, np.array(PALE) * .8, moons); g.box('carved', (-1.2, 1.2), (-.4, N + .4), (29.6, 31.6), np.array(PALE) * 1.1, 0, .15)
-    g.box('rail', (-1.6, 1.6), (0, N), (18.6, 21.6), BROWN, 0, .15); g.box('rail', (-1.7, 1.7), (0, N), (0, 3.4), BROWN, 0, .15)
-    for b in (0, N - 3.2): g.box('rail', (-1.7, 1.7), (b, b + 3.2), (0, 19), np.array(BROWN) * 1.05, 0, .1)
-    for k, (p, q) in enumerate((((5, 3), (13, 18.5)), ((13.4, 18.5), (21, 3)), ((21.8, 3), (29.6, 18.5)), ((30, 18.5), (38.4, 3)))): g.tube('rail', [(.2 if k % 2 == 0 else -.6, *p), (.2 if k % 2 == 0 else -.6, *q)], 2.1, np.array(BROWN) * (1.15 if k % 2 == 0 else .6), 6)
+    plate(g, 'cut', (0, N), (21.5, 31), .9, pale * .55, moons); box(1.3, (-.4, N + .4), (29.8, 31.8), pale * 1.15); box(1.0, (0, N), (21.5, 22.4), grey * .25)
+    for c in (8, 21.5, 35): t = np.linspace(math.pi, TAU, 16); g.tube('cut', [(1.0, c + math.cos(x) * 5.4, 29.4 + math.sin(x) * 5.4) for x in t], .5, pale * .95, 6)
+    box(1.6, (0, N), (18.4, 20.4), brown * .75); box(1.75, (0, N), (20.2, 21.6), brown * 1.3); box(1.7, (0, N), (0, 2.2), brown * .75); box(1.85, (0, N), (2, 3.4), brown * 1.25)
+    for b in (0, N - 3.2): box(1.7, (b, b + 3.2), (0, 19), brown); box(1.8, (b + 1.0, b + 2.2), (4.6, 17.4), brown * .45)
+    for k, (p, q) in enumerate((((5, 3), (13, 18.5)), ((13.4, 18.5), (21, 3)), ((21.8, 3), (29.6, 18.5)), ((30, 18.5), (38.4, 3)))):      # the braces: a dark one behind, a light one before it
+        a = .2 if k % 2 == 0 else -.6; g.tube('cut', [(a, *p), (a, *q)], 2.0, brown * (2.1 if k % 2 == 0 else .55), 6)
 
 
 def tower(g):
