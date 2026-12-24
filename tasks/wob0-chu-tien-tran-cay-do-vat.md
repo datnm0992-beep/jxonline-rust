@@ -15,7 +15,7 @@ Sau khi công trình xong, cây và đồ vật nhỏ trong trấn vẫn là hì
 
 ## Thiết kế chung
 
-Epic chưa có task con: người nhận chia thành các task vừa một PR. Các nhóm chính:
+Epic đã chia thành năm task con: `bhsm` (cây tán lớn), `0icl` (liễu, đào, tre), `blag` (sen, lau, cỏ, hoa), `cgce` (tượng, bia, đá) và `hp3w` (hàng rào, nông cụ). Các nhóm chính:
 
 - Cây: `城市/两湖/室外/树木/菩提树1..3`, `城市/江南/室外/树木/柳树/柳树1..3`, `城市/西南/室外/树木/`, `野外/树木/桃树`, `野外/竹子`.
 - Hoa sen `城市/通用/室外/荷花`, lau sậy `野外/芦苇2`, cỏ và hoa.
