@@ -226,6 +226,12 @@ pub(crate) fn extract_timed_bonus_from_attrs(
         add_fire_dmg: get("addfiredamage_v", &mut max_f),
         add_fire_magic: get("addfiremagic_v", &mut max_f),
         fire_enhance_p: get("fireenhance_p", &mut max_f),
+        melee_ret_pct: get("meleedamagereturn_p", &mut max_f),
+        range_ret_pct: get("rangedamagereturn_p", &mut max_f),
+        mana_shield_pct: get("manashield_p", &mut max_f),
+        mana_max_pct: get("manamax_p", &mut max_f),
+        // An aura gives mana on its own beat (`heal_mana`).
+        mana_regen: 0,
     };
     (bonus, max_f)
 }
@@ -615,7 +621,7 @@ pub(crate) fn apply_aura_buff_now(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::combat::NpcGoldTemplateTable;
     use crate::listen::Role;
@@ -623,7 +629,38 @@ mod tests {
     use std::path::Path;
     use std::time::Instant;
 
-    fn make_test_npc(id: u32, world: i32, x: i32, y: i32, hp: i32) -> NpcInstance {
+    #[test]
+    fn aura_and_other_sect_area_85l6_use_configured_cell_range() {
+        let path = std::env::temp_dir().join(format!("jx-85l6-{}", std::process::id()));
+        std::fs::create_dir_all(path.join("settings")).unwrap();
+        let mut skills = String::from("SkillId\tIsAura\tChildSkillId\tAttackRadius\n");
+        for (id, child) in [(86, 901), (89, 901), (92, 901), (282, 901), (332, 902)] {
+            skills.push_str(&format!("{id}\t1\t{child}\t180\n"));
+        }
+        skills.push_str("901\t0\t101\t75\n902\t0\t102\t75\n302\t0\t103\t75\n");
+        std::fs::write(path.join("settings/Skills.txt"), skills).unwrap();
+        std::fs::write(path.join("settings/Missles.txt"), "MissleId\tDmgRange\n101\t10\n102\t14\n103\t4\n").unwrap();
+        let root = jx_data::DataRoot::open(&path).unwrap();
+        let tables = PlayerTables::load(&root);
+        let stats = CharacterStats::new_wood(&tables);
+        for (id, range) in [(86, 10), (89, 10), (92, 10), (282, 10), (332, 14)] {
+            let spec = resolve_aura_spec(&tables, &root, &stats, id, 1).unwrap();
+            assert_eq!(spec.cells, range, "aura {id}");
+            let edge = (range - 1) * SKILL_CELL_SIZE;
+            assert!(in_skill_cells((0, 0), (edge, edge), spec.cells));
+            assert!(!in_skill_cells((0, 0), (edge + SKILL_CELL_SIZE, 0), spec.cells));
+        }
+        let range = tables.skill_def(302).unwrap().aoe_cells();
+        assert_eq!(range, 4);
+        assert!(in_skill_cells((0, 0), (96, 96), range));
+        assert!(!in_skill_cells((0, 0), (128, 0), range));
+        std::fs::remove_file(path.join("settings/Skills.txt")).unwrap();
+        std::fs::remove_file(path.join("settings/Missles.txt")).unwrap();
+        std::fs::remove_dir(path.join("settings")).unwrap();
+        std::fs::remove_dir(path).unwrap();
+    }
+
+    pub(crate) fn make_test_npc(id: u32, world: i32, x: i32, y: i32, hp: i32) -> NpcInstance {
         NpcInstance {
             id,
             world,
@@ -746,6 +783,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn aura_pauses_in_safe_zone_resumes_outside_and_clears_on_death() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");
         let Ok(root) = jx_data::DataRoot::open(path) else { return };

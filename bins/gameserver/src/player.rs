@@ -57,9 +57,38 @@ pub enum SkillElement {
     Fire,
 }
 
+/// Tang Men (Đường Môn), Cui Yan (Thúy Yên), and Wudang (Võ Đang) attack skills and traps up to 9x,
+/// with the skills they trigger. Their missiles follow the `KMissle` rules of `jx_linux_y` exactly.
+pub fn is_tangmen_missile_skill(skill_id: u16) -> bool {
+    matches!(
+        skill_id,
+        45 | 54 | 58 | 102 | 105 | 108 | 111 | 112 | 113 | 162 | 227 | 249 | 301..=304 | 336..=342 | 345..=352 | 365 | 368 | 371 | 382
+    )
+}
+
+/// Skills whose missiles the client draws from `mnew` and `mend` instead of guessing the
+/// flight from `pcast`.
+pub fn is_server_drawn_skill(skill_id: u16) -> bool {
+    matches!(
+        skill_id,
+        45 | 54 | 58 | 162 | 227 | 249 | 301..=304 | 336..=342 | 345..=352 | 365 | 368 | 371 | 382
+    )
+}
+
+/// Tang Men (Đường Môn) skills that open a standing area at the target (`SKILL_MF_AtTarget`).
+pub fn is_target_zone_skill(skill_id: u16) -> bool {
+    matches!(skill_id, 54 | 249 | 302)
+}
+
+/// Tang Men (Đường Môn) traps: missiles that lie on the ground until a monster comes.
+pub fn is_trap_skill(skill_id: u16) -> bool {
+    matches!(skill_id, 303 | 345 | 347 | 349 | 351)
+}
+
 #[derive(Clone, Debug)]
 #[allow(dead_code)]
 pub struct SkillDef {
+    pub id: u16,
     pub req_level: i32,
     pub max_level: i32,
     pub attack_radius: i32,
@@ -80,6 +109,11 @@ pub struct SkillDef {
     pub missle_move_kind: i32,
     pub missle_speed: i32,
     pub missle_life_time: i32,
+    /// `MissleHeight` in `Missles.txt` (`KMissle` keeps it as `<< 10`).
+    pub missle_height: i32,
+    /// `Zspeed` in `Missles.txt` (1/1024 px per frame).
+    pub missle_z_speed: i32,
+    pub missle_z_acc: i32,
     pub msls_generate: i32,
     pub msls_generate_data: i32,
     pub wait_time: i32,
@@ -181,8 +215,14 @@ pub struct EvaluatedSkillDamage {
     pub series: i32,
     /// `seriesdamage_p` from skill Lua script (five-element counter resistance reduction).
     pub series_damage_p: i32,
-    /// Equipment `72`/`147` (`magic_stun*_p`) snapshotted at cast time.
+    /// Stun chance: skill `stun_p` plus equipment `72`/`147`. `stun_frames` is the time.
     pub stun_pct: i32,
+    /// Skill `attackrating_p`: percent of the base attack rating, for this skill only.
+    pub ar_pct: i32,
+    /// `lightingenhance_p` of the passive skills. Equipment `163` is added at cast time.
+    pub light_enh: i32,
+    /// Distance from the rolled lightning damage of the skill to its maximum.
+    pub light_gap: i32,
     /// Equipment `69`/`145` (`magic_knockback*_p`) snapshotted at cast time.
     pub knockback_pct: i32,
     /// Equipment `152` (`magic_fatallystrikeenhance_p`) snapshotted at cast time.
@@ -234,6 +274,26 @@ pub fn cold_time_from_add_cold_damage_v(v: i32) -> u64 {
     } else {
         ((v / 10) * 4 + 10).min(54) as u64
     }
+}
+
+/// `KMissle::GetNpcSearcher` (`0x0808bb00`) + `KRegionSearcher::GetNextNpcRound` (`0x0810a4c0`):
+/// Matches `KNpcAttribModify::AddPhysicsDamageP` (`0x080b18a0`):
+/// checks `abs(param3)` against the equipped weapon code (`-1` unarmed, `detail * 100 + particular`).
+pub fn weapon_matches_add_physics_damage_p(param3: i32, equipped_weapon_code: i32) -> bool {
+    let v = param3.unsigned_abs() as i32;
+    match v {
+        0..=5 | 10 => equipped_weapon_code == v,
+        6 => true,
+        7 => equipped_weapon_code >= 100,
+        8 => (0..=99).contains(&equipped_weapon_code),
+        9 => equipped_weapon_code == -1 || equipped_weapon_code == 10,
+        _ => true,
+    }
+}
+
+/// circle radius is `nRange` cells (`dx*dx + dy*dy <= nRange*nRange`), where 1 cell = 32 scene px.
+pub fn cell_range_to_scene_px(range_cells: i32) -> f64 {
+    range_cells.max(0) as f64 * 32.0
 }
 
 impl SkillDef {
@@ -440,6 +500,15 @@ impl SkillDef {
                 out.missle_speed = v1;
             }
         }
+        if let Some(&(v1, _, _)) = attrs.get("missle_lifetime_v") {
+            if v1 > 0 {
+                out.missle_life_time = v1;
+            }
+        }
+        if let Some(&(v1, _, v3)) = attrs.get("skill_startevent") {
+            out.start_event = v1 > 0;
+            out.start_skill_id = v3.max(0) as u16;
+        }
         if let Some(&(v1, _, _)) = attrs.get("skill_attackradius") {
             if v1 > 0 {
                 out.attack_radius = v1;
@@ -456,8 +525,16 @@ impl SkillDef {
                 out.collide_skill_id = v3 as u16;
             }
         }
-        if let Some(&(v1, _, v3)) = attrs.get("skill_flyevent") {
+        if let Some(&(life, _, _)) = attrs.get("missle_lifetime_v") {
+            if life > 0 && is_tangmen_missile_skill(self.id) {
+                out.missle_life_time = life;
+            }
+        }
+        if let Some(&(v1, v2, v3)) = attrs.get("skill_flyevent") {
             out.fly_event = v1 != 0;
+            if v2 > 0 && is_tangmen_missile_skill(self.id) {
+                out.fly_event_time = v2;
+            }
             if v3 > 0 {
                 out.fly_skill_id = v3 as u16;
             }
@@ -627,6 +704,37 @@ impl SkillDef {
         energy: i32,
         seed: u64,
     ) -> EvaluatedSkillDamage {
+        Self::evaluate_skill_damage_with_passives_and_weapon(
+            root,
+            tables,
+            learned_skills,
+            sdef,
+            skill_id,
+            base_dmg,
+            skill_lv,
+            energy,
+            None,
+            seed,
+        )
+    }
+
+    /// Evaluates skill damage with Energy and the caster's equipped weapon code (`-1` unarmed),
+    /// filtering passive `addphysicsdamage_p` lines by param 3 per `AddPhysicsDamageP` (`0x080b18a0`)
+    /// while keeping weapon-independent passive attributes (e.g. `attackratingenhance_p`,
+    /// `deadlystrikeenhance_p`) active for all weapons per `CastPassivitySkill` (`0x08100ab0`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn evaluate_skill_damage_with_passives_and_weapon(
+        root: &DataRoot,
+        tables: Option<&PlayerTables>,
+        learned_skills: &[PlayerSkill],
+        sdef: Option<&SkillDef>,
+        skill_id: u16,
+        base_dmg: i32,
+        skill_lv: i32,
+        energy: i32,
+        weapon_code: Option<i32>,
+        seed: u64,
+    ) -> EvaluatedSkillDamage {
         let lv = skill_lv.max(1);
         if CharacterStats::is_basic_attack(skill_id) {
             return EvaluatedSkillDamage {
@@ -665,6 +773,7 @@ impl SkillDef {
         }
 
         let mut attrs = eval_skill_script_attribs(root, &d.lvl_set_script, &d.lvl_settings, lv);
+        let ar_pct = attrs.get("attackrating_p").map(|(v1, _, _)| *v1).unwrap_or(0);
         let has_skill_cold = attrs.get("colddamage_v").is_some_and(|(v1, _, _)| *v1 > 0);
         let mut passive_add_cold_time = 0u64;
 
@@ -686,6 +795,11 @@ impl SkillDef {
                         passive_add_cold_time = passive_add_cold_time.max(cold_time_from_add_cold_damage_v(cv));
                     }
                     for (k, (pv1, pv2, pv3)) in pattrs {
+                        if k == "addphysicsdamage_p"
+                            && weapon_code.is_some_and(|wc| !weapon_matches_add_physics_damage_p(pv3, wc))
+                        {
+                            continue;
+                        }
                         let entry = attrs.entry(k).or_insert((0, 0, 0));
                         entry.0 += pv1;
                         if pv2 > 0 && entry.1 == 0 {
@@ -717,6 +831,7 @@ impl SkillDef {
         let mut weapon_enh_phys = 0i32;
         let mut elem_dmg = 0i32;
         let mut passive_elem_dmg = 0i32;
+        let mut light_gap = 0i32;
 
         if is_outer {
             let enh_pct = attrs
@@ -742,7 +857,9 @@ impl SkillDef {
             if let Some(&t) = attrs.get("physicsdamage_v") {
                 elem_dmg += Self::roll_triple(t, seed ^ 0x2201);
             }
-            if let Some(&t) = attrs.get("addphysicsmagic_v") {
+            // `KNpc::CalcPhysicsAttribDamage` (`0x080925f0`): only for a skill with physical damage.
+            let has_phys = attrs.get("physicsdamage_v").is_some_and(|(v1, _, _)| *v1 > 0);
+            if let Some(&t) = attrs.get("addphysicsmagic_v").filter(|_| has_phys) {
                 passive_elem_dmg += Self::roll_triple(t, seed ^ 0x2202);
             }
             if let Some(&(pct, _, _)) = attrs.get("magicdamage_p") {
@@ -757,7 +874,11 @@ impl SkillDef {
             ("magicdamage_v", 0x330A),
         ] {
             if let Some(&t) = attrs.get(key) {
-                elem_dmg += Self::roll_triple(t, seed ^ salt);
+                let rolled = Self::roll_triple(t, seed ^ salt);
+                elem_dmg += rolled;
+                if key == "lightingdamage_v" {
+                    light_gap = (t.2 - rolled).max(0);
+                }
             }
         }
         // Mirrors `KNpc::CalcColdAttribDamage` (`0x08092810`) and `KNpc::CalcFireAttribDamage` (`0x08092c10`):
@@ -783,7 +904,9 @@ impl SkillDef {
                     passive_elem_dmg += Self::roll_triple(t, seed ^ salt);
                 }
             }
-            for key in ["colddamage_v", "firedamage_v"] {
+            // `CalcColdAttribDamage` (`0x08092810`), `CalcFireAttribDamage` (`0x08092c10`),
+            // and `CalcLightAttribDamage` (`0x08092960`) all add Energy for inner skills.
+            for key in ["colddamage_v", "firedamage_v", "lightingdamage_v"] {
                 if attrs.get(key).is_some_and(|(v1, _, _)| *v1 > 0) {
                     passive_elem_dmg += energy.max(0);
                 }
@@ -880,6 +1003,7 @@ impl SkillDef {
             if elem_dmg > 0 {
                 elem_dmg = (elem_dmg * mult / 100).max(1);
             }
+            light_gap = light_gap * mult / 100;
             if poison_dmg > 0 {
                 poison_dmg = (poison_dmg * mult / 100).max(1);
             }
@@ -900,6 +1024,10 @@ impl SkillDef {
             poison_interval,
             slow_frames,
             stun_frames,
+            stun_pct: attrs.get("stun_p").map(|(v1, _, _)| *v1).unwrap_or(0),
+            ar_pct,
+            light_enh: attrs.get("lightingenhance_p").map(|(v1, _, _)| *v1).unwrap_or(0),
+            light_gap,
             is_outer,
             has_skill_cold,
             cold_enh,
@@ -1059,7 +1187,7 @@ impl PlayerTables {
 
         let mut skills = HashMap::new();
         let mut skill_by_name = HashMap::new();
-        let mut missle_meta: HashMap<i32, (i32, i32, u32, bool, bool, bool, bool, i32, i32, i32)> =
+        let mut missle_meta: HashMap<i32, (i32, i32, u32, bool, bool, bool, bool, i32, i32, i32, i32, i32, i32)> =
             HashMap::new();
         if let Ok(txt) = root.read_text(r"\settings\Missles.txt") {
             let tab = TabFile::parse(&txt);
@@ -1078,6 +1206,9 @@ impl PlayerTables {
                 let move_kind = tab.get_int(row, "MoveKind", 0);
                 let speed = tab.get_int(row, "Speed", 0).max(0);
                 let life_time = tab.get_int(row, "LifeTime", 0).max(0);
+                let height = tab.get_int(row, "MissleHeight", 0);
+                let z_speed = tab.get_int(row, "Zspeed", 0);
+                let z_acc = tab.get_int(row, "Zacc", 0);
                 missle_meta.insert(
                     mid,
                     (
@@ -1091,6 +1222,9 @@ impl PlayerTables {
                         move_kind,
                         speed,
                         life_time,
+                        height,
+                        z_speed,
+                        z_acc,
                     ),
                 );
             }
@@ -1144,10 +1278,13 @@ impl PlayerTables {
                     missle_move_kind,
                     missle_speed,
                     missle_life_time,
+                    missle_height,
+                    missle_z_speed,
+                    missle_z_acc,
                 ) = missle_meta
                     .get(&child_skill_id)
                     .copied()
-                    .unwrap_or((1, 1, 0, false, true, false, false, 0, 0, 0));
+                    .unwrap_or((1, 1, 0, false, true, false, false, 0, 0, 0, 0, 0, 0));
                 let is_physical = tab.get_int(row, "IsPhysical", 0) != 0;
                 let is_melee = tab.get_int(row, "IsMelee", 0) != 0;
                 let is_use_ar = tab.get_int(row, "IsUseAR", 0) != 0;
@@ -1178,6 +1315,7 @@ impl PlayerTables {
                 skills.insert(
                     sid,
                     SkillDef {
+                        id: sid,
                         req_level,
                         max_level,
                         attack_radius,
@@ -1198,6 +1336,9 @@ impl PlayerTables {
                         missle_move_kind,
                         missle_speed,
                         missle_life_time,
+                        missle_height,
+                        missle_z_speed,
+                        missle_z_acc,
                         msls_generate,
                         msls_generate_data,
                         wait_time,
@@ -1363,13 +1504,13 @@ pub fn sect_skill_list(faction: &str) -> &'static [u16] {
         "五毒教" | "wudu" | "ngudoc" => &[
             63, 65, 62, 60, 67, 70, 66, 68, 384, 64, 69, 356, 73, 72, 71, 75, 74, 353, 355, 390, 711, 210,
         ],
-        // Nga Mi (19 skills: 10x–120x + Khinh Công)
+        // Nga Mi (18 skills: 10x–90x + Khinh Công)
         "峨嵋派" | "emei" | "ngami" => &[
-            85, 80, 77, 79, 93, 385, 82, 89, 86, 92, 88, 252, 91, 282, 328, 380, 332, 712, 210,
+            85, 80, 77, 79, 93, 385, 82, 89, 86, 92, 88, 252, 91, 282, 328, 380, 332, 210,
         ],
-        // Thúy Yên (16 skills: 10x–120x + Khinh Công)
+        // Thúy Yên (15 skills: 10x-90x + Khinh Công)
         "翠烟门" | "cuiyan" | "thuyyen" => &[
-            99, 102, 95, 97, 269, 105, 113, 100, 109, 108, 114, 111, 336, 337, 713, 210,
+            99, 102, 95, 97, 269, 105, 113, 100, 109, 108, 114, 111, 336, 337, 210,
         ],
         // Cái Bang (16 skills: 10x–120x + Khinh Công)
         "丐帮" | "gaibang" | "caibang" => &[
@@ -1379,9 +1520,9 @@ pub fn sect_skill_list(faction: &str) -> &'static [u16] {
         "天忍教" | "tianren" | "thiennhan" => &[
             135, 145, 132, 131, 136, 137, 141, 138, 140, 364, 143, 142, 150, 148, 361, 362, 391, 210,
         ],
-        // Võ Đang (16 skills: 10x–120x + Khinh Công)
+        // Võ Đang (15 skills: 10x-90x + Khinh Công)
         "武当派" | "wudang" | "vodang" => &[
-            153, 155, 152, 151, 159, 164, 158, 160, 157, 165, 166, 267, 365, 368, 716, 210,
+            153, 155, 152, 151, 159, 164, 158, 160, 157, 165, 166, 267, 365, 368, 210,
         ],
         // Côn Lôn (23 skills: 10x–120x + Khinh Công)
         "昆仑派" | "kunlun" | "conlon" => &[
@@ -1529,6 +1670,15 @@ pub struct AuraStateBonus {
     pub add_fire_dmg: i32,
     pub add_fire_magic: i32,
     pub fire_enhance_p: i32,
+    /// `meleedamagereturn_p` / `rangedamagereturn_p` (e.g. 100 Hộ Thể Hàn Băng).
+    pub melee_ret_pct: i32,
+    pub range_ret_pct: i32,
+    /// `manashield_p` (e.g. 157 Tọa Vọng Vô Ngã).
+    pub mana_shield_pct: i32,
+    /// `manamax_p` (e.g. 166 Thái Cực Thần Công).
+    pub mana_max_pct: i32,
+    /// `manareplenish_v` (from passive skills only; auras tick `heal_mana` on their own).
+    pub mana_regen: i32,
 }
 
 /// `KPlayer::m_sPortalPos` lifetime in frames (`0x708` = 1800 frames = 100s @ 18 FPS in `jx_linux_y`).
@@ -1612,6 +1762,11 @@ pub struct CharacterStats {
     pub skill_states: Vec<SkillStateEntry>,
     /// Runtime stat bonuses evaluated from skill Lua scripts (e.g. `emei.lua`), keyed by `skill_id`.
     pub aura_bonuses: Vec<(u16, AuraStateBonus)>,
+    /// Permanent states of the learned passive skills: (skill, level, bonus).
+    /// Not saved: see [`Self::refresh_passives`].
+    pub passive_bonuses: Vec<(u16, i32, AuraStateBonus)>,
+    /// Timed life recovery from healing missiles (269 Băng Tâm Trái Ảnh).
+    pub(crate) life_replenish: crate::replenish::LifeReplenish,
     /// True while Town Portal (`Thổ Địa Phù`) is disabled (e.g. inside Đảo Tẩy Tủy `242..=248`).
     pub disabled_use_town_p: bool,
     /// Active player `KTimerTaskFun` id (0 = none).
@@ -1815,6 +1970,8 @@ impl CharacterStats {
             stamina_potion: PotionState::default(),
             skill_states: Vec::new(),
             aura_bonuses: Vec::new(),
+            passive_bonuses: Vec::new(),
+            life_replenish: Default::default(),
             disabled_use_town_p: false,
             timer_task_id: 0,
             timer_rest_frames: 0,
@@ -1950,6 +2107,8 @@ impl CharacterStats {
         (learned + bonus).clamp(1, 63)
     }
 
+    /// Skills contributing to damage and auras with the current equipment.
+    /// Weapon changes must not modify the character's learned skills.
     pub fn skills_with_equip_bonus(&self, tables: &PlayerTables) -> Vec<PlayerSkill> {
         self.skills
             .iter()
@@ -2164,7 +2323,7 @@ impl CharacterStats {
                 }
             }
         }
-        for &(_, ab) in &self.aura_bonuses {
+        for ab in self.state_bonuses() {
             b.hit_recover += ab.hit_recover;
             b.freeze_reduce += ab.freeze_reduce;
             b.poison_reduce += ab.poison_reduce;
@@ -2180,6 +2339,11 @@ impl CharacterStats {
             b.cast_speed += ab.cast_speed;
             b.fire_dmg += ab.add_fire_dmg;
             b.in_fire_dmg += ab.add_fire_magic;
+            b.melee_ret_pct += ab.melee_ret_pct;
+            b.range_ret_pct += ab.range_ret_pct;
+            b.mana_shield_pct += ab.mana_shield_pct;
+            b.mp_pct += ab.mana_max_pct;
+            b.mp_regen += ab.mana_regen;
         }
         b
     }
@@ -2238,6 +2402,12 @@ impl CharacterStats {
             eb.fire_enhance + self.aura_bonuses.iter().map(|(_, ab)| ab.fire_enhance_p).sum::<i32>();
         let eq_cold_enh: i32 = eb.cold_enhance.max(0);
         let total_cold_enh: i32 = (eq_cold_enh + eval.cold_enh).max(0);
+        // `KNpc::CalcLightAttribDamage` (`0x08092960`): `min += (max - min) * enhance / 100`.
+        // For a value that is already rolled, this closes the same part of its distance to the maximum.
+        let light_enh = eval.light_enh + eb.light_enhance;
+        if light_enh > 0 && eval.elem == Some(SkillElement::Light) {
+            eval.elem_dmg += (eval.light_gap as i64 * light_enh as i64 / 100) as i32;
+        }
         if !eval.is_outer {
             // Inner (nội công) skills: only the matching-element inner line adds to the skill's
             // own elemental damage (attrs 168..172: Kim=physics, Thủy=cold, Hỏa=fire, Thổ=light, Mộc=poison).
@@ -2343,7 +2513,13 @@ impl CharacterStats {
     }
 
     pub fn attack_rating(&self) -> i32 {
-        let eb = self.compute_equip_bonuses();
+        self.attack_rating_with(0)
+    }
+
+    /// Attack rating of one skill: `KNpc::AppendSkillEffect` (`0x08092d30`) adds its `attackrating_p`.
+    pub fn attack_rating_with(&self, skill_pct: i32) -> i32 {
+        let mut eb = self.compute_equip_bonuses();
+        eb.ar_pct += skill_pct;
         let eff_dex = self.dexterity + eb.dex_b;
         let base = (eff_dex * 4 - 28).max(0) + eb.ar;
         if eb.ar_pct != 0 {
@@ -2391,6 +2567,51 @@ impl CharacterStats {
             level,
             remaining_frames: frames,
         });
+        true
+    }
+
+    /// Bonuses of the timed states and of the passive skills.
+    fn state_bonuses(&self) -> impl Iterator<Item = &AuraStateBonus> {
+        self.aura_bonuses.iter().map(|(_, b)| b).chain(self.passive_bonuses.iter().map(|(_, _, b)| b))
+    }
+
+    /// `KSkill::CastPassivitySkill` (`0x08100ab0`): a learned passive skill is a state without an end.
+    /// Reads the scripts only when a passive skill or its level changed. Returns `true` for a change.
+    pub fn refresh_passives<R>(&mut self, tables: &PlayerTables, root: impl FnOnce() -> R) -> bool
+    where
+        R: std::ops::Deref<Target = DataRoot>,
+    {
+        let now: Vec<(u16, i32)> = self
+            .skills
+            .iter()
+            .filter(|s| s.level > 0 && tables.skill_def(s.id).is_some_and(|d| d.is_passive()))
+            .map(|s| (s.id, self.effective_skill_level(s.id, tables)))
+            .collect();
+        if now.iter().copied().eq(self.passive_bonuses.iter().map(|&(id, lv, _)| (id, lv))) {
+            return false;
+        }
+        let root = root();
+        self.passive_bonuses = now
+            .into_iter()
+            .map(|(id, lv)| {
+                let attrs = tables
+                    .skill_def(id)
+                    .map(|d| eval_skill_script_attribs(&root, &d.lvl_set_script, &d.lvl_settings, lv))
+                    .unwrap_or_default();
+                let (bonus, _) = crate::aura::extract_timed_bonus_from_attrs(&attrs);
+                // `evaluate_skill_damage_with_passives_and_energy` already adds the damage lines.
+                let bonus = AuraStateBonus {
+                    add_fire_dmg: 0,
+                    add_fire_magic: 0,
+                    fire_enhance_p: 0,
+                    mana_regen: attrs.get("manareplenish_v").map_or(0, |v| v.0),
+                    ..bonus
+                };
+                (id, lv, bonus)
+            })
+            .collect();
+        drop(root);
+        self.recalc_equip_bonuses(tables);
         true
     }
 
@@ -2473,7 +2694,7 @@ impl CharacterStats {
         let eb = self.compute_equip_bonuses();
         let mut aura_life_max_pct = 0i32;
         let mut aura_speed_pct = 0i32;
-        for &(_, ab) in &self.aura_bonuses {
+        for ab in self.state_bonuses() {
             aura_speed_pct += ab.speed_pct;
             aura_life_max_pct += ab.life_max_pct;
         }
@@ -3405,7 +3626,21 @@ impl CharacterStats {
         for (idx, item) in self.bag.iter().enumerate() {
             out.push_str(&format!("bag {idx} {}\n", item.protocol_fields(0)));
         }
+        out.push_str(&self.skill_bonus_line());
         out.push_str("inv_end\n");
+        out
+    }
+
+    /// Skill levels of the worn equipment, for the skill popup of the client:
+    /// `skill_bonus <all> <Kim> <Mộc> <Thủy> <Hỏa> <Thổ> [<skill>:<levels>]...`
+    pub fn skill_bonus_line(&self) -> String {
+        let eb = self.compute_equip_bonuses();
+        let [metal, wood, water, fire, earth] = eb.series_skill;
+        let mut out = format!("skill_bonus {} {metal} {wood} {water} {fire} {earth}", eb.all_skill);
+        for (id, levels) in &eb.specific_skills {
+            out.push_str(&format!(" {id}:{levels}"));
+        }
+        out.push('\n');
         out
     }
 
@@ -3866,6 +4101,16 @@ mod tests {
     }
 
     #[test]
+    fn emei_skill_list_stops_at_shxt_90_vuwa() {
+        let expected = [
+            85, 80, 77, 79, 93, 385, 82, 89, 86, 92, 88, 252, 91, 282, 328, 380, 332, 210,
+        ];
+        for faction in ["峨嵋派", "emei", "ngami"] {
+            assert_eq!(sect_skill_list(faction), expected, "{faction}");
+        }
+    }
+
+    #[test]
     fn tianren_skill_list_stops_at_shxt_90_u33b() {
         let expected = [
             135, 145, 132, 131, 136, 137, 141, 138, 140, 364, 143, 142, 150, 148,
@@ -3877,6 +4122,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn leadership_table_matches_level_lead_exp() {
         let Some(tables) = load_tables() else { return };
         assert_eq!(tables.lead_member_count(1), 3);
@@ -3894,6 +4140,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn add_lead_exp_levels_up_like_kplayer_add_lead_exp() {
         let Some(tables) = load_tables() else { return };
         let mut stats = CharacterStats::new_wood(&tables);
@@ -3920,6 +4167,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn wood_starter_stats_match_original_tables() {
         let Some(tables) = load_tables() else { return };
         assert_eq!(tables.walk_speed, 5);
@@ -3948,6 +4196,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn level_up_and_stat_allocation_follow_wood_formulas() {
         let Some(tables) = load_tables() else { return };
         let mut stats = CharacterStats::new_wood(&tables);
@@ -3994,6 +4243,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn set_level_up_gives_what_the_levels_give() {
         let Some(tables) = load_tables() else { return };
         let mut by_exp = CharacterStats::new_wood(&tables);
@@ -4015,6 +4265,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn set_level_down_and_up_again_leaves_no_extra_points() {
         let Some(tables) = load_tables() else { return };
         let mut stats = CharacterStats::new_wood(&tables);
@@ -4041,6 +4292,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn set_level_down_keeps_spent_attributes_when_free_points_are_enough() {
         let Some(tables) = load_tables() else { return };
         let mut stats = CharacterStats::new_wood(&tables);
@@ -4051,6 +4303,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn set_level_down_keeps_bonus_stats_and_limits_the_points_of_free_skills() {
         let Some(tables) = load_tables() else { return };
         let mut stats = CharacterStats::new_wood(&tables);
@@ -4069,6 +4322,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn stamina_drains_on_run_and_forces_walk_at_zero() {
         let Some(tables) = load_tables() else { return };
         let mut stats = CharacterStats::new_wood(&tables);
@@ -4120,6 +4374,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn equip_and_unequip_applies_and_reverts_stats() {
         use crate::item::MagicLine;
 
@@ -4160,6 +4415,7 @@ mod tests {
             grid_y: 0,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -4197,6 +4453,7 @@ mod tests {
             grid_y: 0,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -4227,6 +4484,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn five_elements_hidden_lines_activate_and_deactivate_accurately() {
         use crate::item::MagicLine;
 
@@ -4268,6 +4526,7 @@ mod tests {
             grid_y: 0,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -4311,6 +4570,7 @@ mod tests {
             grid_y: 0,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -4349,6 +4609,7 @@ mod tests {
             grid_y: 0,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -4386,6 +4647,7 @@ mod tests {
             grid_y: 0,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -4419,6 +4681,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn male_character_cannot_equip_female_only_item() {
         let Some(tables) = load_tables() else { return };
         let mut stats = CharacterStats::new_wood(&tables);
@@ -4454,6 +4717,7 @@ mod tests {
             grid_y: 0,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -4491,6 +4755,7 @@ mod tests {
             grid_y: 0,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -4508,6 +4773,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn equipment_durability_abrades_and_broken_gear_loses_bonuses() {
         use crate::item::MagicLine;
 
@@ -4546,6 +4812,7 @@ mod tests {
             grid_y: 0,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -4575,6 +4842,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn npc_death_punish_matches_original_minhphung_formula() {
         let Some(tables) = load_tables() else { return };
         let mut stats = CharacterStats::new_wood(&tables);
@@ -4600,6 +4868,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn potion_hot_and_stacking_merge_match_original_minhphung_formula() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");
         let Ok(root) = DataRoot::open(path) else { return };
@@ -4669,6 +4938,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn ranged_weapon_scales_with_dexterity_and_energy_gear_scales_mana() {
         use crate::item::MagicLine;
 
@@ -4709,6 +4979,7 @@ mod tests {
             grid_y: 0,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -4742,6 +5013,7 @@ mod tests {
 
     /// `KNpc::CalcColdAttribDamage` (`0x08092810`): inner cold skills add Energy after the synergy percent.
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn inner_cold_skills_add_energy_after_synergy() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");
         if !path.exists() {
@@ -4785,6 +5057,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn split_skill_damage_distinguishes_inner_and_outer_skills() {
         let root = DataRoot::open(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server"))
             .expect("open server DataRoot");
@@ -4907,6 +5180,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn missles_txt_aoe_matches_wudu_dusha_vs_u_minh_and_chu_cap() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");
         let Ok(root) = DataRoot::open(path) else { return };
@@ -4930,6 +5204,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn non_equip_items_cannot_be_equipped_into_weapon_or_any_slot() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");
         let Ok(root) = DataRoot::open(path) else { return };
@@ -4964,6 +5239,7 @@ mod tests {
             grid_y: u8::MAX,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -5005,6 +5281,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn attack_and_cast_speed_follow_base_value_and_equip_attrs() {
         let root = DataRoot::open("../../data/server").unwrap();
         let tables = PlayerTables::load(&root);
@@ -5050,6 +5327,7 @@ mod tests {
             height: 3,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -5074,6 +5352,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn projectile_flight_frames_delays_ranged_but_not_melee_or_stationary() {
         let root = DataRoot::open("../../data/server").unwrap();
         let tables = PlayerTables::load(&root);
@@ -5097,6 +5376,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn skill_states_follow_knpc_set_state_skill_effect_no_stacking_and_bonuses() {
         let root = DataRoot::open("../../data/server").unwrap();
         let tables = PlayerTables::load(&root);
@@ -5145,6 +5425,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn magic_150_adds_flat_defense_and_114_adds_all_five_resists() {
         let root = DataRoot::open("../../data/server").unwrap();
         let tables = PlayerTables::load(&root);
@@ -5176,6 +5457,7 @@ mod tests {
             height: 3,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -5198,6 +5480,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn magic_122_125_are_split_elemental_channels_snapshotted_only_for_outer_skills() {
         let root = DataRoot::open("../../data/server").unwrap();
         let tables = PlayerTables::load(&root);
@@ -5229,6 +5512,7 @@ mod tests {
             height: 3,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -5262,6 +5546,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn magic_168_172_add_only_to_matching_element_inner_skills() {
         let root = DataRoot::open("../../data/server").unwrap();
         let tables = PlayerTables::load(&root);
@@ -5294,6 +5579,7 @@ mod tests {
             height: 3,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -5322,6 +5608,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn status_time_reduction_and_hit_recover_follow_knpc_formulas() {
         let root = DataRoot::open("../../data/server").unwrap();
         let tables = PlayerTables::load(&root);
@@ -5356,6 +5643,7 @@ mod tests {
             height: 3,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -5375,6 +5663,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn phase4_bonuses_parse_and_poison_enhance_shortens_interval() {
         let root = DataRoot::open("../../data/server").unwrap();
         let tables = PlayerTables::load(&root);
@@ -5407,6 +5696,7 @@ mod tests {
             height: 3,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -5439,6 +5729,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn phase4_deadly_skill_bonus_and_steal_helpers() {
         let root = DataRoot::open("../../data/server").unwrap();
         let tables = PlayerTables::load(&root);
@@ -5471,6 +5762,7 @@ mod tests {
             height: 3,
             grid_tab: 0,
             gold_id: 0,
+            ma_levels: [0; 6],
             gold_set_id: 0,
             gold_set_total: 0,
             magic_level_sum: 0,
@@ -5484,6 +5776,8 @@ mod tests {
         });
         let eb = stats.compute_equip_bonuses();
         assert_eq!((eb.range_ret, eb.all_skill, eb.series_skill[1], eb.deadly_strike), (4, 2, 1, 25));
+        // The client shows these levels in the skill popup.
+        assert!(stats.inv_lines().ends_with("\nskill_bonus 2 0 1 0 0 0\ninv_end\n"), "{}", stats.inv_lines());
 
         stats.learn_magic(45, 5); // Tích Lịch đơn, hệ Mộc
         let metal_id = tables
@@ -5516,6 +5810,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn gold_equip_reqs_base_167_param3_skill_and_full_set_activation() {
         let root = DataRoot::open(
             std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/server"),
@@ -5614,6 +5909,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn skill_def_loads_kmissle_fields_and_generate_styles() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");
         let Ok(root) = DataRoot::open(path) else { return };
@@ -5667,6 +5963,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn active_skills_do_not_grant_hardcoded_bonuses_in_compute_equip_bonuses() {
         let Some(tables) = load_tables() else { return };
         let mut st = CharacterStats::new_wood(&tables);
@@ -5683,6 +5980,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn new_magic_attrib_codes_parse_and_apply() {
         let Some(tables) = load_tables() else { return };
         let mut st = CharacterStats::new_wood(&tables);
@@ -5724,6 +6022,7 @@ mod tests {
             grid_y: 0,
             grid_tab: 0,
             gold_id: uid as u16,
+            ma_levels: [0; 6],
             gold_set_id: 1,
             gold_set_total: 1,
             magic_times: Vec::new(),
@@ -5789,6 +6088,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn issue96_elemental_armor_and_enhance_snapshot() {
         let Some(tables) = load_tables() else { return };
         let mut st = CharacterStats::new_wood(&tables);
@@ -5828,6 +6128,7 @@ mod tests {
                 defense: 0,
                 attack_rating_pct: 0,
                 gold_id: 0,
+                ma_levels: [0; 6],
                 gold_set_id: 0,
                 gold_set_total: 0,
                 magic_level_sum: 0,
@@ -5910,6 +6211,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn cold_slow_duration_matches_jx_linux_y_7hc7() {
         assert_eq!(cold_time_from_add_cold_damage_v(0), 0);
         assert_eq!(cold_time_from_add_cold_damage_v(1), 10);
@@ -5958,6 +6260,33 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
+    fn cell_range_to_scene_px_matches_get_next_npc_round_oqhc() {
+        // KMissle::GetNpcSearcher (0x0808bb00) + KRegionSearcher::GetNextNpcRound (0x0810a4c0):
+        // full `nRange` cells at 32 px/cell, no `/ 2`.
+        assert_eq!(cell_range_to_scene_px(0), 0.0);
+        assert_eq!(cell_range_to_scene_px(1), 32.0);
+        assert_eq!(cell_range_to_scene_px(2), 64.0);
+        assert_eq!(cell_range_to_scene_px(3), 96.0);
+        assert_eq!(cell_range_to_scene_px(4), 128.0);
+
+        let Ok(root) = DataRoot::open("../../data/server") else {
+            return;
+        };
+        let tables = PlayerTables::load(&root);
+        if let Some(s82) = tables.skill_def(82) {
+            assert_eq!(s82.aoe_cells(), s82.missle_dmg_range);
+        }
+        if let Some(s91) = tables.skill_def(91) {
+            assert_eq!(s91.aoe_cells(), s91.missle_dmg_range);
+        }
+        if let Some(s380) = tables.skill_def(380) {
+            assert_eq!(s380.aoe_cells(), s380.missle_dmg_range);
+        }
+    }
+
+    #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn missle_lifecycle_events_match_jx_linux_y_woee() {
         // KSkill::OnMissleEvent (0x081057e0): Start returns None; Fly/Collide/Vanish check flag + id + 1..64 level.
         let Ok(root) = DataRoot::open("../../data/server") else {
@@ -5996,5 +6325,30 @@ mod tests {
         assert_eq!(s.event_skill_for(MissleEventKind::Fly, 10), None);
         assert_eq!(s.event_skill_for(MissleEventKind::Collide, 10), None);
         assert_eq!(s.event_skill_for(MissleEventKind::Vanish, 10), None);
+    }
+
+    #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
+    fn addphysicsmagic_v_requires_physical_damage_and_z_speed_loads_m9vk() {
+        let root = DataRoot::open(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server"))
+            .expect("open server DataRoot");
+        let tables = PlayerTables::load(&root);
+
+        // Thúy Yên 114 (Băng Cốt Tuyết Tâm) has cold damage only (no physicsdamage_v),
+        // so `addphysicsmagic_v` must NOT be added (`KNpc::CalcPhysicsAttribDamage`, 0x080925f0).
+        let mut s114 = tables.skill_def(114).expect("skill 114").clone();
+        s114.lvl_settings.retain(|(k, _)| !k.eq_ignore_ascii_case("physicsdamage_v"));
+        let base_ev = SkillDef::evaluate_skill_damage(&root, Some(&s114), 114, 100, 20, 42);
+        s114.lvl_settings.push(("addphysicsmagic_v".to_string(), "".to_string()));
+        let ev_no_phys = SkillDef::evaluate_skill_damage(&root, Some(&s114), 114, 100, 20, 42);
+        assert_eq!(ev_no_phys.elem_dmg, base_ev.elem_dmg);
+
+        // Sky-drop / arc missile skills must load exact Zspeed from Missles.txt.
+        let s105 = tables.skill_def(105).expect("skill 105");
+        let s362 = tables.skill_def(362).expect("skill 362");
+        let s45 = tables.skill_def(45).expect("skill 45");
+        assert_eq!((s105.missle_height, s105.missle_z_speed, s105.missle_z_acc), (450, 0, 1024));
+        assert_eq!((s362.missle_height, s362.missle_z_speed, s362.missle_z_acc), (320, -40960, 1024));
+        assert_eq!((s45.missle_height, s45.missle_z_speed, s45.missle_z_acc), (10, 10240, 5120));
     }
 }
