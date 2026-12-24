@@ -151,6 +151,44 @@ def sabre(seed, body, back=None, edge=WHITE, line=.22, sign=None, stain=0., wave
     return f
 
 
+# ---------- shafts of spears and staffs ----------
+widths = lambda *k: (lambda t: np.interp(t, [q[0] for q in k], [q[1] for q in k]))      # (place from 0 to 1, half width)
+bands = lambda col, n, dark=.55: (lambda t, th: np.asarray(col) * (1.1 - dark * (np.abs((t * n) % 1 - .5) < .13))[..., None] * np.ones((*np.broadcast_shapes(t.shape, th.shape), 1)))
+UP = ('carried', (0, 0, 1.))
+
+
+def pole(S, l0, l1, col, worn=None, r=1.05, seed=1, stripes=0, gloss=.45):
+    """An old shaft: grain, dark stains, and places where hands rubbed the colour off, so that the colour worn shows. stripes: the number of bands of the colour worn that wind around it."""
+    def f(t, th):
+        n = (len(t), th.shape[1]); long = l1 - l0; k = lambda a, b, i: noise(n, (max(3, int(long / a)), b), seed + i); C = np.asarray(col, float) * (1 + .34 * k(2.2, 5, 0) + .26 * k(9, 14, 1) + .20 * k(.7, 7, 2))[..., None]
+        if worn is not None: C = lerp(C, np.asarray(worn, float) * (1 + .2 * k(1, 6, 3))[..., None], (.85 * ease((k(3.2, 6, 4) * .8 + k(.8, 9, 5) * .5 - .10) / .30))[..., None])
+        if stripes: C = lerp(C, np.asarray(worn, float) * (1 + .3 * k(2, 5, 6))[..., None], (.9 * ease((np.cos(t * stripes * TAU + th) - .25) / .25))[..., None])
+        return C * (1 - .55 * ease((k(4, 5, 7) - .22) / .3))[..., None]
+    S.B.wear(gloss); S.rod(l0, l1, lambda t: r * (1 + .05 * np.sin(t * (l1 - l0) * .5 + seed)), f, max(90, int(6 * (l1 - l0))), 40)
+
+
+def collar(S, l, r=1.6, col=GOLD, w=.7, n=1):
+    """A metal ring around the shaft."""
+    S.B.wear(.8)
+    for i in range(n): S.rod(l + i * 1.9 * w - w, l + i * 1.9 * w + w, lambda t: r + .22 * np.sin(math.pi * t), bands(np.asarray(col, float), 1, .35))
+
+
+def foot(S, l0, col=GOLD, r=1.35):
+    """The metal end of the shaft."""
+    S.B.wear(.75); S.rod(l0, S.L, lambda t: r * np.where(t < .55, 1 + .15 * np.sin(t * 22), np.sqrt(np.clip(1 - ((t - .55) / .47) ** 2, .01, 1))), bands(np.asarray(col, float), 4, .5)); collar(S, l0, r + .25, col)
+
+
+def spike(S, points, r, col, h=1., end=.04):
+    """A curved horn through the points (l, a) of the spear."""
+    P = curve(points, 40); u = np.linspace(0, 1, 40); S.B.wear(.75); S.B.tube(S.at(P[:, 0], P[:, 1], h), r * (1 - u) ** .7 + end, np.asarray(col, float)[None] * (.75 + .45 * u)[:, None], 14, .85, UP)
+
+
+def hair(B, x, y, dx, dy, col, seed, n=60, width=1.6):
+    """A tassel of horse hair that hangs down."""
+    g = np.random.default_rng(seed); u = np.linspace(0, 1, 18); B.wear(.12)
+    for i in range(n): q = g.uniform(-1, 1, 3); B.tube(np.stack([x + dx * u + width * q[0] * np.sin(u * 2.3) + .25 * np.sin(5 * u + 6 * q[2]) * u, y + dy * u * (.80 + .2 * q[1]), 1.0 + .9 * q[2] * u ** .5], -1), .24 * (1 - .65 * u), np.asarray(col) * (.55 + .8 * g.random()), 6, 1., UP)
+
+
 def surface():
     """Colour from the points; the gloss makes it matt or polished."""
     m = bpy.data.materials.new('item'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = next(n for n in N if n.type == 'BSDF_PRINCIPLED'); c = N.new('ShaderNodeVertexColor'); c.layer_name = 'c'
