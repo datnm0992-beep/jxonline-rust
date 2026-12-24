@@ -34,3 +34,9 @@ tools/art/art new-file b002-pu-ti-shu-3 "游戏资源/美术图素/城市/两湖
 ## Ngoài phạm vi
 
 Sát thương, tốc độ, đường bay, âm thanh và dữ liệu trong `data/`.
+
+## Ghi chú kiểm tra
+
+- Đã render và đóng gói 5 sprite với đủ số khung, kích thước gốc; chưa bật phiên bản mới.
+- `cargo test -p client new_res` không trả kết quả sau khi build xong; test runner đứng ở bước khởi chạy. Lệnh mặc định MSVC thiếu `link.exe`.
+- Chưa có người dùng duyệt hình trong `art see`, nên task vẫn `open`.
