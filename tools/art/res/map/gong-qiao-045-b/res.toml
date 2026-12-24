@@ -1,0 +1,18 @@
+id = "gong-qiao-045-b"
+name = "Cầu vòm b"
+kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
+active = "v1"   # change it with: art use gong-qiao-045-b v1
+
+[install]   # the address of the original file in the game data; the map and table files use this exact name
+file = "游戏资源/美术图素/城市/通用/室外/桥(fz)/building045/垂直/b.spr"
+
+[sprite]   # the game needs the same size, center, frame count and frame order as the original
+canvas = 255
+size = [255, 167]
+center = [0, 0]
+ref = [160, 192]
+density = 1
+dirs = 1
+header_dirs = 1
+frames = 1
+interval = 1
