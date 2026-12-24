@@ -1,0 +1,14 @@
+[sprite]
+frames = 54   # one frame for each tick of the skill, so it plays once
+
+note = "Một lần cháy liền mạch 54 khung hình: cột lửa thứ hai bùng lên từ lửa còn cháy, mặt đất chỉ khép một lần ở cuối."
+
+[params]
+size = 1.0         # the size of the original; do not change it, the collision stays the same
+glow = 0.55        # light around the body
+fire = 1.0         # amount of flame
+fire_front = 0.92  # part of the fire that burns before the cracks
+brightness = 1.0   # body colour strength
+fire_colors = [[0.50, 0.07, 0.02], [0.84, 0.22, 0.03], [1.0, 0.47, 0.07], [1.0, 0.76, 0.22], [1.0, 0.95, 0.60]]
+glow_colors = [[0.90, 0.16, 0.02], [1.0, 0.30, 0.05], [1.0, 0.50, 0.12]]
+ember_color = [1.0, 0.78, 0.34]

@@ -186,7 +186,7 @@ mod tests {
         let new = Files::scan_with_pak(&root, None).with_new_res(NewRes::load(Path::new(RES)));
         // Phi Long Tại Thiên, Băng Tung Vô Ảnh, Băng Tâm Tiên Tử, Phong Tuyết Băng Thiên, Băng Tâm Tuyết Liên,
         // the seven missiles of the level 90 skills of Đường Môn, Thiên Ngoại Lưu Tinh and Nghiệp Hỏa Phàn Thành
-        for (missile, dirs, frames, new_frames) in [(166, 16, 80, 160), (146, 16, 48, 192), (147, 16, 128, 256), (148, 1, 40, 40), (188, 1, 22, 22), (96, 1, 16, 24), (126, 16, 16, 128), (149, 1, 18, 18), (150, 1, 16, 16), (152, 1, 8, 8), (161, 1, 30, 30), (162, 1, 27, 27), (171, 1, 18, 18), (170, 1, 35, 35)] {
+        for (missile, dirs, frames, new_frames) in [(166, 16, 80, 160), (146, 16, 48, 192), (147, 16, 128, 256), (148, 1, 40, 40), (188, 1, 22, 22), (96, 1, 16, 24), (126, 16, 16, 128), (149, 1, 18, 18), (150, 1, 16, 16), (152, 1, 8, 8), (161, 1, 30, 30), (162, 1, 27, 27), (171, 1, 18, 18), (170, 1, 35, 54)] {
             let (o, n) = (load(&old, missile), load(&new, missile));
             assert_eq!((o.1, o.2), (dirs, frames), "{missile}");
             assert_eq!((n.1, n.2), (dirs, new_frames), "{missile}");
