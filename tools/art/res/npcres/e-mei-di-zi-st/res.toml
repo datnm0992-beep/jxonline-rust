@@ -1,7 +1,7 @@
 id = "e-mei-di-zi-st"
 name = "Đệ tử Nga Mi"
 kind = "file"    # compared with the original file below
-active = "v2"   # change it with: art use e-mei-di-zi-st v1
+active = "v2"   # change it with: art use e-mei-di-zi-st v2
 script = "../e-mei-di-zi.py"   # the model; "art draft" and "art render" start it
 
 [install]

@@ -1,4 +1,0 @@
-note = "2x, 64 khung hình mỗi hướng"
-[sprite]   # this version has more frames than res.toml
-frames = 64
-interval = 80

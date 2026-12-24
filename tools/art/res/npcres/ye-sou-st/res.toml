@@ -1,7 +1,7 @@
 id = "ye-sou-st"
 name = "Bạch Bào Tẩu"
 kind = "file"    # compared with the original file below
-active = "v3"   # change it with: art use ye-sou-st v1
+active = "v3"   # change it with: art use ye-sou-st v3
 script = "../ye-sou.py"   # the model; "art draft" and "art render" start it
 
 [install]

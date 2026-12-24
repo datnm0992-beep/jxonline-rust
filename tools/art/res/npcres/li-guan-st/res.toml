@@ -1,7 +1,7 @@
 id = "li-guan-st"
 name = "Lễ Quan"
 kind = "file"    # compared with the original file below
-active = "v3"   # change it with: art use li-guan-st v2
+active = "v3"   # change it with: art use li-guan-st v3
 script = "../li-guan.py"   # the model; "art draft" and "art render" start it
 
 [install]
