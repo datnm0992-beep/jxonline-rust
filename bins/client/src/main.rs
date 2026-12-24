@@ -32,6 +32,7 @@ mod quest_ui;
 mod rank_ui;
 mod rich_text;
 mod skill_layout;
+mod skill_scene;
 mod skill_tooltip;
 mod skill_ui;
 mod status_ui;
@@ -39,6 +40,7 @@ mod shop_layout;
 mod store_box_layout;
 mod store_box_ui;
 mod ui;
+mod server_missile;
 mod ui_manager;
 mod window_drag;
 mod vi;
@@ -175,6 +177,51 @@ pub(crate) struct Player {
     hovered_npc: Option<u32>,
 }
 
+impl Player {
+    /// A player that stands at `pos`.
+    fn at(pos: Vec2) -> Self {
+        Self {
+            pos,
+            target: None,
+            path: VecDeque::new(),
+            path_goal: None,
+            path_retries: 0,
+            hold_replan_cd: 0.0,
+            last_click_cell: None,
+            jump: None,
+            jump_cd: 0.0,
+            dir: 0,
+            moving: false,
+            running: true,
+            sitting: false,
+            anim_t: 0.0,
+            prev_action: None,
+            attack_target: None,
+            pvp_target: None,
+            attack_skill: 53,
+            attack_once: false,
+            last_attack_skill: 53,
+            talk_target: None,
+            pickup_target: None,
+            obj_target: None,
+            attack_cd: 0.0,
+            skill_cds: HashMap::new(),
+            attack_anim_t: 0.0,
+            attack_anim_dur: 1.0,
+            attack_anim_init: false,
+            attack_anim_action: None,
+            attack_swing_seq: 0,
+            melee_combo_left: 0,
+            melee_combo_timer: 0.0,
+            melee_combo_interval: 0.2,
+            hurt_flash_t: 0.0,
+            stealth_t: 0.0,
+            pending_oneshot_sfx: None,
+            hovered_npc: None,
+        }
+    }
+}
+
 #[derive(Component)]
 struct PlayerShadow;
 
@@ -215,6 +262,28 @@ pub(crate) struct NpcMark {
     move_speed: f32,
     pub(crate) curse_state_ids: Vec<u16>,
     name: String,
+}
+
+impl NpcMark {
+    /// A living monster that stands at `pos`, for `skill_scene`.
+    fn at(id: u32, template: usize, pos: Vec2) -> Self {
+        Self {
+            id,
+            template,
+            kind: 0,
+            level: 1,
+            elite: 0,
+            hp: 1,
+            hp_max: 1,
+            action: NpcAction::Stand,
+            x: pos.x as i32,
+            y: pos.y as i32,
+            render_pos: pos,
+            move_speed: 0.0,
+            curse_state_ids: Vec::new(),
+            name: String::new(),
+        }
+    }
 }
 
 #[derive(Component)]
@@ -412,7 +481,9 @@ pub(crate) struct RemotePlayers {
     pub(crate) dead: std::collections::HashSet<u32>,
     pending_moves: Vec<(u32, Vec2, String, i32, usize)>,
     pending_jumps: Vec<(u32, JumpMotion, usize)>,
-    pending_casts: Vec<(u32, String, usize, u16, f32, Vec2, Vec2)>,
+    /// The last field is true when the server sends the missiles of the cast (`srv`).
+    pending_casts: Vec<(u32, String, usize, u16, f32, Vec2, Vec2, bool)>,
+    pub(crate) missile_ops: Vec<server_missile::MissileOp>,
     pending_mhit: Vec<(u16, Vec2)>,
     pending_leaves: Vec<u32>,
 }
@@ -492,7 +563,8 @@ struct NetNpc {
 
 #[derive(Clone, Debug)]
 enum CombatEvent {
-    Hit { id: u32, dmg: i32 },
+    /// `srv`: the missile that hit draws the effect itself.
+    Hit { id: u32, dmg: i32, srv: bool },
     Miss { id: u32 },
     Kill { id: u32, exp: i32, levels: i32 },
     PlayerHit { npc_id: u32, dmg: i32 },
@@ -588,6 +660,9 @@ fn main() {
     let mut files = Files::scan(&root);
     if let Some(res) = new_res::NewRes::from_env() {
         files = files.with_new_res(res);
+    }
+    if let Some(cast) = skill_scene::Cast::from_args(&args) {
+        return skill_scene::write(files, &cast);
     }
     vi::load_dict(&files);
     let (cmd_tx, cmd_rx) = channel::<String>();
@@ -796,6 +871,7 @@ fn main() {
                 (
                     jx_features::handle_horse_and_potions,
                     jx_features::tick_skill_missiles,
+                    server_missile::tick_server_missiles,
                     jx_features::tick_player_buff_effects,
                     jx_features::tick_npc_curse_effects,
                 )
@@ -935,7 +1011,10 @@ fn spawn_net_reader(
                         || l.starts_with("pjump ")
                         || l.starts_with("pcurse ")
                         || l.starts_with("pcast ")
+                        || l.starts_with("ncast ")
                         || l.starts_with("mhit ")
+                        || l.starts_with("mnew ")
+                        || l.starts_with("mend ")
                         || l.starts_with("ppk ")
                         || l.starts_with("pstatus ")
                         || l.starts_with("pk_revenge ")
@@ -1333,6 +1412,10 @@ fn network(
             }
             continue;
         }
+        if let Some(op) = server_missile::MissileOp::parse(&parts) {
+            remote_players.missile_ops.push(op);
+            continue;
+        }
         if parts.first() == Some(&"mhit") && parts.len() >= 4 {
             let sid = parts[1].parse::<u16>().unwrap_or(0);
             let hx = parts[2].parse::<i32>().unwrap_or(0) as f32;
@@ -1360,7 +1443,30 @@ fn network(
                 dur_ms as f32 / 1000.0,
                 Vec2::new(sx, sy),
                 Vec2::new(tx, ty),
+                parts.get(10) == Some(&"srv"),
             ));
+            continue;
+        }
+        if parts.first() == Some(&"ncast") && parts.len() >= 8 {
+            let skill_id = parts[2].parse::<u16>().unwrap_or(0);
+            let dir = parts[3].parse::<i32>().unwrap_or(0).clamp(0, 7) as usize;
+            let sx = parts[4].parse::<i32>().unwrap_or(0) as f32;
+            let sy = parts[5].parse::<i32>().unwrap_or(0) as f32;
+            let tx = parts[6].parse::<i32>().unwrap_or(0) as f32;
+            let ty = parts[7].parse::<i32>().unwrap_or(0) as f32;
+            if skill_id > 0 {
+                // `id = 0` skips player animation while reusing `spawn_skill_visuals` identically.
+                remote_players.pending_casts.push((
+                    0,
+                    "magic".to_string(),
+                    dir,
+                    skill_id,
+                    0.4,
+                    Vec2::new(sx, sy),
+                    Vec2::new(tx, ty),
+                    false,
+                ));
+            }
             continue;
         }
         if parts.first() == Some(&"pleave") && parts.len() >= 2 {
@@ -1509,6 +1615,7 @@ fn network(
         if parts.first() == Some(&"warp") && parts.len() >= 4 {
             let n = |i: usize| parts[i].parse::<i32>().unwrap_or(0);
             sync.take_position_reply(&parts);
+            remote_players.missile_ops.push(server_missile::MissileOp::Warp(n(1)));
             p0.auto.anchor = Some(Vec2::new(n(2) as f32, n(3) as f32));
             p0.auto.blacklist.clear();
             p0.auto.stuck_target = None;
@@ -1519,6 +1626,7 @@ fn network(
             sync.combat_events.push(CombatEvent::Hit {
                 id: parts[1].parse::<u32>().unwrap_or(0),
                 dmg: n(2),
+                srv: parts.last() == Some(&"srv"),
             });
             continue;
         }
@@ -1613,6 +1721,8 @@ fn network(
             && !msg.starts_with("pcurse ")
             && !msg.starts_with("pcast ")
             && !msg.starts_with("mhit ")
+            && !msg.starts_with("mnew ")
+            && !msg.starts_with("mend ")
             && !msg.starts_with("ppk ")
             && !msg.starts_with("pstatus ")
             && !msg.starts_with("pleave ")
@@ -1992,43 +2102,8 @@ fn enter_game(
             Transform::from_xyz(x as f32, -(y as f32) / 2.0, world::depth(y as f32 / 2.0) + 0.0001),
             Visibility::Visible,
             Player {
-                pos: Vec2::new(x as f32, y as f32),
                 target: std::env::var_os("JX_MOVE_TEST").map(|_| Vec2::new(x as f32 + 320.0, y as f32 + 240.0)),
-                path: VecDeque::new(),
-                path_goal: None,
-                path_retries: 0,
-                hold_replan_cd: 0.0,
-                last_click_cell: None,
-                jump: None,
-                jump_cd: 0.0,
-                dir: 0,
-                moving: false,
-                running: true,
-                sitting: false,
-                anim_t: 0.0,
-                prev_action: None,
-                attack_target: None,
-                pvp_target: None,
-                attack_skill: 53,
-                attack_once: false,
-                last_attack_skill: 53,
-                talk_target: None,
-                pickup_target: None,
-                obj_target: None,
-                attack_cd: 0.0,
-                skill_cds: HashMap::new(),
-                attack_anim_t: 0.0,
-                attack_anim_dur: 1.0,
-                attack_anim_init: false,
-                attack_anim_action: None,
-                attack_swing_seq: 0,
-                melee_combo_left: 0,
-                melee_combo_timer: 0.0,
-                melee_combo_interval: 0.2,
-                hurt_flash_t: 0.0,
-                stealth_t: 0.0,
-                pending_oneshot_sfx: None,
-                hovered_npc: None,
+                ..Player::at(Vec2::new(x as f32, y as f32))
             },
         ))
         .with_children(|parent| {
@@ -2394,22 +2469,13 @@ fn resolve_hud_coord_target(
     best.map(|(_, pt)| pt).unwrap_or(center)
 }
 
-fn plan_path_to(
+fn apply_path_result(
     p: &mut Player,
-    goal: Vec2,
-    path_grid: &pathfind::PathGrid,
-    view: &world::MapView,
+    pts: Option<Vec<Vec2>>,
     chat: &mut chat_ui::ChatState,
     notify_on_fail: bool,
 ) -> bool {
-    let dist = p.pos.distance(goal);
-    // Keep local main-map clicks/holds snappy (<1ms) even on disconnected/blocked cliffs;
-    // allow larger A* budget for long-distance minimap clicks.
-    let budget = if dist > 1200.0 { 35_000 } else { 4_000 };
-    if let Some(pts) = path_grid
-        .map
-        .find_path_with_budget(p.pos, goal, Some(&view.obstacles), budget)
-    {
+    if let Some(pts) = pts {
         p.path = VecDeque::from(pts);
         p.path_goal = p.path.back().copied();
         p.target = p.path.pop_front();
@@ -2423,6 +2489,26 @@ fn plan_path_to(
         }
         false
     }
+}
+
+fn plan_path_to(
+    p: &mut Player,
+    goal: Vec2,
+    path_grid: &pathfind::PathGrid,
+    view: &world::MapView,
+    chat: &mut chat_ui::ChatState,
+    notify_on_fail: bool,
+) -> bool {
+    let dist = p.pos.distance(goal);
+    let (budget, weight) = if dist > pathfind::LONG_PATH_DIST {
+        (pathfind::LONG_PATH_BUDGET, pathfind::LONG_PATH_H_WEIGHT_X10)
+    } else {
+        (pathfind::SHORT_PATH_BUDGET, 10)
+    };
+    let pts = path_grid
+        .map
+        .find_path_with_options(p.pos, goal, Some(&view.obstacles), budget, weight, notify_on_fail);
+    apply_path_result(p, pts, chat, notify_on_fail)
 }
 
 fn step_along_target(p: &mut Player, cur_speed: i32, dt: f32) -> Vec2 {
@@ -2593,6 +2679,10 @@ fn walk(
         }
     }
 
+    if let Some((notify, pts)) = nav.path_grid.poll_path_task() {
+        apply_path_result(&mut p, pts, &mut nav.chat, notify);
+    }
+
     if let Some((hx, hy)) = nav.minimap_state.pending_move_coord.take() {
         let mt = resolve_hud_coord_target(hx, hy, &nav.path_grid, &view);
         nav.minimap_state.pending_move_target = Some(mt);
@@ -2606,7 +2696,13 @@ fn walk(
         p.obj_target = None;
         p.last_click_cell = None;
         p.path_retries = 0;
-        plan_path_to(&mut p, mt, &nav.path_grid, &view, &mut nav.chat, true);
+        if p.pos.distance(mt) > pathfind::LONG_PATH_DIST {
+            nav.path_grid
+                .spawn_long_path(p.pos, mt, view.obstacles.clone(), true);
+        } else {
+            nav.path_grid.cancel_path_task();
+            plan_path_to(&mut p, mt, &nav.path_grid, &view, &mut nav.chat, true);
+        }
     }
 
     let cursor_screen = win
@@ -2890,7 +2986,7 @@ fn walk(
                         .map(|m| {
                             (
                                 m.cooldown_secs(stats.horse),
-                                m.missles_form == 3 && m.target_enemy,
+                                (m.missles_form == 3 && m.target_enemy) || m.is_trap(),
                             )
                         })
                         .unwrap_or((0.0, false));
@@ -3117,6 +3213,7 @@ fn walk(
                         p.sitting = false;
                         p.last_click_cell = Some(goal_cell);
                         p.hold_replan_cd = 0.15;
+                        nav.path_grid.cancel_path_task();
                         if nav.path_grid.map.scene_line_clear(p.pos, goal, Some(&view.obstacles)) {
                             p.path.clear();
                             p.path_goal = Some(goal);
@@ -4291,14 +4388,14 @@ fn show_npcs(
 
     let selected_id = targeted_id.or(hovered_id);
     for (bg, mut vis) in &mut hp_bg_q {
-        if let Some(&(_, _, action, _, _, _, _, _)) = state_by_id.get(&bg.0) {
-            let show = action != NpcAction::Dead && selected_id == Some(bg.0);
+        if let Some(&(_, _, action, kind, _, _, _, _)) = state_by_id.get(&bg.0) {
+            let show = action != NpcAction::Dead && (kind == 0 || selected_id == Some(bg.0));
             *vis = if show { Visibility::Inherited } else { Visibility::Hidden };
         }
     }
     for (fill, mut sp, mut vis) in &mut hp_fill_q {
-        if let Some(&(hp, hp_max, action, _, _, _, _, _)) = state_by_id.get(&fill.id) {
-            let show = action != NpcAction::Dead && selected_id == Some(fill.id);
+        if let Some(&(hp, hp_max, action, kind, _, _, _, _)) = state_by_id.get(&fill.id) {
+            let show = action != NpcAction::Dead && (kind == 0 || selected_id == Some(fill.id));
             let ratio = (hp as f32 / hp_max.max(1) as f32).clamp(0.0, 1.0);
             *vis = if show && hp > 0 { Visibility::Inherited } else { Visibility::Hidden };
             sp.color = paint_life_color(ratio);
@@ -4318,14 +4415,16 @@ fn show_npcs(
 
     for ev in sync.combat_events.drain(..) {
         match ev {
-            CombatEvent::Hit { id, dmg } => {
+            CombatEvent::Hit { id, dmg, srv } => {
                 if let Some(&(_, _, _, _, nx, ny, tpl, _)) = state_by_id.get(&id) {
                     if let Some(res) = tables.res_type(tpl) {
                         audio.play_npc_action(res, NpcAction::Hurt);
                     }
-                    actions
-                        .pending_hit_impacts
-                        .push((last_attack_skill, Vec2::new(nx as f32, ny as f32)));
+                    if !srv {
+                        actions
+                            .pending_hit_impacts
+                            .push((last_attack_skill, Vec2::new(nx as f32, ny as f32)));
+                    }
                     let (col, px) = if dmg >= 400 {
                         (Color::srgb(1.0, 0.42, 0.12), 21)
                     } else {
@@ -4334,9 +4433,11 @@ fn show_npcs(
                     spawn_float(nx as f32, -(ny as f32) * 0.5 + 68.0, format!("-{dmg}"), col, px);
                 } else if dmg > 0 {
                     if let Some(&rpos) = remote.render_positions.get(&id).or_else(|| remote.positions.get(&id)) {
-                        actions
-                            .pending_hit_impacts
-                            .push((last_attack_skill, rpos));
+                        if !srv {
+                            actions
+                                .pending_hit_impacts
+                                .push((last_attack_skill, rpos));
+                        }
                         let (col, px) = if dmg >= 400 {
                             (Color::srgb(1.0, 0.42, 0.12), 21)
                         } else {
@@ -4973,7 +5074,7 @@ fn sync_remote_players(
     }
     let casts = std::mem::take(&mut remote.pending_casts);
     let my_id = fnv1a_acct(&f.account);
-    for (id, act_str, dir, skill_id, dur, src, dst) in casts {
+    for (id, act_str, dir, skill_id, dur, src, dst, srv) in casts {
         let meta_opt = catalog.0.get(&skill_id);
         if id == my_id {
             if let Ok(mut p) = player_q.single_mut() {
@@ -5056,7 +5157,11 @@ fn sync_remote_players(
             }
         }
         if act_str != "hurt" && skill_id > 0 {
-            actions.pending_missiles.push((skill_id, src, dst));
+            if srv {
+                actions.pending_cast_effects.push((skill_id, src, dst));
+            } else {
+                actions.pending_missiles.push((skill_id, src, dst));
+            }
         }
     }
     let Some(list) = remote.fresh.take() else {

@@ -1338,8 +1338,7 @@ pub struct Audio {
 }
 
 impl Audio {
-    /// An `Audio` with no sound tables and no mixer thread, for system tests.
-    #[cfg(test)]
+    /// An `Audio` with no sound tables and no mixer thread, for system tests and `skill_scene`.
     pub fn silent() -> Self {
         Self {
             tx: channel::<AudioCmd>().0,

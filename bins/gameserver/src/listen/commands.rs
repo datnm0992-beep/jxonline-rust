@@ -847,10 +847,18 @@ pub(super) fn apply_mission_and_npc_ops_depth(
                         min_dmg: 10,
                         max_dmg: 20,
                         walk_speed: 6,
+                        run_speed: 10,
                         attack_frame: 18,
+                        cast_frame: 20,
                         ai_mode: 1,
+                        ai_params: [0; 9],
+                        ai_max_time: 25,
                         vision_radius: 256,
                         active_radius: 512,
+                        current_active_radius: 512,
+                        skills: [(0, 0); 4],
+                        aura_skill: (0, 0),
+                        passive_skill: (0, 0),
                         phys_res: 0,
                         fire_res: 0,
                         cold_res: 0,
@@ -891,14 +899,10 @@ pub(super) fn apply_mission_and_npc_ops_depth(
                         next_attack_tick: 0,
                         patrol_target: None,
                         next_patrol_tick: now + 18,
-                        slow_until: 0,
-                        stun_until: 0,
-                        poison_ticks: 0,
-                        poison_dmg: 0,
-                        next_poison_tick: 0,
-                        poison_interval: 10,
-                        poison_caster: None,
-                        curses: Vec::new(),
+                        status: crate::combat::CombatStatus {
+                            poison_interval: 10,
+                            ..Default::default()
+                        },
                         cur_camp: None,
                         death_calc_exp: Default::default(),
                     });
@@ -1688,7 +1692,7 @@ pub(super) fn attack_player_target(world: &World, attacker_name: &str, target_ha
     if attacker.stats.is_dead() {
         return "fail player_dead\n".to_string();
     }
-    if now < attacker.status.stun_until {
+    if attacker.status.is_locked(now) {
         return "fail stunned\n".to_string();
     }
     if attacker.stats.fight_state == 0 {
@@ -1930,6 +1934,147 @@ pub(super) fn attack_player_target(world: &World, attacker_name: &str, target_ha
     }
 }
 
+/// How far in front of the caster a trap is laid: two cells.
+const TRAP_AHEAD: f64 = 64.0;
+
+/// Scene point `dist` px in front of someone who faces `dir` (0 = south, then clockwise).
+fn point_ahead(x: i32, y: i32, dir: u8, dist: f64) -> (i32, i32) {
+    let (sin, cos) = (dir as f64 * std::f64::consts::FRAC_PI_4).sin_cos();
+    // Directions are screen directions, and the screen shows half of a scene `y`.
+    let (dx, dy) = (-sin, cos * 2.0);
+    let len = dx.hypot(dy);
+    (x + (dx / len * dist).round() as i32, y + (dy / len * dist).round() as i32)
+}
+
+/// Lays a trap in front of the caster, or at the feet when that spot is blocked. The original
+/// (`SKILL_MF_AtFirer`) always uses the feet; the project owner decided otherwise. It needs no target and gives no
+/// damage by itself: `tick_missiles` makes it explode when a monster comes near.
+fn lay_trap(world: &World, name: &str, skill_id: u16) -> String {
+    let now = world.frames.load(Ordering::Relaxed);
+    let mut accounts = world.accounts.lock().expect("accounts");
+    let Some(role) = accounts.get_mut(name).and_then(|a| a.role.as_mut()) else {
+        return "fail enter first\n".to_string();
+    };
+    if role.stats.is_dead() {
+        return "fail player_dead\n".to_string();
+    }
+    if role.status.is_locked(now) {
+        return "fail stunned\n".to_string();
+    }
+    if role.stats.fight_state == 0 {
+        return "fail safe_zone\n".to_string();
+    }
+    if role.stats.have_magic(skill_id) < 1 {
+        return "fail skill_not_learned\n".to_string();
+    }
+    let Some(sdef) = world.player_tables.skill_def(skill_id) else {
+        return "fail skill_not_learned\n".to_string();
+    };
+    if let Err(err_msg) = sdef.check_horse(role.stats.horse) {
+        return format!("msg {err_msg}\nfail horse_limit\n");
+    }
+    if let Err(req_wp) = sdef.check_weapon(role.stats.equipped_weapon_code()) {
+        return format!(
+            "msg Kỹ năng này yêu cầu vũ khí: {req_wp}! Hãy mở Hành trang [I] để đổi vũ khí.\nfail wrong_weapon\n"
+        );
+    }
+    let lv = role.stats.effective_skill_level(skill_id, &world.player_tables);
+    let interval_ms = role.stats.attack_interval_ms(&world.player_tables, skill_id);
+    let now_instant = Instant::now();
+    if role.last_attack_at.is_some_and(|last| {
+        now_instant.duration_since(last).as_millis() < (interval_ms * 85 / 100).max(150)
+    }) {
+        return "fail too_fast\n".to_string();
+    }
+    let (x, y, world_id, dir) = (role.x, role.y, role.world, role.dir);
+    let (tx, ty) = Some(point_ahead(x, y, dir, TRAP_AHEAD))
+        .filter(|p| is_walkable_pos(&world.obstacles, world_id, p.0, p.1))
+        .unwrap_or((x, y));
+    let seed = now ^ ((skill_id as u64) << 12) ^ (x as u64);
+    let base_dmg = damage_roll(role.stats.damage_min(), role.stats.damage_max(), seed ^ 0xA55A);
+    let (mana_cost, resolved, eval_dmg) = {
+        let root = world.root.lock().expect("root");
+        let mana_cost = sdef.mana_cost_at_level(&root, lv);
+        if role.stats.mana < mana_cost {
+            return "fail no_mana\n".to_string();
+        }
+        let boosted = role.stats.skills_with_equip_bonus(&world.player_tables);
+        let mut ev = crate::player::SkillDef::evaluate_skill_damage_with_passives_and_energy(
+            &root,
+            Some(&world.player_tables),
+            &boosted,
+            Some(sdef),
+            skill_id,
+            base_dmg,
+            lv,
+            role.stats.energy,
+            seed ^ 0x5A5A,
+        );
+        role.stats.snapshot_equip_elem_damage(&mut ev);
+        (mana_cost, sdef.resolved_at_level(&root, lv), ev)
+    };
+    role.last_attack_at = Some(now_instant);
+    role.stats.mana -= mana_cost;
+    if role.stats.move_state == MoveState::Sit {
+        role.stats.move_state = MoveState::Stand;
+    }
+    role.last_combat_tick = now;
+    role.stat_dirty = true;
+    let prev_temps = [28, 29, 30].map(|k| role.stats.task_temps.get(&k).copied().unwrap_or(0));
+    let player_ar = role.stats.attack_rating();
+    let mut out = String::new();
+    flush_pending(role, &world.player_tables, &mut out);
+    out.push_str(&format!("ok cast {skill_id}\n"));
+    drop(accounts);
+
+    let caster = crate::team::fnv1a(name);
+    let act = action_kind_for_skill(&world.player_tables, skill_id);
+    let dur_ms = interval_ms.clamp(180, 1200);
+    let cast_line =
+        format!("pcast {caster} {act} {dir} {skill_id} {dur_ms} {x} {y} {tx} {ty} srv\n");
+    push_to_world_others(world, "", world_id, &cast_line);
+    spawn_skill_missiles(
+        world,
+        name,
+        world_id,
+        skill_id,
+        x,
+        y,
+        tx,
+        ty,
+        tx,
+        ty,
+        None,
+        lv,
+        &resolved,
+        player_ar,
+        seed,
+        sdef.is_use_ar,
+        eval_dmg.phys_dmg,
+        eval_dmg.elem_dmg,
+        eval_dmg.elem,
+        &eval_dmg,
+        prev_temps,
+        0,
+        now,
+    );
+    out
+}
+
+/// `mnew` lines for the traps of the map that the player has just come to, else nothing.
+/// `shown` is the map for which this session already has them.
+pub(super) fn missed_traps(world: &World, account: Option<&str>, shown: &mut Option<i32>) -> String {
+    let here = account.and_then(|name| {
+        let accounts = world.accounts.lock().expect("accounts");
+        accounts.get(name).and_then(|a| a.role.as_ref()).map(|r| r.world)
+    });
+    if *shown == here {
+        return String::new();
+    }
+    *shown = here;
+    here.map(|w| laid_trap_lines(world, w, world.frames.load(Ordering::Relaxed))).unwrap_or_default()
+}
+
 pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64, world: &World) -> String {
     let mut parts = line.split_whitespace();
     let Some(verb) = parts.next() else {
@@ -2098,7 +2243,7 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                     return "fail player_dead\n".to_string();
                 }
                 // Mirrors `KNpc::ProcessState` (`0x0809f6f0`): `m_StunState.nTime > 0` blocks all actions.
-                if world.frames.load(Ordering::Relaxed) < role.status.stun_until {
+                if role.status.is_locked(world.frames.load(Ordering::Relaxed)) {
                     role.stats.move_state = MoveState::Stand;
                     let reply = if (x, y) == (role.x, role.y) { "ok move" } else { "fail stunned" };
                     return format!("{reply} {} {}\n", role.x, role.y);
@@ -2812,6 +2957,9 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
             let Some(skill_id) = parts.next().and_then(|v| v.parse::<u16>().ok()) else {
                 return "fail cast <skill_id>\n".to_string();
             };
+            if crate::player::is_trap_skill(skill_id) {
+                return lay_trap(world, &name, skill_id);
+            }
             let mut accounts = world.accounts.lock().expect("accounts");
             let Some(role) = accounts.get_mut(&name).and_then(|a| a.role.as_mut()) else {
                 return "fail enter first\n".to_string();
@@ -2819,7 +2967,7 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
             if role.stats.is_dead() {
                 return "fail player_dead\n".to_string();
             }
-            if world.frames.load(Ordering::Relaxed) < role.status.stun_until {
+            if role.status.is_locked(world.frames.load(Ordering::Relaxed)) {
                 return "fail stunned\n".to_string();
             }
             if role.stats.have_magic(skill_id) < 1 {
@@ -2837,7 +2985,12 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                     );
                 }
             }
-            let mana_cost = sdef.map(|d| d.mana_cost(lv)).unwrap_or(6);
+            let attribs = sdef.map(|d| skill_attribs(world, d, lv)).unwrap_or_default();
+            // `skill_cost_v` in the skill's Lua is the mana cost of the original.
+            let mana_cost = match attribs.get("skill_cost_v") {
+                Some(&(cost, _, _)) => cost.max(0),
+                None => sdef.map(|d| d.mana_cost(lv)).unwrap_or(6),
+            };
             if role.stats.mana < mana_cost {
                 return "fail no_mana\n".to_string();
             }
@@ -2958,7 +3111,16 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                 }
                 match skill_id {
                     // Heal / Restore HP+MP (Từ Hàng Phổ Độ, Băng Tâm Thiện Duyên, Phổ Độ Chúng Sinh, Mộng Điệp, Bế Nguyệt Phất Trần)
-                    93 | 269 | 332 | 712 => {
+                    269 => {
+                        let heal = attribs.get("lifereplenish_v").copied().unwrap_or_default();
+                        if let Some(d) = sdef {
+                            let now = world.frames.load(Ordering::Relaxed);
+                            let cell = crate::replenish::cell_of(role.world, role.x, role.y);
+                            role.stats.life_replenish.cast(skill_id, lv, d, heal, now, cell);
+                        }
+                        format!("Thi triển Băng Tâm Trái Ảnh, hồi phục {} Sinh lực mỗi nhịp!", heal.0)
+                    }
+                    93 | 332 | 712 => {
                         let heal = (role.stats.life_max * (20 + lv).min(55)) / 100;
                         role.stats.life = (role.stats.life + heal).min(role.stats.life_max);
                         format!("Thi triển võ công hồi phục +{heal} Sinh lực!")
@@ -2971,19 +3133,8 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                     _ => {
                         let applied_lua_buff = if let Some(d) = sdef {
                             if d.skill_style == 2 && !d.lvl_set_script.is_empty() {
-                                let norm = d.lvl_set_script.replace('/', "\\");
-                                let root = world.root.lock().expect("root");
-                                let attrs: HashMap<String, (i32, i32, i32)> =
-                                    crate::lua_vm::eval_skill_script_attribs(
-                                        &root,
-                                        &norm,
-                                        &d.lvl_settings,
-                                        lv,
-                                    )
-                                    .into_iter()
-                                    .collect();
                                 let (bonus, frames) =
-                                    crate::aura::extract_timed_bonus_from_attrs(&attrs);
+                                    crate::aura::extract_timed_bonus_from_attrs(&attribs);
                                 if frames > 0 {
                                     role.stats.apply_skill_state(skill_id, lv, frames);
                                     if bonus != crate::player::AuraStateBonus::default() {
@@ -3023,7 +3174,10 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
             );
             let out = format!(
                 "msg {msg}\n{}ok cast {skill_id}\n",
-                role.stats.stat_line(&world.player_tables)
+                role.stats.stat_line_with_curse(
+                    &world.player_tables,
+                    role.status.curse_walk_speed_p(world.frames.load(Ordering::Relaxed)),
+                )
             );
             let caster_hash = crate::team::fnv1a(&name);
             let cast_line = format!("pcast {caster_hash} magic {cdir} {skill_id} {cdur} {cx} {cy} {cx} {cy}\n");
@@ -3076,7 +3230,12 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                         let stat_line = accounts
                             .get(&name)
                             .and_then(|a| a.role.as_ref())
-                            .map(|r| r.stats.stat_line(&world.player_tables))
+                            .map(|r| {
+                                r.stats.stat_line_with_curse(
+                                    &world.player_tables,
+                                    r.status.curse_walk_speed_p(now),
+                                )
+                            })
                             .unwrap_or_default();
                         (
                             format!("ok aura {skill_id}\n{stat_line}"),
@@ -3100,6 +3259,9 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
             if skill_id == 210 {
                 return "fail not_attack_skill\n".to_string();
             }
+            if crate::player::is_trap_skill(skill_id) {
+                return lay_trap(world, &name, skill_id);
+            }
             let now = world.frames.load(Ordering::Relaxed);
             let is_npc = world
                 .npcs
@@ -3122,7 +3284,7 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
             }
 
             let mut splash_deaths: Vec<NpcDeathEvent> = Vec::new();
-            let mut pending_cast_push: Option<(i32, String)> = None;
+            let pending_cast_push: Option<(i32, String)>;
             let step = {
                 let mut accounts = world.accounts.lock().expect("accounts");
                 let Some(role) = accounts.get_mut(&name).and_then(|a| a.role.as_mut()) else {
@@ -3131,7 +3293,7 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                 if role.stats.is_dead() {
                     return "fail player_dead\n".to_string();
                 }
-                if now < role.status.stun_until {
+                if role.status.is_locked(now) {
                     return "fail stunned\n".to_string();
                 }
                 if role.stats.fight_state == 0 {
@@ -3257,9 +3419,11 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                     .clamp(180, 1200) as u32;
                 let aact = action_kind_for_skill(&world.player_tables, skill_id);
                 let caster_hash = crate::team::fnv1a(&name);
+                // `srv`: this cast has real missiles, which the client draws from `mnew`.
+                let srv = if crate::player::is_server_drawn_skill(skill_id) { " srv" } else { "" };
                 pending_cast_push = Some((
                     tworld,
-                    format!("pcast {caster_hash} {aact} {adir} {skill_id} {adur_ms} {ax} {ay} {tx} {ty}\n"),
+                    format!("pcast {caster_hash} {aact} {adir} {skill_id} {adur_ms} {ax} {ay} {tx} {ty}{srv}\n"),
                 ));
 
                 role.stats.mana -= mana_cost;
@@ -3275,7 +3439,9 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                         let root = world.root.lock().expect("root");
                         d.evaluate_curse(&root, skill_id, skill_lv)
                     };
-                    let curse_radius = aoe_radius.max(170.0);
+                    // Mirrors `KMissle::GetNpcSearcher` (0x0808bb00): use exact `DmgRange * 32.0`
+                    // from `missles.txt` (row 20: 3 cells = 96 px) with no 170px floor or 12-target cap.
+                    let curse_radius = aoe_radius;
                     {
                         let primary = &mut npcs[primary_idx];
                         primary.apply_curse(now, &curse);
@@ -3284,7 +3450,6 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                             primary.aggro = Some(name.clone());
                         }
                     }
-                    let mut affected = 0usize;
                     for (idx, other) in npcs.iter_mut().enumerate() {
                         if idx == primary_idx
                             || other.world != tworld
@@ -3300,10 +3465,6 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                         if other.aggro.is_none() {
                             other.next_attack_tick = now + 10;
                             other.aggro = Some(name.clone());
-                        }
-                        affected += 1;
-                        if affected >= 12 {
-                            break;
                         }
                     }
                     drop(npcs);
@@ -3328,7 +3489,8 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                 if let Some(d) = sdef.filter(|d| {
                     !CharacterStats::is_basic_attack(skill_id)
                         && d.child_skill_id > 0
-                        && d.missle_move_kind != 0
+                        && (d.missle_move_kind != 0
+                            || crate::player::is_target_zone_skill(skill_id))
                         && !d.client_send
                 }) {
                     drop(npcs);
@@ -3428,7 +3590,14 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                 let primary_step = {
                     let npc = &mut npcs[primary_idx];
                     let was_unaggroed = npc.aggro.is_none();
-                    if !uses_ar || check_hit_target(player_ar, npc.def, eval_dmg.ignore_def, seed) {
+                    if !uses_ar
+                        || check_hit_target(
+                            player_ar,
+                            (npc.def + npc.status.curse_def_add(now)).max(0),
+                            eval_dmg.ignore_def,
+                            seed,
+                        )
+                    {
                         let dmg = compute_npc_hit_damage(
                             npc,
                             now,
@@ -3496,6 +3665,13 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                         } else {
                             if !matches!(npc.state, NpcState::Attack { .. }) {
                                 npc.try_do_hurt(now, now ^ ((npc.id as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)));
+                            }
+                            if crate::combat::roll_knockback(eval_dmg.knockback_pct, seed ^ 0x4B42) {
+                                let dx = npc.x - ax;
+                                let dy = npc.y - ay;
+                                let len = ((dx as f64).hypot(dy as f64)).max(1.0);
+                                npc.x += (dx as f64 / len * 64.0) as i32;
+                                npc.y += (dy as f64 / len * 64.0) as i32;
                             }
                             if was_unaggroed {
                                 npc.next_attack_tick = now + 8;
@@ -3698,17 +3874,17 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                         && in_sync_region(npc.x, npc.y, cx, cy)
                     {
                         let mut status_flags: u8 = 0;
-                        if npc.poison_ticks > 0 {
+                        if npc.status.poison_ticks > 0 {
                             status_flags |= 1;
                         }
-                        if now < npc.slow_until {
+                        if now < npc.status.slow_until {
                             status_flags |= 2;
                         }
-                        if now < npc.stun_until {
+                        if now < npc.status.stun_until {
                             status_flags |= 4;
                         }
                         let mut curse_ids = npc.active_curse_state_ids(now);
-                        if now < npc.stun_until && !curse_ids.contains(&50) {
+                        if now < npc.status.stun_until && !curse_ids.contains(&50) {
                             curse_ids.push(50);
                         }
                         let status_field = if curse_ids.is_empty() {

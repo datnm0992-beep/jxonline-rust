@@ -18,7 +18,7 @@ The new art is only seen with JX_NEW_RES=1. The original art and data/ never cha
   art export ID DIR         write the original frames as PNG files, as a reference or to paint on
   art png ID VER DIR        make a version from PNG files (same count and size as the export), without a model
 
-  art see [ID]              compare old and new in the browser: side by side, with a slider, or on the map. No game needed
+  art see [ID]              compare old and new in the browser: a skill as the game casts it, side by side, with a slider, or on the map
   art map ID WORLD          the same on a map, at its real place, for example: art map fang-wu-067-2 53
   art map X,Y WORLD         any place of a map, with all active art
   art use ID VER|old        choose the version that JX_NEW_RES=1 shows, or the original art
@@ -210,7 +210,7 @@ def see(want=''):
     busy = threading.Lock()
     if want: res(want)
     def listing_json():
-        return [dict(id=r.id, name=r.c['name'], active=r.active, file=r.file, place=r.file and r.c['install']['file'].startswith('游戏资源/'), versions=[dict(name='old', density=1)] + [dict(name=v, density=r.sprite(v)['density'], note=r.vtoml(v).get('note', '')) for v in r.versions() if (r.dir / v / 'sprite.spr').exists()]) for r in all_res()]
+        return [dict(id=r.id, name=r.c['name'], active=r.active, file=r.file, skill=not r.file, place=r.file and r.c['install']['file'].startswith('游戏资源/'), versions=[dict(name='old', density=1)] + [dict(name=v, density=r.sprite(v)['density'], note=r.vtoml(v).get('note', '')) for v in r.versions() if (r.dir / v / 'sprite.spr').exists()]) for r in all_res()]
     class H(http.server.BaseHTTPRequestHandler):
         def log_message(s, *a): pass
         def send(s, code, kind, body): s.send_response(code); s.send_header('Content-Type', kind); s.send_header('Content-Length', str(len(body))); s.send_header('Cache-Control', 'no-store'); s.end_headers(); s.wfile.write(body)
@@ -221,6 +221,9 @@ def see(want=''):
                 if not p: return s.send(200, 'text/html; charset=utf-8', (ROOT / 'lib/see.html').read_bytes())
                 if p == ['list']: return s.send(200, 'application/json', json.dumps(listing_json()).encode())
                 if len(p) == 3 and p[0] == 'spr': r = res(p[1]); return s.send(200, 'application/octet-stream', (original(r) if p[2] == 'old' else r.ver(p[2]) / 'sprite.spr').read_bytes())
+                if len(p) == 4 and p[0] == 'cast' and p[2].isdigit() and p[3].isdigit():   # /cast/ID/TURN/DISTANCE plays, /cast/ID/old/scene.json and /cast/ID/old/N.spr show
+                    with busy: return s.send(200, 'application/json', json.dumps(play_cast(res(p[1]), int(p[2]) % 16, int(p[3]))).encode())
+                if len(p) == 4 and p[0] == 'cast' and p[2] in ('old', 'new') and re.fullmatch(r'scene\.json|\d+\.spr', p[3]): return s.send(200, 'application/octet-stream', (WORK / f'cast-{res(p[1]).id}' / p[2] / p[3]).read_bytes())
                 if len(p) in (3, 4) and p[0] == 'map' and p[1].isdigit() and re.fullmatch(r'\d+,\d+|[\w-]+', p[2]):   # /map/WORLD/WHAT draws, /map/WORLD/WHAT/old.png shows
                     if len(p) == 4 and p[3] in ('old.png', 'new.png'): return s.send(200, 'image/png', (WORK / f'map-{p[1]}-{p[2].replace(",", "-")}' / p[3]).read_bytes())
                     if len(p) == 3:
@@ -234,6 +237,35 @@ def see(want=''):
     if not os.environ.get('ART_NO_BROWSER'): webbrowser.open(url)
     try: srv.serve_forever()
     except KeyboardInterrupt: pass
+
+def cast_of(r):   # the skill that the player casts to see this art: 363 is what 362 starts
+    if r.file: die(f'{r.id} is not a skill')
+    rows = {s['SkillId']: s for s in Table(SKILLS).rows()}; i = r.id if r.id in rows else next((k for k, s in rows.items() if s['ChildSkillId'] == r.c['target']['key']), None) or die(f'no skill uses {r.id}')
+    starts = lambda s: {s[k] for k in ('StartSkillId', 'FlySkillId', 'CollidSkillId', 'VanishedSkillId')} | ({s['ChildSkillId']} if s['SkillStyle'] in ('1', '2') else set())
+    seen = set(); i = r.c.get('cast', i)
+    while i not in seen: seen.add(i); i = next((k for k, s in rows.items() if k not in seen and i in starts(s)), i)
+    s = rows[i]   # the two schools of the series 2, Nga Mi and Thúy Yên, are women
+    return dict(skill=i, name=s['SkillName'].strip(), sex=int(s['Series'] == '2'), reach=max(100, int(s['AttackRadius'] or 0)))
+BUILT = []
+def programs():   # client and server, the same packages as start.sh, so that the two share one build
+    if not BUILT:
+        q = subprocess.run('cargo build -p goddess -p bishop -p gameserver -p client'.split(), cwd=GAME, capture_output=True, text=True)
+        if q.returncode: die('the client does not build: ' + next((l for l in q.stderr.splitlines() if l.startswith('error')), q.stderr[-300:]))
+        d = Path(os.environ.get('CARGO_TARGET_DIR') or GAME / 'target') / 'debug'; BUILT.extend((d / 'client', d / 'gameserver'))
+    return BUILT
+def play_cast(r, turn, distance):   # the server plays the cast, the client draws it with the original and with the active art; see skill_scene.rs of both
+    c = cast_of(r); c['distance'] = distance = max(40, min(distance, c['reach'])); out = WORK / f'cast-{r.id}'; exe, server = programs(); run = []
+    data = Path(os.environ.get('JX_SERVER_DATA') or GAME / 'data/server')
+    if not data.is_dir(): die(f'no server data in {data}; set JX_SERVER_DATA')
+    q = subprocess.run([server, data, 'skill-scene', c['skill'], str(turn), str(distance)], cwd=GAME, capture_output=True, text=True, encoding='utf-8')
+    if q.returncode: die('the server cannot play the cast: ' + q.stderr.strip()[-300:])
+    out.mkdir(parents=True, exist_ok=True); (out / 'messages.txt').write_text(q.stdout, encoding='utf-8')
+    for side, on in (('old', ''), ('new', str(ROOT / 'res'))):
+        d = out / side; shutil.rmtree(d, ignore_errors=True)
+        run.append(subprocess.Popen([exe, DATA, 'skill-scene', out / 'messages.txt', str(c['sex']), d], cwd=GAME, env=os.environ | {'JX_NEW_RES': on}, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True))
+    for err, q in [(q.communicate()[1], q) for q in run]:
+        if q.returncode: die('the client cannot draw the cast: ' + err.strip()[-300:])
+    return c
 
 def draw_map(what, world, again=True):   # a picture of the map with the old and the new art, without the game
     m = re.search(rf'(?m)^{int(world)}=(.+?)\s*$', real('settings/MapList.ini').read_bytes().decode('utf-8', 'replace')) or die(f'no world {world} in MapList.ini')

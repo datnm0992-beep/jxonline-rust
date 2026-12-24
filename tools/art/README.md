@@ -19,8 +19,9 @@ Hình nào chưa làm thì client tự dùng hình gốc. Chỉ client đọc c�
 tools/art/art see
 ```
 
-Ô **View** có ba cách xem:
+Ô **View** có bốn cách xem:
 
+- **in the game** (chỉ cho kỹ năng): nhân vật thi triển lên một con quái ở sân gạch Ba Lăng Huyện, hình gốc bên trái và hình đang bật bên phải, cùng một lúc. Chính code của gameserver và client chơi lại đòn đánh (`skill_scene.rs` ở cả hai bên), nên số đạn, đường bay, lúc trúng đòn và kỹ năng nối tiếp giống trong game. Với bẫy, quái tự đi vào. Kéo **Direction** và **Distance** để đổi hướng và khoảng cách. Hình của kỹ năng nối tiếp được xem qua kỹ năng gốc, ví dụ 363 qua 362. Lần đầu cần build game nên có thể lâu vài phút. Cần dữ liệu server ở `data/server`, hoặc chỉ đường dẫn bằng `JX_SERVER_DATA`.
 - **side by side**: hình gốc và mọi phiên bản cạnh nhau, có chuyển động, hướng, phóng to và màu nền.
 - **slider**: chồng hai phiên bản lên nhau, rê chuột để kéo đường chia.
 - **on the map**: vẽ cả khu vực trên map với toàn bộ hình mới, rê chuột để so sánh. Nhập số map và ID của hình, hoặc tọa độ `x,y`.
@@ -56,4 +57,4 @@ tools/art/art render ye-sou-st v1                       # làm đủ khung hình
 
 Muốn sửa một hình đã xong: `art copy 357 v1 v2`, sửa `v2/params.toml`, rồi `art build 357 v2`. Phiên bản cũ vẫn còn.
 
-Cần Python 3.11 trở lên. Cần thêm Blender cho `test`, `build`, `draft`, `render`, `png`, `map` và chế độ **on the map**. Trên Windows, gọi `python tools/art/art`.
+Cần Python 3.11 trở lên. Cần thêm Blender cho `test`, `build`, `draft`, `render`, `png`, `map` và các chế độ **in the game** (cần thêm Rust) và **on the map**. Trên Windows, gọi `python tools/art/art`.
