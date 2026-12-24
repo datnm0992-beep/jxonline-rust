@@ -2706,13 +2706,6 @@ fn sky_drop_ticks(height: i32, z_speed: i32, z_acc: i32) -> Option<i32> {
     (1..=64).find(|&t| sky_drop_height(height, z_speed, z_acc, t as f32).floor() <= 20.0)
 }
 
-/// Start, end and seconds of a line missile that another missile starts at its own place. It has
-/// no target, so it goes on in the direction of that missile for its whole life.
-fn event_line(def: &MissleDef, from: Vec2, at: Vec2) -> (Vec2, Vec2, f32) {
-    let way = (at - from).normalize_or_zero() * (def.speed * def.life_time) as f32;
-    (at, at + way, def.life_time.max(1) as f32 / GAME_FPS)
-}
-
 fn position_spr_effect(
     files: &Files,
     cache: &mut crate::AnimCache,
@@ -3355,8 +3348,10 @@ fn spawn_skill_visuals(
             }
             // Single projectile or stationary zone
             _ if depth > 0 && def.move_kind == 1 && !stationary && from_scene.distance(to_scene) < 4.0 => {
-                let (start, end, secs) = event_line(def, from_scene, to_scene);
-                trajectories.push((start, end, 0.0, MissileMotion::Straight, Some(secs)));
+                // Started by another missile at its own place (363 after 362): it burns there for its
+                // whole life. The original moves it on by `Speed`; the project owner wants it to stay.
+                let secs = def.life_time.max(1) as f32 / GAME_FPS;
+                trajectories.push((to_scene, to_scene, 0.0, MissileMotion::Straight, Some(secs)));
             }
             _ => {
                 let start = if stationary { to_scene } else { from_scene };
@@ -3632,9 +3627,7 @@ pub fn tick_skill_missiles(
                 audio.play_skill_sfx(&end_snd);
             }
             if end_sid > 0 && next_depth <= 2 {
-                // A little behind the end point, so that the next missile knows the direction.
-                let from = tp - m.dir_vec.normalize_or_zero() * 2.0;
-                deferred_spawns.push((end_sid, end_lv, from, tp, next_depth));
+                deferred_spawns.push((end_sid, end_lv, tp, tp, next_depth));
             }
         }
     }
@@ -4167,15 +4160,18 @@ mod tests {
             world.resource_mut::<Time>().advance_by(std::time::Duration::from_secs_f32(1.0 / GAME_FPS));
             schedule.run(&mut world);
             let mut q = world.query::<(&Visibility, &SkillMissile)>();
-            seen.extend(q.iter(&world).filter(|(v, _)| **v != Visibility::Hidden).map(|(_, m)| (m.spr_path.clone(), m.target_scene)));
+            seen.extend(q.iter(&world).filter(|(v, _)| **v != Visibility::Hidden).map(|(_, m)| (m.spr_path.clone(), m.start_scene, m.target_scene)));
         }
         let ticks = |id| {
             let spr = &world.resource::<MissleCatalog>().for_skill(world.resource::<SkillCatalog>(), id).unwrap().fly_spr;
-            seen.iter().filter(|(p, _)| p == spr).count()
+            seen.iter().filter(|(p, ..)| p == spr).count()
         };
         // 7 ticks of fall, then the fire for its 54 ticks; the first tick of each only places it.
         assert!((6..=7).contains(&ticks(362)), "362: {}", ticks(362));
         assert!((53..=54).contains(&ticks(363)), "363: {}", ticks(363));
+        // Both stay at the target.
+        let at = Vec2::new(1200.0, 1000.0);
+        assert!(seen.iter().all(|(_, from, to)| (*from, *to) == (at, at)));
     }
 
     #[test]
@@ -4230,11 +4226,6 @@ mod tests {
             (m.col_vanish, sky_drop_ticks(m.height, m.z_speed, m.z_acc))
         };
         assert_eq!((fall(362), fall(433), fall(108)), ((true, Some(7)), (true, Some(7)), (true, Some(4))));
-        // 363 burns for its whole life and moves on in the direction of the meteor, 2 per tick.
-        let m363 = missles.for_skill(&skills, 363).expect("M170");
-        let (from, to, secs) = event_line(m363, Vec2::new(98.0, 100.0), Vec2::new(100.0, 100.0));
-        assert_eq!((from, to), (Vec2::new(100.0, 100.0), Vec2::new(208.0, 100.0)));
-        assert!((secs - 3.0).abs() < 1e-6);
 
         // Melee SkillStyle == 1 sub-skill indirection for Thiếu Lâm & Thiên Vương 90x
         for (sid, expect_mid) in [
