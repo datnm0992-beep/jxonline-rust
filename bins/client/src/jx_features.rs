@@ -2378,6 +2378,8 @@ pub struct MissleDef {
     pub z_acc: i32,
     pub life_time: i32,
     pub loop_play: bool,
+    /// `ColVanish`: the missile ends when it hits.
+    pub col_vanish: bool,
     #[allow(dead_code)]
     pub multi_show: bool,
     #[allow(dead_code)]
@@ -2432,6 +2434,7 @@ impl MissleCatalog {
         let c_zacc = col("Zacc");
         let c_lt = col("LifeTime");
         let c_loop = col("LoopPlay");
+        let c_colv = col("ColVanish");
         let c_a1 = col("AnimFile1");
         let c_i1 = col("AnimFileInfo1");
         let c_s1 = col("SndFile1");
@@ -2480,6 +2483,7 @@ impl MissleCatalog {
                     z_acc: cell_i32(&cells, c_zacc),
                     life_time: cell_i32(&cells, c_lt),
                     loop_play: cell_i32(&cells, c_loop) != 0,
+                    col_vanish: cell_i32(&cells, c_colv) != 0,
                     multi_show: cell_i32(&cells, c_multi_show) != 0,
                     col_follow_target: cell_i32(&cells, c_col_follow) != 0,
                     red_lum: cell_i32(&cells, c_red_lum).clamp(0, 255) as u8,
@@ -2688,6 +2692,25 @@ fn eval_cubic_bezier(p0: Vec2, c1: Vec2, c2: Vec2, p3: Vec2, u: f32) -> (Vec2, V
 /// Pixels per logical pixel of a sprite. A `@2x` file has twice the pixels on the same area.
 pub(crate) fn spr_density(spr_path: &str) -> f32 {
     if spr_path.to_ascii_lowercase().ends_with("@2x.spr") { 2.0 } else { 1.0 }
+}
+
+/// Height of a falling missile after `ticks`. `KMissle::OnFly` adds the speed to the height
+/// (in 1/1024) and then takes `Zacc` from the speed, once per tick; it stops at the ground.
+fn sky_drop_height(height: i32, z_speed: i32, z_acc: i32, ticks: f32) -> f32 {
+    let fall = z_speed as f32 * ticks - z_acc as f32 * ticks * (ticks - 1.0).max(0.0) * 0.5;
+    (height as f32 + fall / 1024.0).max(0.0)
+}
+
+/// Ticks until a falling missile is low enough to hit (`KMissle::CheckCollision`: 20 or less).
+fn sky_drop_ticks(height: i32, z_speed: i32, z_acc: i32) -> Option<i32> {
+    (1..=64).find(|&t| sky_drop_height(height, z_speed, z_acc, t as f32).floor() <= 20.0)
+}
+
+/// Start, end and seconds of a line missile that another missile starts at its own place. It has
+/// no target, so it goes on in the direction of that missile for its whole life.
+fn event_line(def: &MissleDef, from: Vec2, at: Vec2) -> (Vec2, Vec2, f32) {
+    let way = (at - from).normalize_or_zero() * (def.speed * def.life_time) as f32;
+    (at, at + way, def.life_time.max(1) as f32 / GAME_FPS)
 }
 
 fn position_spr_effect(
@@ -3331,6 +3354,10 @@ fn spawn_skill_visuals(
                 }
             }
             // Single projectile or stationary zone
+            _ if depth > 0 && def.move_kind == 1 && !stationary && from_scene.distance(to_scene) < 4.0 => {
+                let (start, end, secs) = event_line(def, from_scene, to_scene);
+                trajectories.push((start, end, 0.0, MissileMotion::Straight, Some(secs)));
+            }
             _ => {
                 let start = if stationary { to_scene } else { from_scene };
                 let motion = if stationary {
@@ -3390,8 +3417,13 @@ fn spawn_skill_visuals(
         };
         let is_stat = matches!(motion, MissileMotion::Stationary);
         let is_sky_drop = def.height >= 200 && (def.z_speed < 0 || is_stat);
+        let landing = (is_sky_drop && def.z_speed < 0 && def.col_vanish)
+            .then(|| sky_drop_ticks(def.height, def.z_speed, def.z_acc))
+            .flatten();
         let duration = if let Some(d_ov) = dur_override {
             d_ov
+        } else if let Some(ticks) = landing {
+            ticks.min(def.life_time.max(1)) as f32 / GAME_FPS
         } else if is_stat {
             if fly_skill_id > 0 {
                 (def.life_time.clamp(24, 48) as f32 / GAME_FPS).clamp(1.1, 2.2)
@@ -3541,8 +3573,10 @@ pub fn tick_skill_missiles(
             let boost = if m.z_acc > 10_000 { 1.15 } else { 1.0 };
             let arc = ((m.z_speed.abs() as f32 / 140.0) * boost).clamp(52.0, 108.0);
             m.height + (arc * 4.0 * u * (1.0 - u)).round() as i32
+        } else if is_sky_drop && m.z_speed < 0 {
+            sky_drop_height(m.height, m.z_speed, m.z_acc, m.t * GAME_FPS).round() as i32
         } else if is_sky_drop {
-            // Sky-drop falling meteor / ice rain (105 Vũ Đả Lê Hoa, 108 Mục Dã Lưu Tinh, 362 Thiên Ngoại Lưu Tinh)
+            // Sky-drop falling meteor / ice rain without `Zspeed`
             ((m.height as f32) * (1.0 - u) + 10.0 * u).round() as i32
         } else {
             m.height
@@ -3598,7 +3632,9 @@ pub fn tick_skill_missiles(
                 audio.play_skill_sfx(&end_snd);
             }
             if end_sid > 0 && next_depth <= 2 {
-                deferred_spawns.push((end_sid, end_lv, tp, tp, next_depth));
+                // A little behind the end point, so that the next missile knows the direction.
+                let from = tp - m.dir_vec.normalize_or_zero() * 2.0;
+                deferred_spawns.push((end_sid, end_lv, from, tp, next_depth));
             }
         }
     }
@@ -4148,6 +4184,18 @@ mod tests {
                 m.fly_spr
             );
         }
+
+        // 362 falls faster and faster and hits after 7 ticks (`KMissle::OnFly`), 108 after 4.
+        let fall = |sid| {
+            let m = missles.for_skill(&skills, sid).unwrap();
+            (m.col_vanish, sky_drop_ticks(m.height, m.z_speed, m.z_acc))
+        };
+        assert_eq!((fall(362), fall(433), fall(108)), ((true, Some(7)), (true, Some(7)), (true, Some(4))));
+        // 363 burns for its whole life and moves on in the direction of the meteor, 2 per tick.
+        let m363 = missles.for_skill(&skills, 363).expect("M170");
+        let (from, to, secs) = event_line(m363, Vec2::new(98.0, 100.0), Vec2::new(100.0, 100.0));
+        assert_eq!((from, to), (Vec2::new(100.0, 100.0), Vec2::new(208.0, 100.0)));
+        assert!((secs - 3.0).abs() < 1e-6);
 
         // Melee SkillStyle == 1 sub-skill indirection for Thiếu Lâm & Thiên Vương 90x
         for (sid, expect_mid) in [
