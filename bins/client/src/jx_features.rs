@@ -4139,6 +4139,45 @@ mod tests {
         }
     }
 
+    /// The whole of 362 with 363, as the client draws it, one entry per tick of a cast.
+    #[test]
+    fn meteor_starts_the_fire_on_the_ground() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/client");
+        if !root.is_dir() {
+            return;
+        }
+        let files = Files::scan(&root);
+        let mut world = World::new();
+        let skills = SkillCatalog::load(&files);
+        world.insert_resource(MissleCatalog::load(&files));
+        world.insert_resource(StateGraphicCatalog::load(&files));
+        world.insert_resource(skills);
+        world.insert_resource(files);
+        world.init_resource::<PlayerStats>();
+        world.insert_resource(Audio::silent());
+        world.init_resource::<crate::AnimCache>();
+        world.init_resource::<Assets<Image>>();
+        world.init_resource::<Time>();
+        world.init_resource::<HudActions>();
+        world.resource_mut::<HudActions>().pending_missiles.push((362, Vec2::new(1000.0, 1000.0), Vec2::new(1200.0, 1000.0)));
+        let mut schedule = Schedule::default();
+        schedule.add_systems(tick_skill_missiles);
+        let mut seen = Vec::new();
+        for _ in 0..90 {
+            world.resource_mut::<Time>().advance_by(std::time::Duration::from_secs_f32(1.0 / GAME_FPS));
+            schedule.run(&mut world);
+            let mut q = world.query::<(&Visibility, &SkillMissile)>();
+            seen.extend(q.iter(&world).filter(|(v, _)| **v != Visibility::Hidden).map(|(_, m)| (m.spr_path.clone(), m.target_scene)));
+        }
+        let ticks = |id| {
+            let spr = &world.resource::<MissleCatalog>().for_skill(world.resource::<SkillCatalog>(), id).unwrap().fly_spr;
+            seen.iter().filter(|(p, _)| p == spr).count()
+        };
+        // 7 ticks of fall, then the fire for its 54 ticks; the first tick of each only places it.
+        assert!((6..=7).contains(&ticks(362)), "362: {}", ticks(362));
+        assert!((53..=54).contains(&ticks(363)), "363: {}", ticks(363));
+    }
+
     #[test]
     fn authentic_skill_formations_chains_and_weapon_limits_match_vltk1() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/client");
