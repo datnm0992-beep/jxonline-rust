@@ -229,6 +229,12 @@ pub(crate) fn extract_timed_bonus_from_attrs(
         add_fire_dmg: get("addfiredamage_v", &mut max_f),
         add_fire_magic: get("addfiremagic_v", &mut max_f),
         fire_enhance_p: get("fireenhance_p", &mut max_f),
+        melee_ret_pct: get("meleedamagereturn_p", &mut max_f),
+        range_ret_pct: get("rangedamagereturn_p", &mut max_f),
+        mana_shield_pct: get("manashield_p", &mut max_f),
+        mana_max_pct: get("manamax_p", &mut max_f),
+        // An aura gives mana on its own beat (`heal_mana`).
+        mana_regen: 0,
     };
     (bonus, max_f)
 }
@@ -618,7 +624,7 @@ pub(crate) fn apply_aura_buff_now(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::combat::NpcGoldTemplateTable;
     use crate::listen::Role;
@@ -626,7 +632,34 @@ mod tests {
     use std::path::Path;
     use std::time::Instant;
 
-    fn make_test_npc(id: u32, world: i32, x: i32, y: i32, hp: i32) -> NpcInstance {
+    #[test]
+    fn uk2n_aura_86_run_speed_comes_from_aura_state() {
+        if std::env::var_os("JX_LUA_LIB").is_none() {
+            return;
+        }
+        let root = jx_data::DataRoot::open(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/uk2n"),
+        ).unwrap();
+        let tables = PlayerTables::load(&root);
+        let mut role = make_test_role("Nga My", &tables, 1, 0, 0);
+        let base = role.stats.run_speed;
+        role.stats.learn_magic(86, 20);
+        role.stats.refresh_passives(&tables, || &root);
+        assert_eq!(role.stats.run_speed, base);
+        role.active_aura = Some((86, 20));
+        let spec = resolve_aura_spec(&tables, &root, &role.stats, 86, 20).unwrap();
+        assert_eq!(spec.speed_pct, 66);
+        apply_aura_self_spec(&spec, &mut role, &tables, false);
+        assert!(role.stats.run_speed > base);
+        role.active_aura = None;
+        for _ in 0..spec.speed_frames.max(spec.timed_frames).max(18) {
+            role.stats.tick_skill_states();
+        }
+        role.stats.recalc_equip_bonuses(&tables);
+        assert_eq!(role.stats.run_speed, base);
+    }
+
+    pub(crate) fn make_test_npc(id: u32, world: i32, x: i32, y: i32, hp: i32) -> NpcInstance {
         NpcInstance {
             id,
             world,
@@ -749,6 +782,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn aura_pauses_in_safe_zone_resumes_outside_and_clears_on_death() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");
         let Ok(root) = jx_data::DataRoot::open(path) else { return };
