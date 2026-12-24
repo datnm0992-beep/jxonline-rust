@@ -4,7 +4,7 @@ type: epic
 priority: 2
 parent: 0uix
 deps: []
-owner: datnm0992-beep
+owner:
 github: 75
 ---
 
@@ -14,7 +14,16 @@ github: 75
 
 Sát thương của kỹ năng được ghép từ vũ khí, chỉ số và dữ liệu kỹ năng như bản gốc, không dùng số tự đặt.
 
-Epic này chưa có task con. Người nhận lập kế hoạch: đọc lại hàm gốc, chốt các điểm lệch, rồi tạo các task con.
+## Kế hoạch triển khai
+
+- [b6s2](b6s2-nguon-sat-thuong-vat-ly.md) Tách nguồn sát thương vật lý
+- [d8h3](d8h3-do-chinh-xac-theo-ky-nang.md) Truyền độ chính xác của kỹ năng tới đòn đánh
+- [k4p7](k4p7-nguon-sat-thuong-set.md) Tách thuộc tính tăng sát thương sét
+- [t6w9](t6w9-loai-gia-tri-hieu-ung-ngam.md) Xử lý độc, choáng và hệ theo dữ liệu
+
+Rà mã Rust tại `61cf920` cho thấy phần trăm và cộng thẳng vật lý vẫn đi qua cùng hàm tính, đường độc ngoại công còn cộng theo số nhịp và `element_effect` vẫn có bảng theo ID. Mã hiện đã đọc `stun_p`, nên task con cần tái hiện từng đường gây choáng trước khi đổi. Phần trăm chính xác phải đi qua cả đạn và PK. Phần tăng sét từ trang bị đã có trường riêng, cần kiểm tra nơi áp dụng.
+
+Các đề mục hiện trạng dưới đây là ghi chú ban đầu. Khi triển khai, cập nhật kết luận theo nhánh hiện tại và chốt quy tắc trước khi sửa. Ca kiểm thử dùng dữ liệu giả lập. Giữ epic mở cho đến khi các task con được xác minh.
 
 Các điểm lệch dưới đây được tìm bằng cách so với bản C++ cũ, không còn trong repo. Mã Rust đã được kiểm tra lại trên `main` tại `ab29b3694`. **Hành vi gốc phải đối chiếu lại với `re/dump/jx_linux_y` trước khi sửa.**
 
