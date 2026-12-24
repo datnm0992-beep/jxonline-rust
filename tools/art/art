@@ -58,8 +58,7 @@ def res(i):
 # ---------- game tables ----------
 class Table:
     def __init__(s, rel):
-        s.path = DATA / rel
-        if not s.path.exists(): die(f'no {s.path}; the runtime data is missing')
+        s.path = real(rel)
         s.raw = s.path.read_bytes(); s.lines = s.raw.split(b'\r\n' if b'\r\n' in s.raw else b'\n'); s.nl = b'\r\n' if b'\r\n' in s.raw else b'\n'
         try: s.raw.decode('utf-8'); s.enc = 'utf-8'
         except UnicodeDecodeError: s.enc = 'gb18030'
@@ -108,14 +107,14 @@ def pick(s, k):
 def real(path):   # the game's own spelling of a path; the game ignores upper and lower case
     p = DATA
     for part in Path(vpath(path)).parts:
-        p = next((e for e in (p.iterdir() if p.is_dir() else ()) if e.name.lower() == part.lower()), None) or die(f'not found in the game data: {path}')
+        p = next((e for e in (p.iterdir() if p.is_dir() else ()) if e.name.lower() == part.lower()), None) or die(f'not found in the game data ({DATA}): {path}')
     return p
 def original(r):
     if r.file: return real(r.c['install']['file'])
     return real(next((v for v in r.c['original'].values() if v.lower().strip().endswith('.spr')), None) or die(f'{r.id}: no original sprite in res.toml'))
 # ---------- build ----------
 def build(r, v, test=False):
-    bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender'); d = r.ver(v); sp = r.sprite(v); (d / 'model.py').exists() or die(f'{r.id} {v} has no model.py; it was made from PNG files'); out = WORK / f'{r.dir.name}-{v}{"-test" if test else ""}'
+    bl = shutil.which(CFG['blender']) or die('Blender not found; install it from blender.org (macOS: brew install --cask blender)'); d = r.ver(v); sp = r.sprite(v); (d / 'model.py').exists() or die(f'{r.id} {v} has no model.py; it was made from PNG files'); out = WORK / f'{r.dir.name}-{v}{"-test" if test else ""}'
     out.mkdir(parents=True, exist_ok=True)
     for p in out.glob('f_*.npy'): p.unlink()
     dirs = list(range(0, sp['dirs'], max(1, sp['dirs'] // 4))) if test else list(range(sp['dirs'])); frames = list(range(sp['frames'])); frames = frames if not test else [0] if sp['dirs'] > 1 else sorted({round((k + .5) * len(frames) / 6) for k in range(6)}); n = 1 if test else CFG['parallel']; jobs = []
@@ -132,7 +131,7 @@ def build(r, v, test=False):
     else:
         pack(r, v, out, d / 'sprite.spr', sp['dirs'] * sp['frames'], sp['dirs']); shutil.rmtree(out); finish(r, v)
 def pack(r, v, src, spr, n, dirs):
-    bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender'); sp = r.sprite(v); w, h = sp.get('size', [sp['canvas']] * 2); c = sp.get('center', sp['ref'])
+    bl = shutil.which(CFG['blender']) or die('Blender not found; install it from blender.org (macOS: brew install --cask blender)'); sp = r.sprite(v); w, h = sp.get('size', [sp['canvas']] * 2); c = sp.get('center', sp['ref'])
     job = dict(w=w, h=h, cx=c[0], cy=c[1], n=n, dirs=sp.get('header_dirs', dirs) if n == sp['dirs'] * sp['frames'] else dirs, interval=sp.get('interval', 50), margin=not r.file)
     if r.file and 'as' not in r.c['install'] and n == sp['dirs'] * sp['frames']:   # the client ignores the offset of fixed map pieces, so their boxes must stay
         s = load(original(r)); cx, cy = s['ref']; fs = [s['frame'](i) for i in range(s['n'])]
@@ -184,7 +183,7 @@ interval = {interval}
     users = [x['Name'].strip() for x in Table('settings/NpcS.txt').rows() if x.get('NpcResType', '').strip() == key]
     print(f'canvas {w}x{h}, {frames} frames of {interval} ms (the original lasts {long} ms). These actions share the file: {", ".join(same)}\nNPCs with this look: {len(users)} ({", ".join(users[:12])})\nNext: read tools/art/prompts/npc.md')
 def person_run(r, out, samples, groups, frames=()):
-    bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender'); sc = (r.dir / r.c.get('script', 'no-script')).resolve()
+    bl = shutil.which(CFG['blender']) or die('Blender not found; install it from blender.org (macOS: brew install --cask blender)'); sc = (r.dir / r.c.get('script', 'no-script')).resolve()
     if not sc.is_file(): die(f'no model script {sc}')
     shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True); env = os.environ | {'ART_ID': r.id}; n = min(CFG['parallel'], len(groups)); threads = max(1, (os.cpu_count() or 4) // n); left, on = list(groups), []
     while left or on:
@@ -237,13 +236,13 @@ def see(want=''):
     except KeyboardInterrupt: pass
 
 def draw_map(what, world, again=True):   # a picture of the map with the old and the new art, without the game
-    m = re.search(rf'(?m)^{int(world)}=(.+?)\s*$', (DATA / 'settings/MapList.ini').read_bytes().decode('utf-8', 'replace')) or die(f'no world {world} in MapList.ini')
+    m = re.search(rf'(?m)^{int(world)}=(.+?)\s*$', real('settings/MapList.ini').read_bytes().decode('utf-8', 'replace')) or die(f'no world {world} in MapList.ini')
     at = [int(x) for x in what.split(',')] if ',' in what else None; r = None if at else res(what)
     if r and not r.file: die('only for resources from "art new-file"; use: art see')
     newest = lambda x: x.active if x.active != 'old' else next((v for v in reversed(x.versions()) if (x.dir / v / 'sprite.spr').exists()), None)
     pick = lambda x: newest(x) if r and x.id == r.id else x.active if x.active != 'old' else None   # what is switched on, and the newest version of the thing itself
     swaps = [[x.c['install']['file'], str(x.dir / pick(x) / 'sprite.spr')] for x in all_res() if x.file and pick(x)]
-    out = WORK / f'map-{world}-{what.replace(",", "-")}'; out.mkdir(parents=True, exist_ok=True); bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender')
+    out = WORK / f'map-{world}-{what.replace(",", "-")}'; out.mkdir(parents=True, exist_ok=True); bl = shutil.which(CFG['blender']) or die('Blender not found; install it from blender.org (macOS: brew install --cask blender)')
     if not again and (out / 'new.png').exists() and (out / 'swaps').exists() and (out / 'swaps').read_text() == json.dumps(swaps) and all(Path(p).stat().st_mtime < (out / 'new.png').stat().st_mtime for _, p in swaps): return out
     job = dict(data=str(DATA), map=str(real('maps/' + vpath(m[1]))), out=str(out), swaps=swaps, find=r.c['install']['file'] if r else '', at=at, size=[1100, 900])
     q = subprocess.run([bl, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(ROOT / 'lib/mapview.py'), '--', json.dumps(job)], capture_output=True, text=True)
@@ -311,7 +310,7 @@ def new_file(i, path):
     if not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', i): die('ID: the pinyin of the original name, a-z, 0-9 and single "-", for example shi-shi-da-you')
     p = real(path); rel = p.relative_to(DATA)
     for r in all_res():
-        if r.id == i or r.file and r.c['install']['file'] == rel.as_posix(): die(f'{r.id} {r.dir.name} exists already')
+        if r.id == i or r.file and r.c['install']['file'].lower() == rel.as_posix().lower(): die(f'{r.id} {r.dir.name} exists already')
     if p.suffix.lower() != '.spr': die('only .spr files')
     s = load(p); (w, h), (cx, cy) = s['size'], s['ref']; top = rel.parts[1].lower() if rel.parts[0].lower() == 'spr' else 'map'
     dirs = s['dirs'] if s['dirs'] in (8, 16, 32) and s['n'] % s['dirs'] == 0 else 1; ref = [cx, cy] if cx or cy else [160, 192] if w > 160 else [0, 0]

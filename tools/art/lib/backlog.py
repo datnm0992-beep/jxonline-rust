@@ -30,8 +30,8 @@ def units(data, table, vpath, resources):
     """[{group, name, title, priority, facts, start}] without what tools/art/res has already."""
     have = {r.c['install']['file'].lower() for r in resources if r.file} | {('missile', r.c['target']['key']) for r in resources if not r.file}
     sprites = {}
-    for top in ('Spr', '游戏资源'):
-        for p in (data / top).rglob('*.spr'):
+    for top in (d for d in data.iterdir() if d.name.lower() in ('spr', '游戏资源')):   # "Spr" or "spr": the game ignores upper and lower case
+        for p in top.rglob('*.spr'):
             q = p.relative_to(data).as_posix()
             sprites[q.lower()] = q
     names, out = sorted(sprites.values()), []
