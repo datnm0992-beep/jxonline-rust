@@ -4,7 +4,7 @@ type: task
 priority: 3
 parent: zgnt
 deps: [lb1t]
-owner:
+owner: hvhai
 ---
 
 # [Art] Nâng cấp tường thành và chòi đá ở Chu Tiên Trấn
