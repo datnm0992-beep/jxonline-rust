@@ -961,7 +961,6 @@ pub struct PlayerTables {
     pub series: [SeriesGrowth; 5],
     pub skills: HashMap<u16, SkillDef>,
     pub skill_by_name: HashMap<String, u16>,
-    passive_action_speeds: HashMap<u16, Vec<(i32, i32)>>,
     /// `level_lead_exp.txt` rows: (lead EXP threshold to leave the level, party member count).
     pub lead_levels: Vec<(i64, i32)>,
     /// `level_add.txt` `LeadExpShare` per series (KLevelAdd::GetLeadExpShare).
@@ -988,8 +987,8 @@ pub const MAX_LEAD_LEVEL: i32 = 100;
 /// `nTotalFrame = base_frame * 100 / (100 + speed)` at 18 FPS.
 pub fn action_total_frames(base_frame: i32, speed: i32) -> i32 {
     let base = base_frame.max(1);
-    let denom = (100 + i64::from(speed)).max(10);
-    (i64::from(base) * 100 / denom).clamp(1, i64::from(i32::MAX)) as i32
+    let denom = (100 + speed).max(10);
+    (base * 100 / denom).max(1)
 }
 
 impl PlayerTables {
@@ -1246,27 +1245,6 @@ impl PlayerTables {
             }
         }
 
-        let passive_action_speeds = skills
-            .iter()
-            .filter(|(_, skill)| skill.is_passive())
-            .filter_map(|(&id, skill)| {
-                let settings: Vec<_> = skill.lvl_settings.iter()
-                    .filter(|(name, _)| {
-                        name.eq_ignore_ascii_case("attackspeed_v") || name.eq_ignore_ascii_case("castspeed_v")
-                    })
-                    .cloned()
-                    .collect();
-                if settings.is_empty() {
-                    return None;
-                }
-                let levels = (1..=63).map(|level| {
-                    let attrs = eval_skill_script_attribs(root, &skill.lvl_set_script, &settings, level);
-                    let value = |name| attrs.get(name).map_or(0, |&(v, _, _)| v);
-                    (value("attackspeed_v"), value("castspeed_v"))
-                }).collect();
-                Some((id, levels))
-            })
-            .collect();
         Self {
             walk_speed,
             run_speed,
@@ -1276,7 +1254,6 @@ impl PlayerTables {
             series,
             skills,
             skill_by_name,
-            passive_action_speeds,
             lead_levels,
             lead_exp_share,
             pk: crate::pk::PkConfig::load(root),
@@ -3766,34 +3743,15 @@ impl CharacterStats {
         Some((entry.level, leveled))
     }
 
-    fn action_speeds(&self, tables: &PlayerTables, equipment: &EquipBonuses) -> (i32, i32) {
-        let weapon = self.equipped_weapon_code();
-        let mut attack = equipment.attack_speed;
-        let mut cast = equipment.cast_speed;
-        for skill in &self.skills {
-            let Some(levels) = tables.passive_action_speeds.get(&skill.id) else { continue };
-            if skill.level <= 0 || !tables.skill_def(skill.id).is_some_and(|def| def.check_weapon(weapon).is_ok()) {
-                continue;
-            }
-            let level = self.effective_skill_level(skill.id, tables);
-            if let Some(&(attack_bonus, cast_bonus)) = levels.get((level - 1) as usize) {
-                attack = attack.saturating_add(attack_bonus);
-                cast = cast.saturating_add(cast_bonus);
-            }
-        }
-        (attack, cast)
-    }
-
-    /// Attack or cast cycle duration in milliseconds.
+    /// Authentic JX1 per-attack/cast cycle duration in milliseconds (`nTotalFrame * 1000 / 18`).
     pub fn attack_interval_ms(&self, tables: &PlayerTables, skill_id: u16) -> u128 {
         let is_phys = Self::is_basic_attack(skill_id)
             || tables.skill_def(skill_id).map(|d| d.is_physical).unwrap_or(true);
         let eb = self.compute_equip_bonuses();
-        let (attack_speed, cast_speed) = self.action_speeds(tables, &eb);
         let frames = if is_phys {
-            action_total_frames(tables.attack_frame, attack_speed)
+            action_total_frames(tables.attack_frame, eb.attack_speed)
         } else {
-            action_total_frames(tables.cast_frame, cast_speed)
+            action_total_frames(tables.cast_frame, eb.cast_speed)
         };
         (frames as u128 * 1000) / 18
     }
@@ -3804,7 +3762,6 @@ impl CharacterStats {
 
     pub fn stat_line_with_curse(&self, tables: &PlayerTables, curse_walk_speed_p: i32) -> String {
         let eb = self.compute_equip_bonuses();
-        let (attack_speed, cast_speed) = self.action_speeds(tables, &eb);
         let (rphy, rcold, rlight, rfire, rpois) = self.resistances(tables);
         let eff_str = self.strength + eb.str_b;
         let eff_dex = self.dexterity + eb.dex_b;
@@ -3863,8 +3820,8 @@ impl CharacterStats {
             (self.run_speed * (100 + curse_walk_speed_p).clamp(10, 300) / 100).max(1),
             tables.attack_frame,
             tables.cast_frame,
-            attack_speed,
-            cast_speed,
+            eb.attack_speed,
+            eb.cast_speed,
             self.damage_min(),
             self.damage_max(),
             self.attack_rating(),
