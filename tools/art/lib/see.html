@@ -10,6 +10,10 @@
   nav button { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; padding: 6px 8px; font: inherit; cursor: pointer; border-radius: 4px; }
   nav button[aria-current=true] { background: #3d4a35; }
   nav small { display: block; opacity: .7; }
+  nav summary { cursor: pointer; padding: 6px 4px; border-radius: 4px; }
+  nav summary span { opacity: .6; }
+  #list > details > summary { font-weight: 600; }
+  nav details > :not(summary) { margin-left: 12px; width: calc(100% - 12px); }
   main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   header { display: flex; flex-wrap: wrap; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #3a4038; align-items: center; }
   input, select, header button { font: inherit; }
@@ -175,12 +179,29 @@ async function open(item) {
   $('note').textContent = item.versions.length < 2 ? 'No new version is built yet.' : '';
 }
 
+// The list has groups, and groups in them: a kind of weapon, or the actions of one person. The names of the groups:
+const GROUPS = { npcres: 'People', skill: 'Skills', item: 'Items', map: 'Map' }, SETS = { jian: 'Swords', dao: 'Sabres', qiang: 'Spears', trees: 'Trees', buildings: 'Buildings and things' };
+const setOf = i => i.group === 'map' ? (/-shu-\d+$/.test(i.id) ? 'trees' : 'buildings') : i.group === 'skill' ? '' : i.set;
+const opened = new Set(); let shownFor = null;      // the groups that are open
 function drawList() {
-  const q = $('q').value.toLowerCase(); $('list').textContent = '';
+  const q = $('q').value.toLowerCase(), tree = new Map(); $('list').textContent = '';
+  if (current && shownFor !== current) { shownFor = current; opened.add(current.group).add(`${current.group}/${setOf(current)}`); }
   for (const i of items) {
     const all = family(i); if (all[0] !== i || !all.some(o => (o.id + ' ' + o.name).toLowerCase().includes(q))) continue;
-    const b = document.createElement('button'), m = document.createElement('small');
-    b.textContent = `${i.id} ${i.name}`; m.textContent = all.length < 2 ? `active: ${i.active}` : all.slice(1).map(o => `+ ${o.id} ${o.name}`).join(', ') + ` - active: ${all.map(o => `${o.id} ${o.active}`).join(', ')}`; b.append(m); b.setAttribute('aria-current', all.includes(current)); b.onclick = () => open(i); $('list').append(b);
+    const sets = tree.get(i.group) || tree.set(i.group, new Map()).get(i.group), set = setOf(i); sets.set(set, [...sets.get(set) || [], i]);
+  }
+  const entry = i => {
+    const all = family(i), b = document.createElement('button'), m = document.createElement('small');
+    b.textContent = `${i.id} ${i.name}`; m.textContent = all.length < 2 ? `active: ${i.active}` : all.slice(1).map(o => `+ ${o.id} ${o.name}`).join(', ') + ` - active: ${all.map(o => `${o.id} ${o.active}`).join(', ')}`; b.append(m); b.setAttribute('aria-current', all.includes(current)); b.onclick = () => open(i); return b;
+  };
+  const fold = (key, name, count, inside) => {
+    const d = document.createElement('details'), s = document.createElement('summary'), n = document.createElement('span');
+    n.textContent = ` ${count}`; s.append(name, n); d.append(s, ...inside); d.open = !!q || opened.has(key);
+    s.onclick = () => { if (!q) d.open ? opened.delete(key) : opened.add(key); }; return d;      // a click comes before the change
+  };
+  for (const g of [...new Set([...Object.keys(GROUPS), ...tree.keys()])].filter(g => tree.has(g))) {
+    const sets = [...tree.get(g)];
+    $('list').append(fold(g, GROUPS[g] || g, sets.reduce((n, [, a]) => n + a.length, 0), sets.flatMap(([set, a]) => !set || g === 'npcres' && a.length < 2 ? a.map(entry) : [fold(`${g}/${set}`, SETS[set] || (g === 'npcres' ? a[0].name.replace(/( \(|, ).*/, '') : set), a.length, a.map(entry))])));
   }
 }
 
