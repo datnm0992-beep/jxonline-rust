@@ -16,4 +16,5 @@
 
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
-| v1 | 2026-12-24 | Own model with three pixels for one, `../jian.py` | approved |
+| v1 | 2026-12-24 | Own model with three pixels for one, `../jian.py` | approved, but no beads as the grip |
+| v1 | 2026-12-24 | Grip of dark leather with a silver wire around it in place of the beads | |
