@@ -4,7 +4,7 @@ type: task
 priority: 3
 parent: zgnt
 deps: [64z1]
-owner:
+owner: hvhai
 ---
 
 # [Art] Nâng cấp ba cầu đá song song ở Chu Tiên Trấn
