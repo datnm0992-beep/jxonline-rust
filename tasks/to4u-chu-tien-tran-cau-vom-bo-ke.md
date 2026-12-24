@@ -4,7 +4,7 @@ type: task
 priority: 3
 parent: zgnt
 deps: [lb1t]
-owner:
+owner: hvhai
 ---
 
 # [Art] Nâng cấp hai cầu vòm, bờ kè và lan can kênh ở Chu Tiên Trấn
