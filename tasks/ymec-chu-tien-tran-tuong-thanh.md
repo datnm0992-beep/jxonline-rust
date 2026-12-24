@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 type: task
 priority: 3
 parent: zgnt
@@ -28,9 +28,9 @@ Các đoạn tường phải nối liền nhau ở cả hai hướng.
 
 ## Hoàn thành khi
 
-- [ ] Khung, điểm đặt, số khung hình của mọi file giống hình gốc và các phần ghép vẫn khớp trên map 100.
-- [ ] `cargo test -p client new_res` đạt.
-- [ ] Người dùng đã so sánh hình cũ và mới, và đồng ý.
+- [x] Khung, điểm đặt, số khung hình của mọi file giống hình gốc và các phần ghép vẫn khớp trên map 100.
+- [x] `cargo test -p client new_res` đạt.
+- [x] Người dùng đã so sánh hình cũ và mới, và đồng ý.
 
 ## Ngoài phạm vi
 
