@@ -1939,7 +1939,7 @@ fn missiles_end_without_event_when_the_caster_changes_state_u953() {
 
 #[test]
 #[cfg_attr(no_server_data, ignore = "cần data/server")]
-fn other_schools_keep_their_damage_rhythm_u953() {
+fn configured_damage_interval_does_not_depend_on_skill_id_252() {
     let Some(world) = world_for_missiles() else { return };
     add_target(&world, 1, FLY_ORIGIN.0 + 20, FLY_ORIGIN.1);
     // The same data as 340, under an id that is not on the list.
@@ -1956,7 +1956,7 @@ fn other_schools_keep_their_damage_rhythm_u953() {
     let log = fly_for(&world, 40);
     let ticks: Vec<usize> =
         log.iter().enumerate().filter(|(_, (_, h))| h.contains(&1)).map(|(i, _)| i).collect();
-    assert_eq!(ticks[1] - ticks[0], 8, "{ticks:?}");
+    assert_eq!(ticks[1] - ticks[0], sdef.missle_dmg_interval as usize + 1, "{ticks:?}");
 }
 
 /// Registers a push channel for the caster and returns its receiving end.
@@ -2037,13 +2037,15 @@ fn a_missile_that_stops_at_its_target_ends_as_hit_afwf() {
 
 #[test]
 #[cfg_attr(no_server_data, ignore = "cần data/server")]
-fn skills_off_the_list_send_no_missile_lines_afwf() {
+fn skill_outside_the_old_list_sends_missile_lifecycle_252() {
     let Some(world) = world_for_missiles() else { return };
     let rx = listen_to_pushes(&world);
     cast_at(&world, 357, 20, (FLY_ORIGIN.0 + 200, FLY_ORIGIN.1));
     fly_until_gone(&world);
     let (new, end) = missile_lines(&rx);
-    assert!(new.is_empty() && end.is_empty());
+    assert!(!new.is_empty());
+    assert_eq!(new.len(), end.len());
+    assert!(new.iter().all(|(id, _)| end.iter().any(|(ended_id, _)| ended_id == id)));
 }
 
 /// `world_for_missiles` with a caster who has `skill_id` at level 5 and its weapon.

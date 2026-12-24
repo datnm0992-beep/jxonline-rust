@@ -57,29 +57,6 @@ pub enum SkillElement {
     Fire,
 }
 
-/// Tang Men (Đường Môn), Cui Yan (Thúy Yên), and Wudang (Võ Đang) attack skills and traps up to 9x,
-/// with the skills they trigger. Their missiles follow the `KMissle` rules of `jx_linux_y` exactly.
-pub fn is_tangmen_missile_skill(skill_id: u16) -> bool {
-    matches!(
-        skill_id,
-        45 | 54 | 58 | 102 | 105 | 108 | 111 | 112 | 113 | 162 | 227 | 249 | 301..=304 | 336..=342 | 345..=352 | 365 | 368 | 371 | 382
-    )
-}
-
-/// Skills whose missiles the client draws from `mnew` and `mend` instead of guessing the
-/// flight from `pcast`.
-pub fn is_server_drawn_skill(skill_id: u16) -> bool {
-    matches!(
-        skill_id,
-        45 | 54 | 58 | 162 | 227 | 249 | 301..=304 | 336..=342 | 345..=352 | 365 | 368 | 371 | 382
-    )
-}
-
-/// Tang Men (Đường Môn) skills that open a standing area at the target (`SKILL_MF_AtTarget`).
-pub fn is_target_zone_skill(skill_id: u16) -> bool {
-    matches!(skill_id, 54 | 249 | 302)
-}
-
 /// Tang Men (Đường Môn) traps: missiles that lie on the ground until a monster comes.
 pub fn is_trap_skill(skill_id: u16) -> bool {
     matches!(skill_id, 303 | 345 | 347 | 349 | 351)
@@ -97,6 +74,7 @@ pub struct SkillDef {
     pub skill_style: i32,
     pub missles_form: i32,
     pub child_skill_id: i32,
+    pub has_missile: bool,
     pub child_skill_level: i32,
     pub child_skill_num: i32,
     pub missle_dmg_range: i32,
@@ -528,14 +506,9 @@ impl SkillDef {
                 out.collide_skill_id = v3 as u16;
             }
         }
-        if let Some(&(life, _, _)) = attrs.get("missle_lifetime_v") {
-            if life > 0 && is_tangmen_missile_skill(self.id) {
-                out.missle_life_time = life;
-            }
-        }
         if let Some(&(v1, v2, v3)) = attrs.get("skill_flyevent") {
             out.fly_event = v1 != 0;
-            if v2 > 0 && is_tangmen_missile_skill(self.id) {
+            if v2 > 0 {
                 out.fly_event_time = v2;
             }
             if v3 > 0 {
@@ -549,6 +522,13 @@ impl SkillDef {
             }
         }
         out
+    }
+
+    /// An authoritative projectile needs an actual missile row. Buffs and curses
+    /// have their own dispatch even when their data includes a visual missile.
+    pub fn uses_server_missile(&self) -> bool {
+        self.has_missile && !self.client_send && !self.is_passive()
+            && !self.is_buff_or_heal() && !self.is_curse()
     }
 
     /// Mana cost from Lua `skill_cost_v` when declared, falling back to `self.mana_cost(level)`.
@@ -1327,6 +1307,7 @@ impl PlayerTables {
                         skill_style,
                         missles_form,
                         child_skill_id,
+                        has_missile: tab.get_int(row, "BaseSkill", 1) != 0 && missle_meta.contains_key(&child_skill_id),
                         child_skill_level,
                         child_skill_num,
                         missle_dmg_range,
@@ -4094,6 +4075,22 @@ impl CharacterStats {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn issue252_selects_server_missiles_from_configuration_without_id_lists() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/issue252");
+        let root = super::DataRoot::open(path).unwrap();
+        let tables = super::PlayerTables::load(&root);
+        for id in 1001..=1010 {
+            assert!(tables.skill_def(id).unwrap().uses_server_missile(), "skill {id}");
+        }
+        for id in 1011..=1015 {
+            assert!(!tables.skill_def(id).unwrap().uses_server_missile(), "skill {id}");
+        }
+        let stationary = tables.skill_def(1010).unwrap();
+        assert_eq!((stationary.missle_speed, stationary.missle_dmg_interval), (0, 8));
+        let spread = tables.skill_def(1009).unwrap();
+        assert_eq!(spread.event_skill_for(super::MissleEventKind::Fly, 9), Some((1001, 9)));
+    }
     use super::*;
     use crate::item::ITEM_GENRE_EQUIP;
     use std::path::Path;

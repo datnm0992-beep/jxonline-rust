@@ -752,6 +752,8 @@ Decompile trực tiếp từ `re/dump/jx_linux_y` (6.0 Bạch Kim) bằng Ghidra
 
 ## Phần 15 - Di chuyển `KMissle::OnFly` / `StepFly` và biên vùng (`nf3h`)
 
+Ở Rust (#252), đường đạn PvE dùng cấu hình tại cấp thi triển. Điều kiện chọn luồng đồng bộ `mnew` / `mend` là kỹ năng cơ sở có bản ghi đạn và do server xử lý. Kỹ năng bị động, buff và bùa có đường xử lý riêng. Quy tắc quạt, lưới vùng và nhịp va chạm dùng chung cho đạn đi qua luồng này. Thao tác đặt bẫy vẫn dùng đường lệnh riêng.
+
 Decompile trực tiếp từ `re/dump/jx_linux_y` (6.0 Bạch Kim) bằng Ghidra 12.2:
 
 | Hàm | Địa chỉ | Kết luận | Cài đặt Rust |

@@ -3084,6 +3084,10 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                 role.last_combat_tick = now;
                 role.stat_dirty = true;
 
+                let resolved = {
+                    let root = world.root.lock().expect("root");
+                    d.resolved_at_level(&root, lv)
+                };
                 spawn_ring_missiles(
                     world,
                     &name,
@@ -3092,7 +3096,7 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                     cx,
                     cy,
                     lv,
-                    d,
+                    &resolved,
                     player_ar,
                     seed,
                     uses_ar,
@@ -3112,8 +3116,9 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                 ));
                 let caster_hash = crate::team::fnv1a(&name);
                 let aact = action_kind_for_skill(&world.player_tables, skill_id);
+                let srv = if resolved.uses_server_missile() { " srv" } else { "" };
                 let cast_line =
-                    format!("pcast {caster_hash} {aact} {cdir} {skill_id} {cdur} {cx} {cy} {cx} {cy}\n");
+                    format!("pcast {caster_hash} {aact} {cdir} {skill_id} {cdur} {cx} {cy} {cx} {cy}{srv}\n");
                 push_to_world_others_locked(&accounts, world, "", cworld, &cast_line);
                 drop(accounts);
                 return out;
@@ -3450,8 +3455,15 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                     .clamp(180, 1200) as u32;
                 let aact = action_kind_for_skill(&world.player_tables, skill_id);
                 let caster_hash = crate::team::fnv1a(&name);
-                // `srv`: this cast has real missiles, which the client draws from `mnew`.
-                let srv = if crate::player::is_server_drawn_skill(skill_id) { " srv" } else { "" };
+                let missile = sdef
+                    .filter(|d| !CharacterStats::is_basic_attack(skill_id) && d.uses_server_missile())
+                    .map(|d| {
+                        let root = world.root.lock().expect("root");
+                        d.resolved_at_level(&root, skill_lv)
+                    })
+                    .filter(|d| d.uses_server_missile());
+                // Send the same choice to the client that the server uses to spawn the missile.
+                let srv = if missile.is_some() { " srv" } else { "" };
                 pending_cast_push = Some((
                     tworld,
                     format!("pcast {caster_hash} {aact} {adir} {skill_id} {adur_ms} {ax} {ay} {tx} {ty}{srv}\n"),
@@ -3514,21 +3526,9 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                 let uses_ar = CharacterStats::is_basic_attack(skill_id)
                     || sdef.is_some_and(|d| d.is_use_ar);
 
-                // Route moving missile skills (e.g. 357 Phi Long Tại Thiên, 359 Thiên Hạ Vô Cẩu)
-                // through `spawn_skill_missiles` so every missile flies, homes, collides, and
-                // triggers `CollideEvent` (e.g. 389 Long Chiến Ư Dã) independently.
-                if let Some(d) = sdef.filter(|d| {
-                    !CharacterStats::is_basic_attack(skill_id)
-                        && d.child_skill_id > 0
-                        && (d.missle_move_kind != 0
-                            || crate::player::is_target_zone_skill(skill_id))
-                        && !d.client_send
-                }) {
+                // Each configured missile owns its collision and child events.
+                if let Some(resolved) = missile {
                     drop(npcs);
-                    let resolved = {
-                        let root = world.root.lock().expect("root");
-                        d.resolved_at_level(&root, skill_lv)
-                    };
                     let abrade_seed = now ^ ((npc_id as u64) << 12) ^ (role.x as u64) ^ 0x4142_5241;
                     let (abraded, notices) = role.stats.abrade_equipped(AbradeKind::Attack, abrade_seed);
                     if abraded {

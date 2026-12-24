@@ -1,0 +1,3 @@
+MissleId	MoveKind	LifeTime	Speed	DmgInterval
+201	1	18	16	0
+202	0	40	0	8
