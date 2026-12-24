@@ -26,11 +26,16 @@ Vị trí: `spawn_skill_missiles` và `tick_missiles` trong `bins/gameserver/src
 
 ## Hoàn thành khi
 
-- [ ] Test: 342 có 5 đạn cách nhau 5,625 độ, đảo chiều sau 16 tick bay, và mỗi đạn mất ở lần chạm đầu.
-- [ ] Test: 341 trúng cùng một quái ở lượt đi và ở lượt về.
-- [ ] Test: 45 tới mục tiêu ở khoảng cách gần và xa, và không đảo chiều.
+- [x] Test: 342 có 5 đạn cách nhau 5,625 độ, đảo chiều sau 16 tick bay, và mỗi đạn mất ở lần chạm đầu.
+- [x] Test: 341 trúng cùng một quái ở lượt đi và ở lượt về.
+- [x] Test: 45 tới mục tiêu ở khoảng cách gần và xa, và không đảo chiều.
 - [ ] `RE.md` đã sửa, `cargo test -p gameserver` đạt.
 
 ## Ngoài phạm vi
 
 Hình ở client (`e93c`).
+
+## Ghi chú
+
+- Đã chạy 6 test `missile_motion_tests`: tất cả đạt. Đã cập nhật `RE.md` theo pseudocode đã trích xuất trong `re/dump/src/KMissle.c` và `re/dump/src/KSkill.c`; REA/Ghidra MCP không có trong môi trường hiện tại.
+- `cargo test -p gameserver` không chạy được bằng toolchain MSVC vì thiếu `link.exe`. Bản GNU biên dịch thành công nhưng toàn bộ suite có 36 test thất bại và 187 đạt; nhiều test Lua báo không nạp được `lua5.4.dll`, một số fixture/dữ liệu cũng thất bại. Vì vậy chưa tick điều kiện suite tổng thể.

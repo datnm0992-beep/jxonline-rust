@@ -35,6 +35,10 @@ pub(crate) struct ActiveMissile {
     pub vy: f64,
     pub speed: f64,
     pub move_kind: i32,
+    /// `MissleHeight << 10`, matching `KMissleDataStruct::m_nHeight` fixed-point units.
+    pub height_fp: i64,
+    pub height_speed_fp: i64,
+    pub z_acceleration: i64,
     pub angle: f64,
     pub orbit_radius: f64,
     pub rolled_back: bool,
@@ -65,6 +69,64 @@ pub(crate) struct ActiveMissile {
     pub elem: Option<crate::player::SkillElement>,
     pub eval_dmg: crate::player::EvaluatedSkillDamage,
     pub prev_temps: [i32; 3],
+}
+
+fn parabola_initial_height_speed(distance: f64, speed: f64, z_acceleration: i32) -> i64 {
+    if speed <= 0.0 || z_acceleration <= 0 {
+        return 0;
+    }
+    let distance = distance.round().max(0.0) as i64;
+    let flight_ticks = distance / speed.round().max(1.0) as i64;
+    ((flight_ticks - 1) * z_acceleration as i64) / 2
+}
+
+fn step_parabola(height_fp: i64, height_speed_fp: i64, z_acceleration: i64) -> (i64, i64, i64) {
+    let next_height = (height_fp + height_speed_fp).max(0);
+    (next_height, height_speed_fp - z_acceleration, next_height >> 10)
+}
+
+fn parabola_can_collide(height_z: i64) -> bool {
+    (1..=20).contains(&height_z)
+}
+
+fn rollback_midpoint(start_life_time: u32, life_time: u32) -> u32 {
+    start_life_time + life_time.saturating_sub(start_life_time) / 2
+}
+
+fn maybe_reverse_rollback(
+    age: u32,
+    start_life_time: u32,
+    life_time: u32,
+    vx: &mut f64,
+    vy: &mut f64,
+    rolled_back: &mut bool,
+    hit_ids: &mut Vec<u32>,
+) {
+    if !*rolled_back && age >= rollback_midpoint(start_life_time, life_time) {
+        *vx = -*vx;
+        *vy = -*vy;
+        *rolled_back = true;
+        hit_ids.clear();
+    }
+}
+
+fn direction64(angle: f64) -> i32 {
+    (angle * 64.0 / std::f64::consts::TAU).round() as i32
+}
+
+fn spread_angle64(base_angle: f64, param1: i32, count: usize, index: usize) -> f64 {
+    let offset = index as i64 - (count / 2) as i64;
+    let dir = (direction64(base_angle) as i64 + offset * param1 as i64).rem_euclid(64);
+    dir as f64 * std::f64::consts::TAU / 64.0
+}
+
+fn record_missile_hit(hit_ids: &mut Vec<u32>, npc_id: u32, col_vanish: bool) -> Option<bool> {
+    if hit_ids.contains(&npc_id) {
+        None
+    } else {
+        hit_ids.push(npc_id);
+        Some(col_vanish)
+    }
 }
 
 /// Runs the NPC's `OnDeath` Lua script (if any) without holding `accounts` or `npcs` locks,
@@ -757,12 +819,13 @@ pub(super) fn spawn_skill_missiles(
     let dmg_radius =
         crate::player::cell_range_to_scene_px(sdef.missle_dmg_range.max(1)).max(collid_radius);
     let dmg_interval = sdef.missle_dmg_interval;
+    let target_distance = dx.hypot(dy);
     let mut missiles = world.missiles.lock().expect("missiles");
     for i in 0..count {
         let mseed = seed ^ (i as u64).wrapping_mul(0x9E37_79B9);
         let start_life_time = sdef.missle_generate_time(i, mseed);
         let total_life = base_life.saturating_add(start_life_time);
-        let (sx, sy, angle, cx, cy, orbit_r) = match sdef.missles_form {
+        let (mut sx, mut sy, mut angle, mut cx, mut cy, mut orbit_r) = match sdef.missles_form {
             // 0: SKILL_MF_Wall — perpendicular wall across aim direction
             0 => {
                 let perp = base_angle + std::f64::consts::FRAC_PI_2;
@@ -851,7 +914,18 @@ pub(super) fn spawn_skill_missiles(
                 first_step,
             ),
         };
+        if matches!(skill_id, 341 | 342) {
+            // `KSkill::CastSpread`: these two SHXT skills use 64 compass directions;
+            // Param1 is a direction-step count, not degrees.
+            angle = spread_angle64(base_angle, sdef.param1, count, i);
+            sx = origin_x as f64 + angle.cos() * first_step;
+            sy = origin_y as f64 + angle.sin() * first_step;
+            cx = origin_x as f64;
+            cy = origin_y as f64;
+            orbit_r = 0.0;
+        }
         let (sa, ca) = angle.sin_cos();
+        let height_fp = (sdef.missle_height as i64) << 10;
         missiles.push(ActiveMissile {
             acct: acct.to_string(),
             world_id,
@@ -867,6 +941,13 @@ pub(super) fn spawn_skill_missiles(
             vy: sa * speed,
             speed,
             move_kind: sdef.missle_move_kind,
+            height_fp,
+            height_speed_fp: if sdef.missle_move_kind == 7 {
+                parabola_initial_height_speed(target_distance, speed, sdef.missle_zacc)
+            } else {
+                0
+            },
+            z_acceleration: sdef.missle_zacc.max(0) as i64,
             angle,
             orbit_radius: orbit_r,
             rolled_back: false,
@@ -1142,19 +1223,29 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                     m.x += m.vx;
                     m.y += m.vy;
                 }
-                // 7: RollBack — reverse direction at midpoint
-                7 => {
-                    let mid = (m.start_life_time + m.life_time) / 2;
-                    if !m.rolled_back && m.age >= mid {
-                        m.vx = -m.vx;
-                        m.vy = -m.vy;
-                        m.rolled_back = true;
-                        m.hit_ids.clear();
-                    }
+                // 100: RollBack — reverse once at `start + (life - start) / 2`.
+                100 => {
+                    maybe_reverse_rollback(
+                        m.age,
+                        m.start_life_time,
+                        m.life_time,
+                        &mut m.vx,
+                        &mut m.vy,
+                        &mut m.rolled_back,
+                        &mut m.hit_ids,
+                    );
                     m.x += m.vx;
                     m.y += m.vy;
                 }
-                // 1: Line, 6: Parabola, default: straight motion
+                // 1: Line, 7: Parabola, default: straight motion.
+                7 => {
+                    m.x += m.vx;
+                    m.y += m.vy;
+                    let (height_fp, height_speed_fp, _) =
+                        step_parabola(m.height_fp, m.height_speed_fp, m.z_acceleration);
+                    m.height_fp = height_fp;
+                    m.height_speed_fp = height_speed_fp;
+                }
                 _ => {
                     m.x += m.vx;
                     m.y += m.vy;
@@ -1171,7 +1262,7 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
             }
 
             // `TestBarrier`: moving non-orbit missiles stop on map obstacles.
-            if matches!(m.move_kind, 1 | 4 | 5 | 7)
+            if matches!(m.move_kind, 1 | 4 | 5 | 100)
                 && m.speed > 0.0
                 && !is_walkable_pos(&world.obstacles, m.world_id, mx, my)
             {
@@ -1210,16 +1301,19 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                 );
             }
 
+            let height_z = m.height_fp >> 10;
+            if m.move_kind == 7 && height_z < 1 {
+                vanished = true;
+            }
+            let parabola_can_collide = m.move_kind != 7 || parabola_can_collide(height_z);
+
             let mut collided_npc: Option<u32> = None;
             let mut collided_pos: Option<(i32, i32)> = None;
             // Mirrors `KMissle::ProcessCollision()` (`0x0808ca10`): only resolve server collision
             // when `m_byClientSend == 0`, and respect `m_ulDamageInterval` (`0x0808c950`).
-            if !vanished && !m.client_send && can_damage {
+            if !vanished && !m.client_send && can_damage && parabola_can_collide {
                 for npc in npcs.iter_mut() {
                     if npc.world != m.world_id || npc.kind != 0 || npc.state.is_dead() {
-                        continue;
-                    }
-                    if m.hit_ids.contains(&npc.id) {
                         continue;
                     }
                     // Swept segment distance `(prev_x, prev_y) -> (m.x, m.y)` prevents tunneling.
@@ -1239,7 +1333,11 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                     if dist_sq > m.collid_radius * m.collid_radius {
                         continue;
                     }
-                    m.hit_ids.push(npc.id);
+                    let Some(hit_vanish) =
+                        record_missile_hit(&mut m.hit_ids, npc.id, m.col_vanish)
+                    else {
+                        continue;
+                    };
                     collided_npc = Some(npc.id);
                     collided_pos = Some((npc.x, npc.y));
                     let tseed = m.seed ^ 0xC817 ^ (npc.id as u64);
@@ -1345,7 +1443,7 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                         npc.aggro = Some(m.acct.clone());
                         caster_pushes.push((m.acct.clone(), format!("miss {}\n", npc.id)));
                     }
-                    if m.col_vanish {
+                    if hit_vanish {
                         vanished = true;
                         break;
                     }
@@ -1576,6 +1674,83 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
     }
     for ev in &deaths {
         finalize_background_npc_death(world, now, ev);
+    }
+}
+
+#[cfg(test)]
+mod missile_motion_tests {
+    use super::*;
+
+    #[test]
+    fn skill_342_spread_uses_five_adjacent_compass_directions() {
+        let angles: Vec<_> = (0..5).map(|i| spread_angle64(0.0, 1, 5, i)).collect();
+        let step = std::f64::consts::TAU / 64.0;
+        let expected = [-2.0, -1.0, 0.0, 1.0, 2.0];
+        for (angle, direction) in angles.iter().zip(expected) {
+            let actual = angle.rem_euclid(std::f64::consts::TAU);
+            let target = (direction * step).rem_euclid(std::f64::consts::TAU);
+            let delta = (actual - target).abs();
+            let error = delta.min(std::f64::consts::TAU - delta);
+            assert!(error < 1e-10, "{angle} != {target}");
+        }
+        for pair in angles.windows(2) {
+            assert!(((pair[1] - pair[0]).rem_euclid(std::f64::consts::TAU) - step).abs() < 1e-10);
+        }
+    }
+
+    #[test]
+    fn rollback_reverses_after_sixteen_flight_ticks_and_can_hit_again() {
+        let mut vx = 20.0;
+        let mut vy = 0.0;
+        let mut rolled_back = false;
+        let mut hits = vec![77];
+        maybe_reverse_rollback(15, 0, 32, &mut vx, &mut vy, &mut rolled_back, &mut hits);
+        assert_eq!(vx, 20.0);
+        assert!(!rolled_back);
+        maybe_reverse_rollback(16, 0, 32, &mut vx, &mut vy, &mut rolled_back, &mut hits);
+        assert_eq!(vx, -20.0);
+        assert!(rolled_back);
+        assert!(hits.is_empty());
+        assert_eq!(record_missile_hit(&mut hits, 77, false), Some(false));
+    }
+
+    #[test]
+    fn rollback_midpoint_includes_delayed_start_life() {
+        assert_eq!(rollback_midpoint(4, 36), 20);
+    }
+
+    #[test]
+    fn spread_missiles_vanish_on_their_first_collision() {
+        let mut projectiles: Vec<Vec<u32>> = (0..5).map(|_| Vec::new()).collect();
+        for hits in &mut projectiles {
+            assert_eq!(record_missile_hit(hits, 91, true), Some(true));
+            assert_eq!(record_missile_hit(hits, 91, true), None);
+        }
+    }
+
+    #[test]
+    fn parabola_45_reaches_near_and_far_targets_without_rollback() {
+        for (distance, expected_ticks) in [(320.0, 16), (640.0, 32)] {
+            let mut x = 0.0;
+            let vx = 20.0;
+            let mut height = 0_i64;
+            let mut height_speed = parabola_initial_height_speed(distance, vx, 1024);
+            for _ in 0..expected_ticks {
+                x += vx;
+                (height, height_speed, _) = step_parabola(height, height_speed, 1024);
+            }
+            assert_eq!(x, distance);
+            assert_eq!(height, 0, "the arc returns to its launch height at the target");
+            assert_eq!(vx, 20.0, "Parabola must not reverse");
+        }
+    }
+
+    #[test]
+    fn parabola_collision_is_gated_to_heights_one_through_twenty() {
+        assert!(!parabola_can_collide(0));
+        assert!(parabola_can_collide(1));
+        assert!(parabola_can_collide(20));
+        assert!(!parabola_can_collide(21));
     }
 }
 

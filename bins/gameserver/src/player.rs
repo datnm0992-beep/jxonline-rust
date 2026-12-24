@@ -80,6 +80,8 @@ pub struct SkillDef {
     pub missle_move_kind: i32,
     pub missle_speed: i32,
     pub missle_life_time: i32,
+    pub missle_height: i32,
+    pub missle_zacc: i32,
     pub msls_generate: i32,
     pub msls_generate_data: i32,
     pub wait_time: i32,
@@ -1068,7 +1070,10 @@ impl PlayerTables {
 
         let mut skills = HashMap::new();
         let mut skill_by_name = HashMap::new();
-        let mut missle_meta: HashMap<i32, (i32, i32, u32, bool, bool, bool, bool, i32, i32, i32)> =
+        let mut missle_meta: HashMap<
+            i32,
+            (i32, i32, u32, bool, bool, bool, bool, i32, i32, i32, i32, i32),
+        > =
             HashMap::new();
         if let Ok(txt) = root.read_text(r"\settings\Missles.txt") {
             let tab = TabFile::parse(&txt);
@@ -1087,6 +1092,8 @@ impl PlayerTables {
                 let move_kind = tab.get_int(row, "MoveKind", 0);
                 let speed = tab.get_int(row, "Speed", 0).max(0);
                 let life_time = tab.get_int(row, "LifeTime", 0).max(0);
+                let height = tab.get_int(row, "MissleHeight", 0);
+                let zacc = tab.get_int(row, "Zacc", 0);
                 missle_meta.insert(
                     mid,
                     (
@@ -1100,6 +1107,8 @@ impl PlayerTables {
                         move_kind,
                         speed,
                         life_time,
+                        height,
+                        zacc,
                     ),
                 );
             }
@@ -1153,10 +1162,12 @@ impl PlayerTables {
                     missle_move_kind,
                     missle_speed,
                     missle_life_time,
+                    missle_height,
+                    missle_zacc,
                 ) = missle_meta
                     .get(&child_skill_id)
                     .copied()
-                    .unwrap_or((1, 1, 0, false, true, false, false, 0, 0, 0));
+                    .unwrap_or((1, 1, 0, false, true, false, false, 0, 0, 0, 0, 0));
                 let is_physical = tab.get_int(row, "IsPhysical", 0) != 0;
                 let is_melee = tab.get_int(row, "IsMelee", 0) != 0;
                 let is_use_ar = tab.get_int(row, "IsUseAR", 0) != 0;
@@ -1207,6 +1218,8 @@ impl PlayerTables {
                         missle_move_kind,
                         missle_speed,
                         missle_life_time,
+                        missle_height,
+                        missle_zacc,
                         msls_generate,
                         msls_generate_data,
                         wait_time,
