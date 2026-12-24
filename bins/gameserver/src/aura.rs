@@ -805,7 +805,8 @@ pub(crate) mod tests {
             },
         );
 
-        let near_npc = make_test_npc(10, 193, 37450, 93758, 500);
+        // `69` Vô Hình Độc -> `M94` has `DmgRange = 4` (`|dx| < 4`, max 3 cells from cell 1166 -> 1169).
+        let near_npc = make_test_npc(10, 193, 37410, 93758, 500);
         let far_npc = make_test_npc(11, 193, 39000, 93758, 500);
         let mut npcs = vec![near_npc.clone(), far_npc.clone()];
         let safe_zones: HashMap<i32, HashSet<(i32, i32)>> = HashMap::new();
@@ -834,7 +835,7 @@ pub(crate) mod tests {
             .expect("role present");
         let _ = Instant::now();
         let _ = NpcGoldTemplateTable::default();
-        npcs[0] = make_test_npc(10, 193, 37450, 93758, 500);
+        npcs[0] = make_test_npc(10, 193, 37410, 93758, 500);
         let mut sz = HashMap::new();
         sz.insert(193, HashSet::from([cell]));
         tick_auras(
