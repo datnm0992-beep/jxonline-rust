@@ -1,0 +1,11 @@
+file	Spr/npcres/enemy/enemy076/gai-bang-di-zi-wlk@2x.spr	v1/sprite.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy076	FightWalk	gai-bang-di-zi-wlk@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy076	NormalWalk	gai-bang-di-zi-wlk@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy076	FightRun	gai-bang-di-zi-wlk@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy076	NormalRun	gai-bang-di-zi-wlk@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy076	JunpFly	gai-bang-di-zi-wlk@2x.spr
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy076	FightWalk	"408,8,31"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy076	NormalWalk	"408,8,31"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy076	FightRun	"408,8,31"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy076	NormalRun	"408,8,31"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy076	JunpFly	"408,8,31"

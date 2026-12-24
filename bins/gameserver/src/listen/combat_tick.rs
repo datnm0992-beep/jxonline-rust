@@ -18,9 +18,55 @@ pub(crate) struct PendingProjectile {
     pub prev_temps: [i32; 3],
 }
 
+/// `MISSLE_MMK_Follow` in `eMissleMoveKind` (DWARF of `jx_linux_y`).
+const MOVE_FOLLOW: i32 = 5;
+/// `MISSLE_MMK_Parabola` in `eMissleMoveKind` (DWARF of `jx_linux_y`).
+const MOVE_PARABOLA: i32 = 7;
+/// `MISSLE_MMK_RollBack` in `eMissleMoveKind` (DWARF of `jx_linux_y`).
+const MOVE_ROLL_BACK: i32 = 100;
+
+/// Map cell of a scene position (32 x 32 px).
+fn cell_of(x: f64, y: f64) -> (i32, i32) {
+    ((x.round() as i32).div_euclid(32), (y.round() as i32).div_euclid(32))
+}
+
+/// Source of the missile ids in `mnew` and `mend`; `0` marks a missile that is not announced.
+static NEXT_MISSILE_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+
+/// A trap on the ground: the `mnew` line without its times, and the time it was laid.
+#[derive(Clone, Debug)]
+pub(crate) struct LaidTrap {
+    world_id: i32,
+    line: String,
+    laid_at: u64,
+    delay: u32,
+    life: u32,
+}
+
+/// `mnew` lines for the traps of map `world_id`, with the ticks they have left.
+pub(super) fn laid_trap_lines(world: &World, world_id: i32, now: u64) -> String {
+    let traps = world.laid_traps.lock().expect("laid_traps");
+    let mut out = String::new();
+    for t in traps.values().filter(|t| t.world_id == world_id) {
+        let age = now.saturating_sub(t.laid_at).min(u32::MAX as u64) as u32;
+        let delay = t.delay.saturating_sub(age);
+        let life = t.life.saturating_sub(age.saturating_sub(t.delay));
+        if life > 0 {
+            out.push_str(&format!("{} {delay} {life} 0\n", t.line));
+        }
+    }
+    out
+}
+
+/// Id, world and `mend <mid> <x> <y> <hit|expire|gone>` line of an announced missile.
+fn missile_end(m: &ActiveMissile, x: i32, y: i32, reason: &str) -> Option<(u32, i32, String)> {
+    (m.mid != 0).then(|| (m.mid, m.world_id, format!("mend {} {x} {y} {reason}\n", m.mid)))
+}
+
 /// Active missile simulated tick-by-tick at 18 FPS (mirrors `KMissle::Activate` / `CheckCollision`).
 #[derive(Clone, Debug)]
 pub(crate) struct ActiveMissile {
+    pub mid: u32,
     pub acct: String,
     pub world_id: i32,
     pub skill_id: u16,
@@ -38,6 +84,17 @@ pub(crate) struct ActiveMissile {
     pub angle: f64,
     pub orbit_radius: f64,
     pub rolled_back: bool,
+    /// Skill data at the cast level, only for `is_tangmen_missile_skill`: these missiles
+    /// follow the `KMissle` timing and event rules exactly.
+    pub exact: Option<std::sync::Arc<crate::player::SkillDef>>,
+    /// Camp and PK mode of the caster (`m_btOwerCamp`, `m_btOwerPKFlag`), read on the first tick.
+    pub owner_state: Option<(i32, u8)>,
+    /// Movement steps done since `start_life_time`.
+    pub flown: u32,
+    /// `m_nHeight`, `m_nHeightSpeed` and `m_nZAcceleration` (1/1024 units).
+    pub height: i32,
+    pub height_speed: i32,
+    pub z_acc: i32,
     pub target_npc_id: Option<u32>,
     pub stop_when_move: i32,
     pub start_life_time: u32,
@@ -395,7 +452,6 @@ pub(super) fn apply_equip_elem_effect(
     eval_dmg: &crate::player::EvaluatedSkillDamage,
 ) -> i32 {
     use crate::player::SkillElement;
-    const COLD_TIME: u64 = 60;
     const POISON_TIME: u64 = 60;
     const POISON_INTERVAL: u64 = 10;
     let mut extra = 0;
@@ -407,37 +463,20 @@ pub(super) fn apply_equip_elem_effect(
     }
     if eval_dmg.eq_cold > 0 {
         extra += target.apply_resist(eval_dmg.eq_cold, Some(SkillElement::Cold));
-        let cold_dur = target.scale_freeze_time(COLD_TIME, now);
-        target.slow_until = target.slow_until.max(now + cold_dur);
+    }
+    if eval_dmg.slow_frames > 0 && now >= target.status.slow_until {
+        let cold_dur = target.scale_freeze_time(eval_dmg.slow_frames, now);
+        if cold_dur > 0 {
+            target.status.slow_until = now + cold_dur;
+        }
     }
     if eval_dmg.eq_poison > 0 {
-        let d2 = target.apply_resist(eval_dmg.eq_poison, Some(SkillElement::Poison)) as u64;
+        let d2 = target.apply_resist(eval_dmg.eq_poison, Some(SkillElement::Poison));
         let c2 = (POISON_INTERVAL * (100 - eval_dmg.poison_enh.clamp(0, 99)) as u64 / 100).max(1);
-        let t2 = POISON_TIME;
-        // Mirrors `KNpc::ReceiveDamage` (`KNpc.cpp:2413-2435`): mix raw incoming poison first,
-        // THEN apply `(100 - m_CurrentPoisonTimeReducePercent) / 100` to the combined `nTime`
-        // on every hit (authentic VLTK 1 Vạn Độc Thực Tâm exponential duration stacking).
-        let (final_d, raw_t, final_c) = if target.poison_ticks > 0 && target.poison_dmg > 0 {
-            let d1 = target.poison_dmg as u64;
-            let c1 = (if target.poison_interval > 0 { target.poison_interval } else { 18 }).clamp(1, 120);
-            let t1 = (target.poison_ticks as u64).saturating_mul(c1).max(c1);
-            let mixed_d = (((c1 + c2) * d1 / c1) + ((c1 + c2) * d2 / c2)) / 2;
-            let mixed_t = (t1 * d1 * c2 + t2 * d2 * c1) / (d1 * c2 + d2 * c1).max(1);
-            let mixed_c = ((c1 + c2) / 2).max(1);
-            (mixed_d, mixed_t, mixed_c)
-        } else {
-            (d2.max(1), t2, c2)
-        };
-        let scaled_t = target.scale_poison_time(raw_t, now);
-        target.poison_dmg = final_d.clamp(1, i32::MAX as u64) as i32;
-        target.poison_ticks = scaled_t.div_ceil(final_c).clamp(1, 2000) as u16;
-        target.poison_interval = final_c;
-        target.next_poison_tick = if target.next_poison_tick > now {
-            target.next_poison_tick.min(now + final_c)
-        } else {
-            now + final_c
-        };
-        target.poison_caster = Some(caster_acct.to_string());
+        let ticks = POISON_TIME.div_ceil(c2).clamp(1, 2000) as u16;
+        target
+            .status
+            .apply_poison_mix(now, caster_acct, d2, ticks, c2, 0);
     }
     extra
 }
@@ -472,7 +511,13 @@ pub(super) fn compute_npc_hit_damage(
         eval_dmg.series_damage_p,
     );
     let crit_phys = apply_deadly_strike(m_phys, hit_deadly_pct(stats, eval_dmg), seed);
-    let total = (crit_phys + m_elem).max(1);
+    let fatal_extra = crate::combat::apply_fatally_strike(
+        npc.hp,
+        eval_dmg.fatally_strike_pct,
+        npc.phys_res,
+        seed ^ 0xFA7A,
+    );
+    let total = (crit_phys + m_elem + fatal_extra).max(1);
     apply_skill_element_effect(npc, now, caster_acct, skill_lv, eval_dmg, elem, total).max(1)
 }
 
@@ -485,59 +530,24 @@ pub(super) fn apply_skill_element_effect_inner(
     elem: Option<crate::player::SkillElement>,
     base: i32,
 ) -> i32 {
-    match elem {
-        Some(crate::player::SkillElement::Cold) => {
-            let raw_dur = if eval_dmg.slow_frames > 0 { eval_dmg.slow_frames } else { 54 };
-            let dur = target.scale_freeze_time(raw_dur, now);
-            target.slow_until = target.slow_until.max(now + dur);
-            base
-        }
-        Some(crate::player::SkillElement::Poison) => {
-            let new_ticks = if eval_dmg.poison_ticks > 0 { eval_dmg.poison_ticks } else { 4 };
-            let d2 = if eval_dmg.poison_dmg > 0 {
-                eval_dmg.poison_dmg
-            } else {
-                (15 + skill_lv * 3).max(10)
-            };
-            let c2 = (if eval_dmg.poison_interval > 0 { eval_dmg.poison_interval } else { 18 }).max(1);
-            let t2 = (new_ticks as u64).saturating_mul(c2).max(c2);
-            // Mirrors `KNpc::ReceiveDamage` (`KNpc.cpp:2413-2435`): mix raw incoming poison first,
-            // THEN multiply the combined `nTime` by `(100 - m_CurrentPoisonTimeReducePercent) / 100`
-            // on every hit so Vạn Độc Thực Tâm stacks duration exponentially across consecutive hits.
-            let (final_d, raw_t, final_c) = if target.poison_ticks > 0 && target.poison_dmg > 0 {
-                let d1 = target.poison_dmg as u64;
-                let c1 = (if target.poison_interval > 0 { target.poison_interval } else { 18 }).clamp(1, 120);
-                let t1 = (target.poison_ticks as u64).saturating_mul(c1).max(c1);
-                let d2u = d2 as u64;
-                let mixed_d = (((c1 + c2) * d1 / c1) + ((c1 + c2) * d2u / c2)) / 2;
-                let denom = (d1 * c2 + d2u * c1).max(1);
-                let mixed_t = (t1 * d1 * c2 + t2 * d2u * c1) / denom;
-                let mixed_c = ((c1 + c2) / 2).max(1);
-                (mixed_d, mixed_t, mixed_c)
-            } else {
-                (d2.max(1) as u64, t2, c2)
-            };
-            let scaled_t = target.scale_poison_time(raw_t, now);
-            target.poison_dmg = final_d.clamp(1, i32::MAX as u64) as i32;
-            target.poison_ticks = scaled_t.div_ceil(final_c).clamp(1, 2000) as u16;
-            target.poison_interval = final_c;
-            target.next_poison_tick = if target.next_poison_tick > now {
-                target.next_poison_tick.min(now + final_c)
-            } else {
-                now + final_c
-            };
-            target.poison_caster = Some(caster_acct.to_string());
-            base
-        }
-        Some(crate::player::SkillElement::Light) => {
-            let raw_dur = if eval_dmg.stun_frames > 0 { eval_dmg.stun_frames } else { 22 };
-            let dur = target.scale_stun_time(raw_dur, now);
-            target.stun_until = target.stun_until.max(now + dur);
-            base
-        }
-        Some(crate::player::SkillElement::Fire) => base,
-        None => base,
-    }
+    crate::combat::apply_hit_element_effects(
+        &mut target.status,
+        now,
+        caster_acct,
+        eval_dmg,
+        elem,
+        skill_lv,
+        0,
+        0,
+        0,
+        0,
+        0,
+        4,
+        18,
+        22,
+        now ^ target.id as u64,
+    );
+    base
 }
 
 /// Resolves in-flight ranged/thrown projectiles whose `impact_tick <= now`.
@@ -586,7 +596,14 @@ pub(super) fn tick_projectiles(world: &World, now: u64) {
             {
                 let npc = &mut npcs[primary_idx];
                 let was_unaggroed = npc.aggro.is_none();
-                if !proj.uses_ar || check_hit_target(proj.player_ar, npc.def, proj.eval_dmg.ignore_def, proj.seed) {
+                if !proj.uses_ar
+                    || check_hit_target(
+                        proj.player_ar,
+                        (npc.def + npc.status.curse_def_add(now)).max(0),
+                        proj.eval_dmg.ignore_def,
+                        proj.seed,
+                    )
+                {
                     let dmg = compute_npc_hit_damage(
                         npc,
                         now,
@@ -775,7 +792,12 @@ pub(super) fn spawn_skill_missiles(
     event_depth: u8,
     now: u64,
 ) {
-    let count = sdef.child_skill_num.max(1) as usize;
+    let exact = crate::player::is_tangmen_missile_skill(skill_id)
+        .then(|| std::sync::Arc::new(sdef.clone()));
+    let side = sdef.child_skill_num.max(1) as usize;
+    // `KSkill::CastZone` (`0x08107340`): `ChildSkillNum` is the side of a square of cells.
+    let is_grid = exact.is_some() && matches!(sdef.missles_form, 5..=7);
+    let count = if is_grid { side * side } else { side };
     let speed = sdef.missle_speed.max(0) as f64;
     let base_life = sdef.missle_life_time.max(1) as u32;
     // In `jx_linux_y`, `Param2 == 65537` (`0x0001_0001`) encodes two 16-bit flags for
@@ -792,15 +814,34 @@ pub(super) fn spawn_skill_missiles(
     } else {
         0.0
     };
-    let collid_radius = (sdef.missle_collid_range.max(1) as f64 * 0.5 * 32.0).max(24.0);
-    let dmg_radius = (sdef.missle_dmg_range.max(1) as f64 * 0.5 * 32.0).max(collid_radius);
+    let collid_radius =
+        crate::player::cell_range_to_scene_px(sdef.missle_collid_range.max(1)).max(24.0);
+    let dmg_radius =
+        crate::player::cell_range_to_scene_px(sdef.missle_dmg_range.max(1)).max(collid_radius);
     let dmg_interval = sdef.missle_dmg_interval;
+    // `KSkill::CastExtractiveLineMissle` (`0x08106c30`): the arc comes down at the aim point.
+    let height_speed = if sdef.missle_move_kind == MOVE_PARABOLA && sdef.missle_speed > 0 {
+        ((dx.hypot(dy).round() as i32) / sdef.missle_speed - 1) * sdef.missle_z_acc / 2
+    } else {
+        0
+    };
+    let drawn = crate::player::is_server_drawn_skill(skill_id);
+    let caster = crate::team::fnv1a(acct);
+    let mut announce: Vec<String> = Vec::new();
+    let is_trap = crate::player::is_trap_skill(skill_id);
     let mut missiles = world.missiles.lock().expect("missiles");
     for i in 0..count {
         let mseed = seed ^ (i as u64).wrapping_mul(0x9E37_79B9);
         let start_life_time = sdef.missle_generate_time(i, mseed);
         let total_life = base_life.saturating_add(start_life_time);
         let (sx, sy, angle, cx, cy, orbit_r) = match sdef.missles_form {
+            form if is_grid => {
+                let (rx, ry) = if form == 7 { (origin_x, origin_y) } else { (aim_x, aim_y) };
+                let half = if side == 1 { 0 } else { side as i32 * 32 / 2 };
+                let px = (rx - half + (i % side) as i32 * 32) as f64;
+                let py = (ry - half + (i / side) as i32 * 32) as f64;
+                (px, py, base_angle, px, py, 0.0)
+            }
             // 0: SKILL_MF_Wall — perpendicular wall across aim direction
             0 => {
                 let perp = base_angle + std::f64::consts::FRAC_PI_2;
@@ -819,7 +860,10 @@ pub(super) fn spawn_skill_missiles(
             }
             // 2: SKILL_MF_Spread — fan spread around aim direction
             2 => {
-                let step_rad = if sdef.param1 > 0 {
+                let step_rad = if matches!(skill_id, 336 | 341 | 342) {
+                    // `KSkill::CastSpread` (`0x08105f00`): `Param1` counts steps of 1/64 turn.
+                    sdef.param1 as f64 * std::f64::consts::TAU / 64.0
+                } else if sdef.param1 > 0 {
                     (sdef.param1 as f64).to_radians().clamp(0.08, 0.45)
                 } else {
                     12.0_f64.to_radians()
@@ -890,7 +934,38 @@ pub(super) fn spawn_skill_missiles(
             ),
         };
         let (sa, ca) = angle.sin_cos();
+        let mid = if drawn { NEXT_MISSILE_ID.fetch_add(1, Ordering::Relaxed) } else { 0 };
+        if drawn {
+            let line = format!(
+                "mnew {mid} {caster} {skill_id} {skill_lv} {} {} {:.2} {:.2} {}",
+                sx.round() as i32,
+                sy.round() as i32,
+                ca * speed,
+                sa * speed,
+                sdef.missle_move_kind,
+            );
+            // What the client needs to fly the same path: whom to follow, or how fast to rise.
+            let arg = match sdef.missle_move_kind {
+                MOVE_FOLLOW => target_npc_id.unwrap_or(0) as i64,
+                MOVE_PARABOLA => height_speed as i64,
+                _ => 0,
+            };
+            announce.push(format!("{line} {start_life_time} {base_life} {arg}\n"));
+            if is_trap {
+                world.laid_traps.lock().expect("laid_traps").insert(
+                    mid,
+                    LaidTrap {
+                        world_id,
+                        line,
+                        laid_at: now,
+                        delay: start_life_time,
+                        life: base_life,
+                    },
+                );
+            }
+        }
         missiles.push(ActiveMissile {
+            mid,
             acct: acct.to_string(),
             world_id,
             skill_id,
@@ -908,6 +983,12 @@ pub(super) fn spawn_skill_missiles(
             angle,
             orbit_radius: orbit_r,
             rolled_back: false,
+            exact: exact.clone(),
+            owner_state: None,
+            flown: 0,
+            height: sdef.missle_height << 10,
+            height_speed,
+            z_acc: sdef.missle_z_acc,
             target_npc_id,
             stop_when_move: sdef.stop_when_move,
             start_life_time,
@@ -936,6 +1017,10 @@ pub(super) fn spawn_skill_missiles(
             eval_dmg: eval_dmg.clone(),
             prev_temps,
         });
+    }
+    drop(missiles);
+    for line in &announce {
+        push_to_world_others(world, "", world_id, line);
     }
 }
 
@@ -988,6 +1073,18 @@ pub(super) fn spawn_ring_missiles(
     );
 }
 
+/// `KMissle::CheckBeyondRegion` (`0x0808c1d0`): returns `false` when `(x, y)` lies outside
+/// every loaded region of `world_id`.
+pub(super) fn is_in_loaded_region(
+    obstacles: &HashMap<(i32, i32, i32), jx_data::Obstacles>,
+    world_id: i32,
+    x: i32,
+    y: i32,
+) -> bool {
+    let ((rx, ry), _, _, _) = jx_data::locate_with_offset(x, y);
+    obstacles.contains_key(&(world_id, rx, ry))
+}
+
 #[derive(Clone)]
 pub(super) struct PendingMissleEvent {
     acct: String,
@@ -1022,6 +1119,7 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
         teams.leader_map()
     };
     let mut hit_fx: Vec<(i32, String)> = Vec::new();
+    let mut ends: Vec<(u32, i32, String)> = Vec::new();
     let mut caster_pushes: Vec<(String, String)> = Vec::new();
     let mut events: Vec<PendingMissleEvent> = Vec::new();
     let queue_event = |events: &mut Vec<PendingMissleEvent>,
@@ -1035,7 +1133,9 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
         if m.event_depth >= 2 {
             return;
         }
-        let Some(sdef) = world.player_tables.skill_def(m.skill_id) else {
+        let Some(sdef) =
+            m.exact.as_deref().or_else(|| world.player_tables.skill_def(m.skill_id))
+        else {
             return;
         };
         let Some((esid, elv)) = sdef.event_skill_for(kind, m.skill_lv) else {
@@ -1069,10 +1169,26 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
             m.age = m.age.saturating_add(1);
             m.life_left = m.life_left.saturating_sub(1);
 
+            let (at_x, at_y) = (m.x.round() as i32, m.y.round() as i32);
+            // Marks lines whose effect the client draws from the missile itself.
+            let srv = if m.mid != 0 { " srv" } else { "" };
             let Some(role) = accounts.get_mut(&m.acct).and_then(|a| a.role.as_mut()) else {
+                ends.extend(missile_end(&m, at_x, at_y, "gone"));
                 continue;
             };
+            // `KSkill::OnMissleEvent` (`0x081057e0`): skip missile events/collisions if launcher left the map.
+            if role.world != m.world_id {
+                ends.extend(missile_end(&m, at_x, at_y, "gone"));
+                continue;
+            }
             let (role_x, role_y) = (role.x, role.y);
+            // `KMissle::Activate` (`0x0808de30`): `DoVanish(0)`, no event, when the caster
+            // changes camp or PK mode.
+            let owner_state = (role.stats.cur_camp, role.stats.pk_mode);
+            if m.exact.is_some() && *m.owner_state.get_or_insert(owner_state) != owner_state {
+                ends.extend(missile_end(&m, at_x, at_y, "gone"));
+                continue;
+            }
 
             // `InteruptTypeWhenMove` / `StopWhenMove`: end missile life if caster moved.
             if m.stop_when_move != 0
@@ -1090,6 +1206,7 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                     role_x,
                     role_y,
                 );
+                ends.extend(missile_end(&m, at_x, at_y, "expire"));
                 continue;
             }
 
@@ -1134,8 +1251,17 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                     m.x = m.center_x + ca * m.orbit_radius;
                     m.y = m.center_y + sa * m.orbit_radius;
                 }
+                // 4: Helix — expanding spiral around `(center_x, center_y)` (`StepFly` `0x0808cbd0`).
+                4 => {
+                    let step = std::f64::consts::TAU / 64.0;
+                    m.angle += step;
+                    let r = m.orbit_radius + (m.age as f64) * (m.speed.max(1.0) * 0.25);
+                    let (sa, ca) = m.angle.sin_cos();
+                    m.x = m.center_x + ca * r;
+                    m.y = m.center_y + sa * r;
+                }
                 // 5: Follow / homing toward `target_npc_id`
-                5 => {
+                MOVE_FOLLOW => {
                     if let Some(tid) = m.target_npc_id {
                         if let Some(tn) = npcs
                             .iter()
@@ -1155,49 +1281,96 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                     m.x += m.vx;
                     m.y += m.vy;
                 }
-                // 7: RollBack — reverse direction at midpoint
-                7 => {
-                    let mid = (m.start_life_time + m.life_time) / 2;
-                    if !m.rolled_back && m.age >= mid {
+                // `KMissle::StepFly` (`0x0808cbd0`): turns round once, halfway through its flight.
+                MOVE_ROLL_BACK => {
+                    let flight = m.life_time - m.start_life_time;
+                    if !m.rolled_back && m.flown >= flight / 2 {
                         m.vx = -m.vx;
                         m.vy = -m.vy;
                         m.rolled_back = true;
-                        m.hit_ids.clear();
+                        // A target in the cell of the turning point was hit on the way out, and
+                        // `m_nLastDamageMapX/Y` keeps that cell from counting twice in a row.
+                        let turn = cell_of(m.x, m.y);
+                        m.hit_ids.retain(|id| {
+                            npcs.iter()
+                                .any(|n| n.id == *id && cell_of(n.x as f64, n.y as f64) == turn)
+                        });
                     }
                     m.x += m.vx;
                     m.y += m.vy;
                 }
-                // 1: Line, 6: Parabola, default: straight motion
+                // `KMissle::OnFly` (`0x0808d8e0`): straight on the map, an arc in height.
+                MOVE_PARABOLA => {
+                    m.height = (m.height + m.height_speed).max(0);
+                    m.height_speed -= m.z_acc;
+                    m.x += m.vx;
+                    m.y += m.vy;
+                }
+                // 1: Line, default: straight motion
                 _ => {
                     m.x += m.vx;
                     m.y += m.vy;
                 }
+            }
+            m.flown += 1;
+            // A missile flies for `LifeTime` ticks, whatever its `StartLifeTime`.
+            if (m.exact.is_some() || m.move_kind == MOVE_ROLL_BACK)
+                && m.flown >= m.life_time - m.start_life_time
+            {
+                m.life_left = 0;
             }
 
             let mx = m.x.round() as i32;
             let my = m.y.round() as i32;
             let mut vanished = false;
 
+            // `KMissle::CheckBeyondRegion` (`0x0808c1d0`): drop missile silently if it leaves loaded map regions.
+            if m.move_kind != 0 && !is_in_loaded_region(&world.obstacles, m.world_id, mx, my) {
+                ends.extend(missile_end(&m, at_x, at_y, "gone"));
+                continue;
+            }
+
             // `TestBarrier`: moving non-orbit missiles stop on map obstacles.
-            if matches!(m.move_kind, 1 | 5 | 7)
+            if matches!(m.move_kind, 1 | 4 | 5 | MOVE_PARABOLA | MOVE_ROLL_BACK)
                 && m.speed > 0.0
                 && !is_walkable_pos(&world.obstacles, m.world_id, mx, my)
             {
                 vanished = true;
             }
 
-            // `m_ulDamageInterval`: allow periodic DoT zones / fire walls to re-hit.
-            if m.dmg_interval > 0 && now >= m.next_dmg_tick {
-                m.hit_ids.clear();
-                m.next_dmg_tick = now + m.dmg_interval as u64;
-            }
+            // `KMissle::CheckCollision` (`0x0808ca60`): no collision above `Z = 20`; below `Z = 1`
+            // the missile is on the ground and ends, with an explosion only when `AutoExplode`.
+            let map_z = m.height >> 10;
+            let is_arc = m.move_kind == MOVE_PARABOLA;
+            let landed = is_arc && !vanished && map_z < 1;
+            let in_reach = !is_arc || (1..=20).contains(&map_z);
+
+            // `KMissle::ProcessCollision` (`0x0808c950`): when `m_ulDamageInterval != 0`,
+            // skip damage for the entire tick until `now >= m_ulNextCalDamageTime`.
+            let can_damage = if m.dmg_interval > 0 {
+                if now >= m.next_dmg_tick {
+                    m.hit_ids.clear();
+                    if m.exact.is_none() {
+                        m.next_dmg_tick = now + m.dmg_interval as u64;
+                    }
+                    true
+                } else {
+                    false
+                }
+            } else {
+                true
+            };
 
             // Periodic `FlyEvent` every `FlyEventTime` ticks after `start_life_time`.
-            if !vanished
-                && m.fly_event_time > 0
-                && m.age > m.start_life_time
-                && (m.age - m.start_life_time) % m.fly_event_time == 0
-            {
+            // `KMissle::Activate` (`0x0808de30`) also fires it on the first flying tick.
+            let fly_event_due = m.fly_event_time > 0
+                && if m.exact.is_some() {
+                    (m.flown - 1) % m.fly_event_time == 0
+                } else {
+                    m.age > m.start_life_time
+                        && (m.age - m.start_life_time) % m.fly_event_time == 0
+                };
+            if !vanished && fly_event_due {
                 queue_event(
                     &mut events,
                     &m,
@@ -1211,9 +1384,15 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
             }
 
             let mut collided_npc: Option<u32> = None;
+            let mut collided_pos: Option<(i32, i32)> = None;
+            // `KMissle::DoCollision` (`0x0808c670`) runs once per collision step. A piercing
+            // missile takes one step for each cell with a target: `(cell, contact point, target)`.
+            let steps_by_cell =
+                m.exact.is_some() && m.move_kind != 0 && !m.col_vanish && m.collid_radius <= 32.0;
+            let mut steps: Vec<((i32, i32), (i32, i32), u32)> = Vec::new();
             // Mirrors `KMissle::ProcessCollision()` (`0x0808ca10`): only resolve server collision
-            // when `m_byClientSend == 0`.
-            if !vanished && !m.client_send {
+            // when `m_byClientSend == 0`, and respect `m_ulDamageInterval` (`0x0808c950`).
+            if !vanished && !m.client_send && can_damage && in_reach {
                 for npc in npcs.iter_mut() {
                     if npc.world != m.world_id || npc.kind != 0 || npc.state.is_dead() {
                         continue;
@@ -1240,9 +1419,22 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                     }
                     m.hit_ids.push(npc.id);
                     collided_npc = Some(npc.id);
+                    collided_pos = Some((npc.x, npc.y));
+                    if steps_by_cell {
+                        let cell = cell_of(npc.x as f64, npc.y as f64);
+                        if !steps.iter().any(|s| s.0 == cell) {
+                            let contact = (cx_pt.round() as i32, cy_pt.round() as i32);
+                            steps.push((cell, contact, npc.id));
+                        }
+                    }
                     let tseed = m.seed ^ 0xC817 ^ (npc.id as u64);
                     if !m.uses_ar
-                        || check_hit_target(m.player_ar, npc.def, m.eval_dmg.ignore_def, tseed)
+                        || check_hit_target(
+                            m.player_ar,
+                            (npc.def + npc.status.curse_def_add(now)).max(0),
+                            m.eval_dmg.ignore_def,
+                            tseed,
+                        )
                     {
                         let dmg = compute_npc_hit_damage(
                             npc,
@@ -1279,10 +1471,13 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                         }
                         npc.record_damage(crate::combat::party_key_from(&team_leaders, &m.acct), dmg);
                         npc.hp = (npc.hp - dmg).max(0);
-                        hit_fx.push((
-                            m.world_id,
-                            format!("mhit {} {} {}\n", m.skill_id, npc.x, npc.y),
-                        ));
+                        // An announced missile that ends at its hit shows that hit with `mend`.
+                        if m.mid == 0 || !m.col_vanish {
+                            hit_fx.push((
+                                m.world_id,
+                                format!("mhit {} {} {}{srv}\n", m.skill_id, npc.x, npc.y),
+                            ));
+                        }
                         role.stats
                             .apply_steal(dmg, m.eval_dmg.steal_life, m.eval_dmg.steal_mana);
                         if npc.hp <= 0 {
@@ -1315,7 +1510,7 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                             npc.recover_gold_data();
                             caster_pushes.push((
                                 m.acct.clone(),
-                                format!("hit {} {} 0 {}\n", npc.id, dmg, hp_max),
+                                format!("hit {} {} 0 {}{srv}\n", npc.id, dmg, hp_max),
                             ));
                         } else {
                             if !matches!(npc.state, NpcState::Attack { .. }) {
@@ -1327,7 +1522,7 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                             npc.aggro = Some(m.acct.clone());
                             caster_pushes.push((
                                 m.acct.clone(),
-                                format!("hit {} {} {} {}\n", npc.id, dmg, npc.hp, npc.hp_max),
+                                format!("hit {} {} {} {}{srv}\n", npc.id, dmg, npc.hp, npc.hp_max),
                             ));
                         }
                         role.stat_dirty = true;
@@ -1346,20 +1541,63 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
             }
 
             if let Some(hid) = collided_npc {
-                queue_event(
-                    &mut events,
-                    &m,
-                    crate::player::MissleEventKind::Collide,
-                    mx,
-                    my,
-                    Some(hid),
-                    role_x,
-                    role_y,
-                );
+                if !steps_by_cell {
+                    steps.push(((0, 0), (mx, my), hid));
+                }
+                for (_, (ex, ey), id) in steps {
+                    queue_event(
+                        &mut events,
+                        &m,
+                        crate::player::MissleEventKind::Collide,
+                        ex,
+                        ey,
+                        Some(id),
+                        role_x,
+                        role_y,
+                    );
+                }
+                // `KMissle::ProcessCollision` (`0x0808c950`): the timer starts at a hit, and
+                // `m_nLoopRate <= m_ulNextCalDamageTime` still blocks tick `now + interval`.
+                if m.exact.is_some() && m.dmg_interval > 0 {
+                    m.next_dmg_tick = now + m.dmg_interval as u64 + 1;
+                }
             }
 
-            // On vanish or expiry, optionally trigger range/explosion damage around `(mx, my)`.
-            if (vanished && m.is_range_dmg) || (!vanished && m.life_left == 0 && m.auto_explode) {
+            if landed {
+                m.life_left = 0;
+                if m.auto_explode {
+                    queue_event(
+                        &mut events,
+                        &m,
+                        crate::player::MissleEventKind::Collide,
+                        mx,
+                        my,
+                        None,
+                        role_x,
+                        role_y,
+                    );
+                }
+            }
+
+            // The original explodes one tick after the last flying tick, under the same timer.
+            let explode_ready =
+                m.exact.is_none() || m.dmg_interval == 0 || now + 1 >= m.next_dmg_tick;
+            if m.exact.is_some() && m.dmg_interval > 0 && explode_ready && collided_npc.is_none() {
+                m.hit_ids.clear();
+            }
+
+            // On vanish or expiry, trigger `ProcessCollision` around `(ex_x, ex_y)`.
+            // `KMissle::CheckCollision` (`0x0808ca60`): on any NPC collision (even when
+            // `ColVanish = 1` and `IsRangeDmg = 0`), still process damage across `m_nDamageRange`
+            // centered on the collided NPC's cell when `m_nDamageRange == 1`.
+            if (vanished && (m.is_range_dmg || collided_npc.is_some()))
+                || (!vanished && m.life_left == 0 && m.auto_explode && explode_ready)
+            {
+                let (ex_x, ex_y) = if m.dmg_radius <= 32.0 {
+                    collided_pos.unwrap_or((mx, my))
+                } else {
+                    (mx, my)
+                };
                 for npc in npcs.iter_mut() {
                     if npc.world != m.world_id || npc.kind != 0 || npc.state.is_dead() {
                         continue;
@@ -1367,13 +1605,18 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                     if m.hit_ids.contains(&npc.id) {
                         continue;
                     }
-                    if scene_dist(npc.x, npc.y, mx, my) > m.dmg_radius {
+                    if scene_dist(npc.x, npc.y, ex_x, ex_y) > m.dmg_radius {
                         continue;
                     }
                     m.hit_ids.push(npc.id);
                     let tseed = m.seed ^ 0xD1B5 ^ (npc.id as u64);
                     if !m.uses_ar
-                        || check_hit_target(m.player_ar, npc.def, m.eval_dmg.ignore_def, tseed)
+                        || check_hit_target(
+                            m.player_ar,
+                            (npc.def + npc.status.curse_def_add(now)).max(0),
+                            m.eval_dmg.ignore_def,
+                            tseed,
+                        )
                     {
                         let dmg = compute_npc_hit_damage(
                             npc,
@@ -1410,10 +1653,13 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                         }
                         npc.record_damage(crate::combat::party_key_from(&team_leaders, &m.acct), dmg);
                         npc.hp = (npc.hp - dmg).max(0);
-                        hit_fx.push((
-                            m.world_id,
-                            format!("mhit {} {} {}\n", m.skill_id, npc.x, npc.y),
-                        ));
+                        // An announced missile that ends at its hit shows that hit with `mend`.
+                        if m.mid == 0 || !m.col_vanish {
+                            hit_fx.push((
+                                m.world_id,
+                                format!("mhit {} {} {}{srv}\n", m.skill_id, npc.x, npc.y),
+                            ));
+                        }
                         role.stats
                             .apply_steal(dmg, m.eval_dmg.steal_life, m.eval_dmg.steal_mana);
                         if npc.hp <= 0 {
@@ -1445,7 +1691,7 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                             });
                             npc.recover_gold_data();
                             role.pending_events
-                                .push(format!("hit {} {} 0 {}", npc.id, dmg, hp_max));
+                                .push(format!("hit {} {} 0 {}{srv}", npc.id, dmg, hp_max));
                         } else {
                             if !matches!(npc.state, NpcState::Attack { .. }) {
                                 npc.try_do_hurt(now, now ^ ((npc.id as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)));
@@ -1455,7 +1701,7 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                             }
                             npc.aggro = Some(m.acct.clone());
                             role.pending_events.push(format!(
-                                "hit {} {} {} {}",
+                                "hit {} {} {} {}{srv}",
                                 npc.id, dmg, npc.hp, npc.hp_max
                             ));
                         }
@@ -1467,6 +1713,9 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
             }
 
             if vanished || m.life_left == 0 {
+                let hit = vanished && collided_npc.is_some();
+                let (ex, ey) = collided_pos.filter(|_| hit && m.move_kind != 0).unwrap_or((mx, my));
+                ends.extend(missile_end(&m, ex, ey, if hit { "hit" } else { "expire" }));
                 queue_event(
                     &mut events,
                     &m,
@@ -1489,16 +1738,33 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
     for (acct, line) in &caster_pushes {
         push_to_account(world, acct, line);
     }
+    if !ends.is_empty() {
+        let mut traps = world.laid_traps.lock().expect("laid_traps");
+        for (mid, _, _) in &ends {
+            traps.remove(mid);
+        }
+    }
+    for (_, wid, line) in &ends {
+        push_to_world_others(world, "", *wid, line);
+    }
     // Spawn queued child-skill events (`StartEvent`/`FlyEvent`/`CollideEvent`/`VanishedEvent`).
     for ev in events {
         let Some(esdef) = world.player_tables.skill_def(ev.event_skill_id) else {
             continue;
         };
-        let eval_dmg = {
+        let resolved = crate::player::is_tangmen_missile_skill(ev.event_skill_id).then(|| {
+            let root = world.root.lock().expect("root");
+            esdef.resolved_at_level(&root, ev.event_skill_lv)
+        });
+        let esdef = resolved.as_ref().unwrap_or(esdef);
+        let (eval_dmg, player_ar) = {
             let accounts = world.accounts.lock().expect("accounts");
             let Some(role) = accounts.get(&ev.acct).and_then(|a| a.role.as_ref()) else {
                 continue;
             };
+            if role.world != ev.world_id {
+                continue;
+            }
             let base_dmg = damage_roll(
                 role.stats.damage_min(),
                 role.stats.damage_max(),
@@ -1518,7 +1784,8 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
                 ev.seed ^ 0x5A5A,
             );
             role.stats.snapshot_equip_elem_damage(&mut dmg);
-            dmg
+            let player_ar = role.stats.attack_rating_with(dmg.ar_pct);
+            (dmg, player_ar)
         };
         spawn_skill_missiles(
             world,
@@ -1534,7 +1801,7 @@ pub(super) fn tick_missiles(world: &World, now: u64) {
             ev.target_npc_id,
             ev.event_skill_lv,
             esdef,
-            ev.player_ar,
+            player_ar,
             ev.seed,
             esdef.is_use_ar,
             eval_dmg.phys_dmg,

@@ -186,7 +186,7 @@ mod tests {
         let new = Files::scan_with_pak(&root, None).with_new_res(NewRes::load(Path::new(RES)));
         // Phi Long Tại Thiên, Băng Tung Vô Ảnh, Băng Tâm Tiên Tử, Phong Tuyết Băng Thiên, Băng Tâm Tuyết Liên,
         // the seven missiles of the level 90 skills of Đường Môn, Thiên Ngoại Lưu Tinh and Nghiệp Hỏa Phàn Thành
-        for (missile, dirs, frames, new_frames) in [(166, 16, 80, 160), (146, 16, 48, 192), (147, 16, 128, 256), (148, 1, 40, 40), (188, 1, 22, 22), (96, 1, 16, 24), (126, 16, 16, 128), (149, 1, 18, 18), (150, 1, 16, 16), (152, 1, 8, 8), (161, 1, 30, 30), (162, 1, 27, 27), (171, 1, 18, 18), (170, 1, 35, 54)] {
+        for (missile, dirs, frames, new_frames) in [(166, 16, 80, 160), (146, 16, 48, 192), (147, 16, 128, 256), (148, 1, 40, 40), (188, 1, 22, 22), (96, 1, 16, 21), (126, 16, 16, 128), (149, 1, 18, 18), (150, 1, 16, 16), (152, 1, 8, 8), (161, 1, 30, 30), (162, 1, 27, 27), (171, 1, 18, 18), (170, 1, 35, 54)] {
             let (o, n) = (load(&old, missile), load(&new, missile));
             assert_eq!((o.1, o.2), (dirs, frames), "{missile}");
             assert_eq!((n.1, n.2), (dirs, new_frames), "{missile}");
@@ -209,7 +209,7 @@ mod tests {
         };
         // Lễ Quan, Bạch Bào Tẩu, Đệ tử Võ Đang, Đệ tử Thiên Vương, Đệ tử Đường Môn,
         // Đệ tử Nga Mi, Đệ tử Thiên Nhẫn, Đệ tử Ngũ Độc, Nam trung niên, Tiểu Ngư,
-        // Thư ký, Bán tôm cá 2 (one direction)
+        // Thư ký, Bán tôm cá 2 (one direction), Đệ tử Thiếu Lâm, Đệ tử Thúy Yên, Đệ tử Côn Lôn
         for (template, dirs, frames, secs, new_frames, new_secs) in [
             (377, 8, 152, 0.08, 128, 0.095),
             (108, 8, 80, 0.15, 128, 0.094),
@@ -223,6 +223,9 @@ mod tests {
             (362, 8, 88, 0.155, 128, 0.107),
             (219, 8, 144, 25.0 / 18.0 / 18.0, 128, 0.087),
             (298, 1, 20, 15.0 / 18.0 / 20.0, 16, 0.052),
+            (189, 8, 120, 0.09, 128, 0.084),
+            (171, 8, 152, 0.08, 128, 0.095),
+            (309, 8, 120, 0.08, 128, 0.075),
         ] {
             let (o, n) = (load(&old, template), load(&new, template));
             assert_eq!((o.1, o.2, o.3), (dirs, frames, secs), "{template}");
@@ -231,9 +234,9 @@ mod tests {
         }
     }
 
-    /// Long Ngũ has five files. Apart from standing, an action takes as long as in the original.
+    /// Long Ngũ and Đệ tử Cái Bang have five files. Apart from standing, an action takes as long as in the original.
     #[test]
-    fn long_ngu_keeps_the_time_of_his_actions() {
+    fn five_actions_keep_the_time_of_the_original() {
         use crate::npcres::NpcAction::*;
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/client");
         if !root.is_dir() {
@@ -241,23 +244,36 @@ mod tests {
         }
         let old = Files::scan_with_pak(&root, None);
         let new = Files::scan_with_pak(&root, None).with_new_res(NewRes::load(Path::new(RES)));
-        let load = |f: &Files, action| {
-            let a = crate::npcres::NpcTables::load(f).action_anim(663, action).expect("action");
+        let load = |f: &Files, template: usize, action| {
+            let a = crate::npcres::NpcTables::load(f)
+                .action_anim(template, action)
+                .expect("action");
             let s = f.spr(&a.path).expect("sprite");
             (a.path, a.dirs, s.frames.len() / a.dirs, a.frame_secs)
         };
-        for (action, frames) in [(Stand, 32), (Walk, 32), (Attack, 24), (Hurt, 12), (Dead, 16)] {
-            let (o, n) = (load(&old, action), load(&new, action));
+        for (template, action, frames) in [
+            (663, Stand, 32),
+            (663, Walk, 32),
+            (663, Attack, 24),
+            (663, Hurt, 12),
+            (663, Dead, 16),
+            (103, Stand, 16),
+            (103, Walk, 51),
+            (103, Attack, 23),
+            (103, Hurt, 14),
+            (103, Dead, 22),
+        ] {
+            let (o, n) = (load(&old, template, action), load(&new, template, action));
             assert!(n.0.ends_with("@2x.spr"), "{}", n.0);
-            assert_eq!((n.1, n.2), (8, frames), "{action:?}");
+            assert_eq!((n.1, n.2), (8, frames), "{template} {action:?}");
             let (before, after) = (o.2 as f32 * o.3, n.2 as f32 * n.3);
-            // standing may take longer; the attack is shorter on purpose
+            // standing may take longer; the attack of Long Ngũ is shorter on purpose
             let good = match action {
                 Stand => true,
-                Attack => (0.5..before).contains(&after),
+                Attack if template == 663 => (0.5..before).contains(&after),
                 _ => (before - after).abs() < 0.03,
             };
-            assert!(good, "{action:?}: {before} s, then {after} s");
+            assert!(good, "{template} {action:?}: {before} s, then {after} s");
         }
     }
 }

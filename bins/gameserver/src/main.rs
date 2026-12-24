@@ -6,6 +6,9 @@ mod aura;
 mod bishop_link;
 mod boot;
 mod combat;
+#[cfg(test)]
+mod cuiyan_quest_tests;
+mod enchase;
 mod item;
 mod listen;
 mod lua_vm;
@@ -15,10 +18,15 @@ mod pak_overlay;
 mod pk;
 mod player;
 mod quest_guide;
+#[cfg(test)]
+mod quest_walk;
+mod replenish;
 mod team;
 mod trade;
 mod region;
 mod world;
+#[cfg(test)]
+mod wudang_quest_tests;
 
 use std::env;
 use std::io::Write;
@@ -54,6 +62,9 @@ fn main() -> ExitCode {
         }
         merged.push_str(&cli_admins.join(","));
         env::set_var("JX_ADMIN_CARD_ACCOUNTS", merged);
+    }
+    if positional.get(1).is_some_and(|a| a == "skill-scene") {
+        return listen::skill_scene::print(&positional);
     }
     let mut args = positional.into_iter();
     let data = args.next().unwrap_or_else(|| "data/server".to_string());
@@ -124,6 +135,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn boots_the_gameserver_tree() {
         let Some(root) = server_data() else {
             return;

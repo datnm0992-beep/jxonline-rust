@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::{c_char, c_int, c_void, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr;
+use std::rc::Rc;
 use std::sync::OnceLock;
 
 use jx_data::DataRoot;
@@ -153,7 +154,6 @@ GetAccount = function() return "" end
 GetTongName = function() return "", 0 end
 WriteLog = function() end
 ITEM_GetLatestItemVersion = function() return 0 end
-FoundryItem = function() return 0 end
 GetExpPercent = function()
     local exp = GetExp() or 0
     local nxt = 1
@@ -259,6 +259,8 @@ type FnType = unsafe extern "C" fn(*mut c_void, c_int) -> c_int;
 type FnGetTop = unsafe extern "C" fn(*mut c_void) -> c_int;
 type FnSetTop = unsafe extern "C" fn(*mut c_void, c_int);
 type FnGetI = unsafe extern "C" fn(*mut c_void, c_int, i64) -> c_int;
+type FnCreateTable = unsafe extern "C" fn(*mut c_void, c_int, c_int);
+type FnSetI = unsafe extern "C" fn(*mut c_void, c_int, i64);
 type FnRawLen = unsafe extern "C" fn(*mut c_void, c_int) -> usize;
 type FnSetHook = unsafe extern "C" fn(*mut c_void, Option<unsafe extern "C" fn(*mut c_void, *mut c_void)>, c_int, c_int);
 type FnError = unsafe extern "C" fn(*mut c_void) -> c_int;
@@ -325,6 +327,8 @@ struct LuaLib {
     gettop: FnGetTop,
     settop: FnSetTop,
     geti: FnGetI,
+    createtable: FnCreateTable,
+    seti: FnSetI,
     rawlen: FnRawLen,
     sethook: FnSetHook,
     error: FnError,
@@ -410,6 +414,8 @@ fn lua_lib() -> Result<&'static LuaLib, String> {
                 gettop: sym!(b"lua_gettop\0"),
                 settop: sym!(b"lua_settop\0"),
                 geti: sym!(b"lua_geti\0"),
+                createtable: sym!(b"lua_createtable\0"),
+                seti: sym!(b"lua_seti\0"),
                 rawlen: sym!(b"lua_rawlen\0"),
                 sethook: sym!(b"lua_sethook\0"),
                 error: sym!(b"lua_error\0"),
@@ -914,6 +920,8 @@ pub struct ScriptOutcome {
     pub warped: Option<(i32, i32, i32)>,
     pub open_shop: Option<i32>,
     pub open_box: bool,
+    /// `FoundryItem()`: the client opens the khảm nạm window.
+    pub open_enchase: bool,
     pub open_datau: bool,
     /// 1-based `goldequip.txt` IDs granted via `AddGoldItem(0, gold_id)`.
     pub gold_items: Vec<i32>,
@@ -979,6 +987,7 @@ pub enum NpcOp {
 /// Read-only mission snapshot supplied to Lua callbacks during script execution.
 #[derive(Clone, Debug, Default)]
 pub struct MissionSnapshot {
+    #[allow(dead_code)]
     pub mission_id: u32,
     pub values: Vec<i32>,
     pub strings: HashMap<i32, String>,
@@ -1035,6 +1044,11 @@ pub fn push_world_snapshot(snap: LuaWorldSnapshot) -> LuaWorldSnapshotGuard {
 }
 
 #[derive(Clone, Debug, Default)]
+struct IniFileData {
+    sections: HashMap<String, HashMap<String, String>>,
+}
+
+#[derive(Clone, Debug, Default)]
 struct TabFileData {
     rows: Vec<Vec<String>>,
 }
@@ -1045,11 +1059,14 @@ struct ScriptCtx<'a> {
     tables: &'a PlayerTables,
     loaded_worlds: &'a HashMap<i32, (i32, i32)>,
     included: HashSet<String>,
-    tab_files: HashMap<String, TabFileData>,
+    tab_files: HashMap<String, Rc<TabFileData>>,
+    ini_files: HashMap<String, IniFileData>,
     player: &'a mut ScriptPlayerView,
     outcome: ScriptOutcome,
     /// Engine string stack used by `PushString` / `AppendString` / `ReplaceString` / `PopString`.
     str_stack: Vec<String>,
+    /// Items on the enchasing table; only set while a script of `script/item/compound` runs.
+    bench: Option<enchase::Bench<'a>>,
 }
 
 unsafe fn get_ctx<'a>(l: *mut c_void) -> Option<&'a mut ScriptCtx<'a>> {
@@ -1083,6 +1100,9 @@ macro_rules! lua_cb {
     };
 }
 
+
+mod enchase;
+pub use enchase::{describe_item, preview_enchase, run_enchase, EnchaseEnv, EnchaseType, MAX_EXTRA, RESULT_UNKNOWN};
 
 mod api;
 use api::*;
@@ -1157,6 +1177,7 @@ fn register_jx_api(st: &LuaState) {
         ("SetRevPos", cb_set_rev_pos),
         ("GetFightState", cb_get_fight_state),
         ("SetFightState", cb_set_fight_state),
+        ("SetProtectTime", cb_set_protect_time),
         ("AddStation", cb_add_station),
         ("AddTermini", cb_add_termini),
         ("GetStation", cb_get_station),
@@ -1182,9 +1203,10 @@ fn register_jx_api(st: &LuaState) {
         ("AddGoldItem", cb_add_gold_item),
         ("DelItem", cb_del_item),
         ("HaveItem", cb_have_item),
-        ("GetItemCount", cb_have_item),
+        ("GetItemCount", cb_get_item_count),
         ("Sale", cb_sale),
         ("OpenBox", cb_open_box),
+        ("FoundryItem", cb_foundry_item),
         ("OpenDaTau", cb_open_datau),
         ("SetTimer", cb_set_timer),
         ("StopTimer", cb_stop_timer),
@@ -1249,7 +1271,13 @@ fn register_jx_api(st: &LuaState) {
         ("dofile", cb_dofile),
         ("ST_SyncMiniMapObj", cb_st_sync_minimap_obj),
         ("TabFile_Load", cb_tabfile_load),
+        ("IniFile_Load", cb_inifile_load),
+        ("IniFile_GetData", cb_inifile_get_data),
+        ("IniFile_SetData", cb_inifile_set_data),
+        ("IniFile_Save", cb_inifile_save),
+        ("IniFile_UnLoad", cb_inifile_unload),
         ("TabFile_GetCell", cb_tabfile_get_cell),
+        ("TabFile_Search", cb_tabfile_search),
         ("TabFile_GetRowCount", cb_tabfile_get_row_count),
         ("GetExp", cb_get_exp),
         ("GetPK", cb_get_pk),
@@ -1298,7 +1326,8 @@ thread_local! {
     /// Dialog callbacks such as `#g_DailogBack(n)` read tables filled by `main`.
     static SCRIPT_VMS: RefCell<HashMap<String, LuaState>> = RefCell::new(HashMap::new());
     /// `TabFile_Load` tables live in the engine, so later callbacks can still read them.
-    static TAB_FILES: RefCell<HashMap<String, TabFileData>> = RefCell::new(HashMap::new());
+    static TAB_FILES: RefCell<HashMap<String, Rc<TabFileData>>> = RefCell::new(HashMap::new());
+    static INI_FILES: RefCell<HashMap<String, IniFileData>> = RefCell::new(HashMap::new());
 }
 
 fn script_cache_key(script_vpath: &str) -> String {
@@ -1369,9 +1398,11 @@ fn run_loaded_script(
         loaded_worlds,
         included: HashSet::new(),
         tab_files: TAB_FILES.with(|t| t.borrow().clone()),
+        ini_files: INI_FILES.with(|t| t.borrow().clone()),
         player,
         outcome: ScriptOutcome::default(),
         str_stack: Vec::new(),
+        bench: None,
     };
     ctx.included
         .insert(script_vpath.trim().replace('/', "\\").to_ascii_lowercase());
@@ -1433,6 +1464,7 @@ fn run_loaded_script(
     }
 
     TAB_FILES.with(|t| *t.borrow_mut() = ctx.tab_files.clone());
+    INI_FILES.with(|t| *t.borrow_mut() = ctx.ini_files.clone());
     exec_res?;
     call_res?;
     Ok(ctx.outcome)

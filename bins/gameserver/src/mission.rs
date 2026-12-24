@@ -27,6 +27,7 @@ impl ParticipantId {
 
 /// Mirrors `TMissionPlayerInfo` in `KMission.h`.
 #[derive(Clone, Debug)]
+#[allow(dead_code)]
 pub struct MissionMember {
     pub participant: ParticipantId,
     pub group: u8,
@@ -477,6 +478,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn loads_real_timer_task_and_missions_tables() {
         let root_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("..")

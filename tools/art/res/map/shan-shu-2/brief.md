@@ -18,3 +18,4 @@
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
 | v1 | 2026-12-23 | Own model from `../shu-mu.py`, no original pixels | not active: not checked on the map yet |
+| v2 | 2026-12-24 | New model `fir()`: rings of brown branches with thin needles, bare foot and bare top; the crown has the width of the original at each height | approved |

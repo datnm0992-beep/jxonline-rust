@@ -21,10 +21,9 @@ Bản viết lại **Võ Lâm Truyền Kỳ (JX Online)** bằng Rust (gồm `go
 JX_ADMIN_CARD_ACCOUNTS=ten_account_admin ./start.sh
 ```
 
-2. Khởi động client. Nếu build báo thiếu `data/client/cursors/*.cur`, chạy lệnh đầu một lần để lấy con trỏ từ client SHXT 2006:
+2. Khởi động client:
 
 ```bash
-JX_OUT_ROOT=$PWD/data JX_GAME_ROOT="$HOME/SHXT 2006" cargo run -p pak-export -- cursors
 cargo run -p client -- data/client
 ```
 
@@ -37,6 +36,18 @@ Mặc định game dùng hình gốc. Để dùng hình nâng cấp: `JX_NEW_RES
 ```bash
 cargo test
 ```
+
+## Đóng góp
+
+Công việc nằm ở [GitHub Issues](https://github.com/huynq55-v3/jxonline-rust/issues). Xem việc nào còn trống và ai đang làm gì trên [bảng công việc](https://github.com/users/hukadev/projects/2).
+
+Fork và clone repo, đăng nhập `gh auth login`, mở agent trong thư mục repo rồi gửi một trong các câu:
+
+- `Làm issue này: <link issue>`
+- `Làm một task đang mở`
+- `Làm cùng PR này: <link PR>`, khi chủ PR cho phép nhiều người cùng làm, ví dụ [#161](https://github.com/huynq55-v3/jxonline-rust/pull/161)
+
+Agent đọc [AGENTS.md](AGENTS.md) để tự nhận issue, làm và mở PR. Nếu tự làm không dùng agent: bình luận `/claim` trên issue để nhận, ghi `Closes #<số issue>` trong mô tả PR, và bình luận `/unclaim` nếu dừng làm.
 
 ## Cộng đồng & Giấy phép
 

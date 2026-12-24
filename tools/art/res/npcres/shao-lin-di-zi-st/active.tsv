@@ -1,0 +1,7 @@
+file	Spr/npcres/enemy/enemy170/shao-lin-di-zi-st@2x.spr	v1/sprite.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy170	FightStand	shao-lin-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy170	NormalStand1	shao-lin-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy170	SitDown	shao-lin-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy170	FightStand	"128,8,84"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy170	NormalStand1	"128,8,84"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy170	SitDown	"128,8,84"

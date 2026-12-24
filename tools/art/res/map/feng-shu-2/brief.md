@@ -18,3 +18,4 @@
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
 | v1 | 2026-12-23 | Own model from `../shu-mu.py`, no original pixels | not active: trunk is purple, crown lost its layers |
+| v2 | 2026-12-24 | New model `maple()`: flat layers in the outline of each original frame, seven-point star leaves, dark trunk with limbs to each layer; the crown has the size of the original | approved |

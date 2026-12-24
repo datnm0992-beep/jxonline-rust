@@ -1338,8 +1338,7 @@ pub struct Audio {
 }
 
 impl Audio {
-    /// An `Audio` with no sound tables and no mixer thread, for system tests.
-    #[cfg(test)]
+    /// An `Audio` with no sound tables and no mixer thread, for system tests and `skill_scene`.
     pub fn silent() -> Self {
         Self {
             tx: channel::<AudioCmd>().0,
@@ -1594,6 +1593,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_client_data, ignore = "cần data/client")]
     fn parses_audio_tables_from_client_tree() {
         let Some(files) = client_files() else { return };
         let tables = AudioTables::load(&files);
@@ -1629,6 +1629,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_client_data, ignore = "cần data/client")]
     fn decodes_real_jx_wav_and_mp3() {
         let Some(files) = client_files() else { return };
 

@@ -36,7 +36,7 @@ Learn the subject, colours, size, direction and movement from the old sprite. A 
 5. **Test.** Run `tools/art/art test <id> v1` and open `v1/test.png`, at most three times. Correct the model until the shape reads well at game size.
 6. **Build.** Run `tools/art/art build <id> v1`. Do not open the images: the user compares in `tools/art/art see`.
 7. **Choose.** Run `tools/art/art use <id> v1`. It writes `active.tsv`, which the client reads.
-8. **Compare.** Tell the user that it is ready in `tools/art/art see`. To see it in the game: `JX_NEW_RES=1 ./start.sh -c`.
+8. **Compare.** Tell the user that it is ready in `tools/art/art see`. A skill opens in the view "in the game": the game's own server and client play the cast with the original and with the active version. A skill and the effect that it starts (362 and 363) are one entry with one demo. To see it in the game: `JX_NEW_RES=1 ./start.sh -c`.
 9. **Record.** Write the user's verdict in `brief.md` and in `note` of `params.toml`.
 
 Commit and push as the root `AGENTS.md` says. Commit the approved version only.
@@ -66,14 +66,15 @@ The user compares old and new in `tools/art/art see`, so images and long text in
 
 - **Names:** write every name that we make (folder, ID, script, path of a new sprite) as the pinyin of the original Chinese name, without tone marks, in lower case, one word for each character, with `-` between words: 丐帮 is `gai-bang`, 石狮大右 is `shi-shi-da-you`, 杉树/2 is `shan-shu-2`. Do not translate the name and do not repeat words. `lib/pinyin.tsv` holds the characters. The Vietnamese name goes in `name` in `res.toml`. Chinese stays only where it is the address of an original file in the game data (`[install] file`, `[original]`, `active.tsv`).
 - `new-file` puts the new sprite in the place of the original file, for each map, NPC or item that uses it.
-- **Map pieces, items and interface:** the size, center, frame count and frame order must stay as in the original. The tool checks the size and the count. They have normal density, so more detail means better drawing in the same pixels.
+- **Map pieces and interface:** the size, center, frame count and frame order must stay as in the original. The tool checks the size and the count. They have normal density, so more detail means better drawing in the same pixels.
+- **Pictures of items (bag, stash, shops):** follow `item.md` in this folder. It has the commands, the kit for metal and shapes, and the faults that were refused.
 - **NPC:** follow `npc.md` in this folder. It has its own commands, a kit for people and approved examples.
 - **Old look:** an old town needs old things: worn stone, dirty plaster, dark wood, moss, uneven edges. Nothing clean, shiny or new, and no new colours. `lib/build3d.py` has such materials.
 - **Same tone:** compare the mean colour and the contrast with the original, and set `tone` and `gamma` of `shot()` until they are close.
 - **Own art:** make a new model or drawing. Do not paint on, recolour or trace the original pixels.
 - **On the map:** judge a building or a tree in its scene, not alone: `tools/art/art map <id or x,y> <world>`, or the view "on the map" in `art see`. The town Ba Lăng Huyện is world 53, and its square is at `51400,50700`.
 - **Examples:** `tools/art/res/map/ba-ling-xian.py` makes buildings that are cut into several files. `tools/art/res/map/shu-mu.py` makes trees with many frames. Both use `lib/build3d.py`.
-- **Trees:** each frame is another tree. Keep the outline of the crown of each frame, with its gaps, the width of the trunk, the shape and size of the leaves (lobed, pointed, oval), the direction of the shadow, and the number, size and colour of fruit and flowers. Enlarge the leaves of the original six times before you start. Round balls of equal small leaves on a thick trunk were refused. `grown()` in `shu-mu.py` reads these numbers from the original frame and draws its own leaves.
+- **Trees:** each frame is another tree. Keep the outline of the crown of each frame, with its gaps, the width of the trunk, the shape and size of the leaves (lobed, pointed, oval), the direction of the shadow, and the number, size and colour of fruit and flowers. Enlarge the leaves of the original six times before you start. Round balls of equal small leaves on a thick trunk were refused. The crown must have the same size as in the original: compare the left, right and top edge of the leaves in every frame, also the soft outer pixels, and stay within about 3 pixels on average. In `shu-mu.py`, `grown()` (round crowns), `maple()` (flat layers with air between them) and `fir()` (rings of branches) read these numbers from the original frame and draw their own leaves.
 - **Frame boxes:** the client ignores the frame offset of fixed map pieces. The packer keeps the original top left corner and stops if the new art grows to the left or up.
 - **Shared files:** the same file stands on many maps. Do not add anything that fits only one place, for example a shop sign.
 - **Building:** in `游戏资源/美术图素/`. Often one building is several files, and each frame is a part. The edges must still meet, so keep the outline.

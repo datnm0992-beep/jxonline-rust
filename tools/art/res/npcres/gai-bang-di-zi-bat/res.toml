@@ -1,0 +1,33 @@
+id = "gai-bang-di-zi-bat"
+name = "Đệ tử Cái Bang (trúng đòn)"
+kind = "file"    # compared with the original file below
+active = "v1"   # change it with: art use gai-bang-di-zi-bat v1
+script = "../gai-bang-di-zi.py"   # the model; "art draft" and "art render" start it
+
+[install]
+file = "Spr/npcres/enemy/enemy076/enemy076_bat.spr"   # the original
+as = "Spr/npcres/enemy/enemy076/gai-bang-di-zi-bat@2x.spr"   # the new sprite has its own name; @2x means twice the pixels on the same area
+
+# the NPC tables must name the new file and its frames
+[[install.tables]]
+table = "settings/npcres/普通npc资源.txt"
+key_col = "NpcList"
+key = "enemy076"
+cells = { Wound = "gai-bang-di-zi-bat@2x.spr" }
+
+[[install.tables]]
+table = "settings/npcres/普通npc资源信息.txt"
+key_col = "NpcList"
+key = "enemy076"
+cells = { Wound = '"{total},{dirs},{interval}"' }
+
+[sprite]   # canvas, size, center and ref are in sprite pixels: two for one pixel of the original
+canvas = 360
+size = [360, 224]
+center = [124, 170]
+ref = [124, 170]
+density = 2
+dirs = 8
+header_dirs = 8
+frames = 14
+interval = 62

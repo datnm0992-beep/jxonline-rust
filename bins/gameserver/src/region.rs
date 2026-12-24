@@ -51,6 +51,7 @@ pub struct LoadedMap {
     /// obstacle kinds per region, keyed by (region x, region y)
     pub obstacles: std::collections::HashMap<(i32, i32), jx_data::Obstacles>,
     /// region coordinates that actually loaded a real `Region_S.dat` or `Region_C.dat` file
+    #[allow(dead_code)]
     pub real_regions: std::collections::HashSet<(i32, i32)>,
     /// server traps keyed by global cell `(gx, gy) = (x.div_euclid(32), y.div_euclid(32))` -> `uTrapId`
     pub traps: std::collections::HashMap<(i32, i32), u32>,
@@ -480,6 +481,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn baling_loads_its_npcs() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");
         let Ok(root) = DataRoot::open(path) else {
@@ -499,6 +501,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn starter_villages_99_100_101_load_region_s_npcs_and_traps() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");
         let Ok(root) = DataRoot::open(path) else {

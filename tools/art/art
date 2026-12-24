@@ -5,7 +5,7 @@ The new art is only seen with JX_NEW_RES=1. The original art and data/ never cha
   art todo                  what is left, by group
   art todo GROUP            the units of one group: skill, effect, npc, building, item
   art todo NAME             the facts and the start commands of one unit
-  art task NAME             write one unit as a task file in tasks/
+  art task NAME             print the title and the text of a GitHub issue for one unit
 
   art new ID SLUG MISSILE   start a resource for the flight sprite of a skill missile (2x detail)
   art new-file ID PATH      start a resource for any other sprite, for example an NPC action or a building
@@ -13,12 +13,14 @@ The new art is only seen with JX_NEW_RES=1. The original art and data/ never cha
   art test ID VER           quick render of 4 directions, 1 frame, to test.png
   art build ID VER          full render, to sprite.spr
   art new-npc ID SET ACTION start an NPC action with 2x detail, for example: art new-npc ye-sou-st enemy081 NormalStand1
+  art new-item ID PATH      start the picture of an item (bag, stash, shops) with 3x detail, for example: art new-item jian-01 spr/item/equip/closeweapon/obj-sword01.spr
+  art item VER ID...        draw item pictures with their script and pack them; all IDs that share a script start it once
   art draft ID [FRAMES]     a person: quick look at 5 directions next to the original, for example with frames 0,8
   art render ID VER         a person: all frames, the sprite, the checks and a sheet
   art export ID DIR         write the original frames as PNG files, as a reference or to paint on
   art png ID VER DIR        make a version from PNG files (same count and size as the export), without a model
 
-  art see [ID]              compare old and new in the browser: side by side, with a slider, or on the map. No game needed
+  art see [ID]              compare old and new in the browser: a skill as the game casts it, side by side, with a slider, or on the map
   art map ID WORLD          the same on a map, at its real place, for example: art map fang-wu-067-2 53
   art map X,Y WORLD         any place of a map, with all active art
   art use ID VER|old        choose the version that JX_NEW_RES=1 shows, or the original art
@@ -58,8 +60,7 @@ def res(i):
 # ---------- game tables ----------
 class Table:
     def __init__(s, rel):
-        s.path = DATA / rel
-        if not s.path.exists(): die(f'no {s.path}; the runtime data is missing')
+        s.path = real(rel)
         s.raw = s.path.read_bytes(); s.lines = s.raw.split(b'\r\n' if b'\r\n' in s.raw else b'\n'); s.nl = b'\r\n' if b'\r\n' in s.raw else b'\n'
         try: s.raw.decode('utf-8'); s.enc = 'utf-8'
         except UnicodeDecodeError: s.enc = 'gb18030'
@@ -108,14 +109,14 @@ def pick(s, k):
 def real(path):   # the game's own spelling of a path; the game ignores upper and lower case
     p = DATA
     for part in Path(vpath(path)).parts:
-        p = next((e for e in (p.iterdir() if p.is_dir() else ()) if e.name.lower() == part.lower()), None) or die(f'not found in the game data: {path}')
+        p = next((e for e in (p.iterdir() if p.is_dir() else ()) if e.name.lower() == part.lower()), None) or die(f'not found in the game data ({DATA}): {path}')
     return p
 def original(r):
     if r.file: return real(r.c['install']['file'])
     return real(next((v for v in r.c['original'].values() if v.lower().strip().endswith('.spr')), None) or die(f'{r.id}: no original sprite in res.toml'))
 # ---------- build ----------
 def build(r, v, test=False):
-    bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender'); d = r.ver(v); sp = r.sprite(v); (d / 'model.py').exists() or die(f'{r.id} {v} has no model.py; it was made from PNG files'); out = WORK / f'{r.dir.name}-{v}{"-test" if test else ""}'
+    bl = shutil.which(CFG['blender']) or die('Blender not found; install it from blender.org (macOS: brew install --cask blender)'); d = r.ver(v); sp = r.sprite(v); (d / 'model.py').exists() or die(f'{r.id} {v} has no model.py; it was made from PNG files'); out = WORK / f'{r.dir.name}-{v}{"-test" if test else ""}'
     out.mkdir(parents=True, exist_ok=True)
     for p in out.glob('f_*.npy'): p.unlink()
     dirs = list(range(0, sp['dirs'], max(1, sp['dirs'] // 4))) if test else list(range(sp['dirs'])); frames = list(range(sp['frames'])); frames = frames if not test else [0] if sp['dirs'] > 1 else sorted({round((k + .5) * len(frames) / 6) for k in range(6)}); n = 1 if test else CFG['parallel']; jobs = []
@@ -132,9 +133,9 @@ def build(r, v, test=False):
     else:
         pack(r, v, out, d / 'sprite.spr', sp['dirs'] * sp['frames'], sp['dirs']); shutil.rmtree(out); finish(r, v)
 def pack(r, v, src, spr, n, dirs):
-    bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender'); sp = r.sprite(v); w, h = sp.get('size', [sp['canvas']] * 2); c = sp.get('center', sp['ref'])
+    bl = shutil.which(CFG['blender']) or die('Blender not found; install it from blender.org (macOS: brew install --cask blender)'); sp = r.sprite(v); w, h = sp.get('size', [sp['canvas']] * 2); c = sp.get('center', sp['ref'])
     job = dict(w=w, h=h, cx=c[0], cy=c[1], n=n, dirs=sp.get('header_dirs', dirs) if n == sp['dirs'] * sp['frames'] else dirs, interval=sp.get('interval', 50), margin=not r.file)
-    if r.file and 'as' not in r.c['install'] and n == sp['dirs'] * sp['frames']:   # the client ignores the offset of fixed map pieces, so their boxes must stay
+    if r.file and 'as' not in r.c['install'] and sp.get('density', 1) == 1 and n == sp['dirs'] * sp['frames']:   # the client ignores the offset of fixed map pieces, so their boxes must stay
         s = load(original(r)); cx, cy = s['ref']; fs = [s['frame'](i) for i in range(s['n'])]
         job |= dict(boxes=[[f[2] + cx, f[3] + cy, f[2] + cx + f[0], f[3] + cy + f[1]] for f in fs], fixed=r.c['install']['file'].startswith('游戏资源/'))
     q = subprocess.run([bl, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(ROOT / 'lib/pack.py'), '--', str(spr), str(src), json.dumps(job)], capture_output=True, text=True)
@@ -184,7 +185,7 @@ interval = {interval}
     users = [x['Name'].strip() for x in Table('settings/NpcS.txt').rows() if x.get('NpcResType', '').strip() == key]
     print(f'canvas {w}x{h}, {frames} frames of {interval} ms (the original lasts {long} ms). These actions share the file: {", ".join(same)}\nNPCs with this look: {len(users)} ({", ".join(users[:12])})\nNext: read tools/art/prompts/npc.md')
 def person_run(r, out, samples, groups, frames=()):
-    bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender'); sc = (r.dir / r.c.get('script', 'no-script')).resolve()
+    bl = shutil.which(CFG['blender']) or die('Blender not found; install it from blender.org (macOS: brew install --cask blender)'); sc = (r.dir / r.c.get('script', 'no-script')).resolve()
     if not sc.is_file(): die(f'no model script {sc}')
     shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True); env = os.environ | {'ART_ID': r.id}; n = min(CFG['parallel'], len(groups)); threads = max(1, (os.cpu_count() or 4) // n); left, on = list(groups), []
     while left or on:
@@ -211,7 +212,7 @@ def see(want=''):
     busy = threading.Lock()
     if want: res(want)
     def listing_json():
-        return [dict(id=r.id, name=r.c['name'], active=r.active, file=r.file, place=r.file and r.c['install']['file'].startswith('游戏资源/'), versions=[dict(name='old', density=1)] + [dict(name=v, density=r.sprite(v)['density'], note=r.vtoml(v).get('note', '')) for v in r.versions() if (r.dir / v / 'sprite.spr').exists()]) for r in all_res()]
+        return [dict(id=r.id, name=r.c['name'], active=r.active, group=r.dir.parent.name, set=Path(r.c.get('script', '')).stem, file=r.file, skill=not r.file, root='' if r.file else cast_of(r)['skill'], place=r.file and r.c['install']['file'].startswith('游戏资源/'), versions=[dict(name='old', density=1)] + [dict(name=v, density=r.sprite(v)['density'], note=r.vtoml(v).get('note', '')) for v in r.versions() if (r.dir / v / 'sprite.spr').exists()]) for r in all_res()]
     class H(http.server.BaseHTTPRequestHandler):
         def log_message(s, *a): pass
         def send(s, code, kind, body): s.send_response(code); s.send_header('Content-Type', kind); s.send_header('Content-Length', str(len(body))); s.send_header('Cache-Control', 'no-store'); s.end_headers(); s.wfile.write(body)
@@ -222,6 +223,9 @@ def see(want=''):
                 if not p: return s.send(200, 'text/html; charset=utf-8', (ROOT / 'lib/see.html').read_bytes())
                 if p == ['list']: return s.send(200, 'application/json', json.dumps(listing_json()).encode())
                 if len(p) == 3 and p[0] == 'spr': r = res(p[1]); return s.send(200, 'application/octet-stream', (original(r) if p[2] == 'old' else r.ver(p[2]) / 'sprite.spr').read_bytes())
+                if len(p) == 4 and p[0] == 'cast' and p[2].isdigit() and p[3].isdigit():   # /cast/ID/TURN/DISTANCE plays, /cast/ID/old/scene.json and /cast/ID/old/N.spr show
+                    with busy: return s.send(200, 'application/json', json.dumps(play_cast(res(p[1]), int(p[2]) % 16, int(p[3]))).encode())
+                if len(p) == 4 and p[0] == 'cast' and p[2] in ('old', 'new') and re.fullmatch(r'scene\.json|\d+\.spr', p[3]): return s.send(200, 'application/octet-stream', (WORK / f'cast-{res(p[1]).id}' / p[2] / p[3]).read_bytes())
                 if len(p) in (3, 4) and p[0] == 'map' and p[1].isdigit() and re.fullmatch(r'\d+,\d+|[\w-]+', p[2]):   # /map/WORLD/WHAT draws, /map/WORLD/WHAT/old.png shows
                     if len(p) == 4 and p[3] in ('old.png', 'new.png'): return s.send(200, 'image/png', (WORK / f'map-{p[1]}-{p[2].replace(",", "-")}' / p[3]).read_bytes())
                     if len(p) == 3:
@@ -236,14 +240,43 @@ def see(want=''):
     try: srv.serve_forever()
     except KeyboardInterrupt: pass
 
+def cast_of(r):   # the skill that the player casts to see this art: 363 is what 362 starts
+    if r.file: die(f'{r.id} is not a skill')
+    rows = {s['SkillId']: s for s in Table(SKILLS).rows()}; i = r.id if r.id in rows else next((k for k, s in rows.items() if s['ChildSkillId'] == r.c['target']['key']), None) or die(f'no skill uses {r.id}')
+    starts = lambda s: {s[k] for k in ('StartSkillId', 'FlySkillId', 'CollidSkillId', 'VanishedSkillId')} | ({s['ChildSkillId']} if s['SkillStyle'] in ('1', '2') else set())
+    seen = set(); i = r.c.get('cast', i)
+    while i not in seen: seen.add(i); i = next((k for k, s in rows.items() if k not in seen and i in starts(s)), i)
+    s = rows[i]   # the two schools of the series 2, Nga Mi and Thúy Yên, are women
+    return dict(skill=i, name=s['SkillName'].strip(), sex=int(s['Series'] == '2'), reach=max(100, int(s['AttackRadius'] or 0)))
+BUILT = []
+def programs():   # client and server, the same packages as start.sh, so that the two share one build
+    if not BUILT:
+        q = subprocess.run('cargo build -p goddess -p bishop -p gameserver -p client'.split(), cwd=GAME, capture_output=True, text=True)
+        if q.returncode: die('the client does not build: ' + next((l for l in q.stderr.splitlines() if l.startswith('error')), q.stderr[-300:]))
+        d = Path(os.environ.get('CARGO_TARGET_DIR') or GAME / 'target') / 'debug'; BUILT.extend((d / 'client', d / 'gameserver'))
+    return BUILT
+def play_cast(r, turn, distance):   # the server plays the cast, the client draws it with the original and with the active art; see skill_scene.rs of both
+    c = cast_of(r); c['distance'] = distance = max(40, min(distance, c['reach'])); out = WORK / f'cast-{r.id}'; exe, server = programs(); run = []
+    data = Path(os.environ.get('JX_SERVER_DATA') or GAME / 'data/server')
+    if not data.is_dir(): die(f'no server data in {data}; set JX_SERVER_DATA')
+    q = subprocess.run([server, data, 'skill-scene', c['skill'], str(turn), str(distance)], cwd=GAME, capture_output=True, text=True, encoding='utf-8')
+    if q.returncode: die('the server cannot play the cast: ' + q.stderr.strip()[-300:])
+    out.mkdir(parents=True, exist_ok=True); (out / 'messages.txt').write_text(q.stdout, encoding='utf-8')
+    for side, on in (('old', ''), ('new', str(ROOT / 'res'))):
+        d = out / side; shutil.rmtree(d, ignore_errors=True)
+        run.append(subprocess.Popen([exe, DATA, 'skill-scene', out / 'messages.txt', str(c['sex']), d], cwd=GAME, env=os.environ | {'JX_NEW_RES': on}, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True))
+    for err, q in [(q.communicate()[1], q) for q in run]:
+        if q.returncode: die('the client cannot draw the cast: ' + err.strip()[-300:])
+    return c
+
 def draw_map(what, world, again=True):   # a picture of the map with the old and the new art, without the game
-    m = re.search(rf'(?m)^{int(world)}=(.+?)\s*$', (DATA / 'settings/MapList.ini').read_bytes().decode('utf-8', 'replace')) or die(f'no world {world} in MapList.ini')
+    m = re.search(rf'(?m)^{int(world)}=(.+?)\s*$', real('settings/MapList.ini').read_bytes().decode('utf-8', 'replace')) or die(f'no world {world} in MapList.ini')
     at = [int(x) for x in what.split(',')] if ',' in what else None; r = None if at else res(what)
     if r and not r.file: die('only for resources from "art new-file"; use: art see')
     newest = lambda x: x.active if x.active != 'old' else next((v for v in reversed(x.versions()) if (x.dir / v / 'sprite.spr').exists()), None)
     pick = lambda x: newest(x) if r and x.id == r.id else x.active if x.active != 'old' else None   # what is switched on, and the newest version of the thing itself
     swaps = [[x.c['install']['file'], str(x.dir / pick(x) / 'sprite.spr')] for x in all_res() if x.file and pick(x)]
-    out = WORK / f'map-{world}-{what.replace(",", "-")}'; out.mkdir(parents=True, exist_ok=True); bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender')
+    out = WORK / f'map-{world}-{what.replace(",", "-")}'; out.mkdir(parents=True, exist_ok=True); bl = shutil.which(CFG['blender']) or die('Blender not found; install it from blender.org (macOS: brew install --cask blender)')
     if not again and (out / 'new.png').exists() and (out / 'swaps').exists() and (out / 'swaps').read_text() == json.dumps(swaps) and all(Path(p).stat().st_mtime < (out / 'new.png').stat().st_mtime for _, p in swaps): return out
     job = dict(data=str(DATA), map=str(real('maps/' + vpath(m[1]))), out=str(out), swaps=swaps, find=r.c['install']['file'] if r else '', at=at, size=[1100, 900])
     q = subprocess.run([bl, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(ROOT / 'lib/mapview.py'), '--', json.dumps(job)], capture_output=True, text=True)
@@ -307,37 +340,56 @@ frames = {s['n'] // s['dirs']}
     (d / 'brief.md').write_text((ROOT / 'prompts/brief-template.md').read_text().replace('{ID}', i).replace('{NAME}', row['MissleName'].strip()))
     (d / 'v1/params.toml').write_text('note = ""\n\n[params]\nsize = 1.0\nglow = 1.0\nfire = 1.0\nbrightness = 1.0\n'); (d / 'v1/model.py').write_text('from stage import *\n\ndef build(f):\n    raise NotImplementedError("make the meshes for frame f here")\n\nrun(build)\n')
     sheet(d / 'original.png', [(x, 2) for x in pick(s, 16)], 4); print(f'made {d}\nNext: write brief.md, then v1/model.py')
-def new_file(i, path):
+def new_file(i, path, k=1):   # k: pixels of the new sprite for one pixel of the original
     if not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', i): die('ID: the pinyin of the original name, a-z, 0-9 and single "-", for example shi-shi-da-you')
     p = real(path); rel = p.relative_to(DATA)
     for r in all_res():
-        if r.id == i or r.file and r.c['install']['file'] == rel.as_posix(): die(f'{r.id} {r.dir.name} exists already')
+        if r.id == i or r.file and r.c['install']['file'].lower() == rel.as_posix().lower(): die(f'{r.id} {r.dir.name} exists already')
     if p.suffix.lower() != '.spr': die('only .spr files')
     s = load(p); (w, h), (cx, cy) = s['size'], s['ref']; top = rel.parts[1].lower() if rel.parts[0].lower() == 'spr' else 'map'
     dirs = s['dirs'] if s['dirs'] in (8, 16, 32) and s['n'] % s['dirs'] == 0 else 1; ref = [cx, cy] if cx or cy else [160, 192] if w > 160 else [0, 0]
     d = ROOT / 'res' / top / i; (d / 'v1').mkdir(parents=True)
     (d / 'res.toml').write_text(f'''id = "{i}"
-name = "{i}"   # the Vietnamese name with marks
+name = "{item_name(rel) if k > 1 else i}"   # the Vietnamese name with marks
 kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
 active = "old"   # change it with: art use {i} v1
-
+{f'script = "../{re.sub("-[0-9]+$", "", i)}.py"   # the model; "art item" starts it' + chr(10) if k > 1 else ''}
 [install]   # the address of the original file in the game data; the map and table files use this exact name
 file = "{rel.as_posix()}"
 
 [sprite]   # the game needs the same size, center, frame count and frame order as the original
-canvas = {max(w, h)}
-size = [{w}, {h}]
-center = [{cx}, {cy}]
-ref = {ref}
-density = 1
+canvas = {max(w, h) * k}
+size = [{w * k}, {h * k}]
+center = [{cx * k}, {cy * k}]
+ref = {[v * k for v in ref]}
+density = {k}
 dirs = {dirs}
 header_dirs = {s['dirs']}
 frames = {s['n'] // dirs}
 interval = {s['interval']}
 ''')
     (d / 'brief.md').write_text((ROOT / 'prompts/brief-template.md').read_text().replace('{ID}', i).replace('{NAME}', i))
-    (d / 'v1/params.toml').write_text('note = ""\n\n[params]\nsize = 1.0\nglow = 0.0\nfire = 0.0\nbrightness = 1.0\n')
-    sheet(d / 'original.png', [(x, 2 if w < 200 else 1) for x in pick(s, 16)], 4); print(f'made {d}: {s["n"]} frames of {w}x{h}\nNext: write brief.md, then v1/model.py for "art build", or use "art export" and "art png"')
+    if k == 1: (d / 'v1/params.toml').write_text('note = ""\n\n[params]\nsize = 1.0\nglow = 0.0\nfire = 0.0\nbrightness = 1.0\n')
+    sheet(d / 'original.png', [(x, 2 if w < 200 else 1) for x in pick(s, 16)], 4); print(f'made {d}: {s["n"]} frames of {w}x{h}\nNext: write brief.md, then ' + ('the script of its family, then art item v1 ' + i if k > 1 else 'v1/model.py for "art build", or use "art export" and "art png"'))
+def item_name(rel):   # the name of the first item in the game tables that shows this picture
+    for t in sorted((DATA / 'settings/item').glob('*.txt'), key=lambda t: ('gold' in t.name.lower(), t.name)):   # special items borrow the pictures of plain ones
+        for l in t.read_bytes().decode('utf-8', 'replace').splitlines():
+            c = l.split('\t')
+            if any(vpath(x).lower() == rel.as_posix().lower() for x in c): return c[0].strip().replace('"', '')
+    return rel.stem
+def new_item(i, path):
+    if (n := load(real(path))['n']) != 1: die(f'{n} frames; art item draws one')
+    new_file(i, path, 3)
+def item(v, *ids):
+    re.fullmatch(r'v\d+', v) or die('VER must be a name such as v1'); bl = shutil.which(CFG['blender']) or die('Blender not found; install it from blender.org (macOS: brew install --cask blender)'); by = {}
+    for r in map(res, ids): by.setdefault((r.dir / (r.c.get('script') or die(f'{r.id} has no script'))).resolve(), []).append(r)
+    for sc, rs in by.items():
+        if not sc.is_file(): die(f'no model script {sc}')
+        out = WORK / f'item-{sc.stem}'; shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
+        q = subprocess.run([bl, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(sc), '--', str(out), '64', *(','.join(map(str, (r.id, *r.c['sprite']['size'], r.c['sprite']['density']))) for r in rs)], capture_output=True, text=True)
+        if q.returncode: die('the model failed: ' + '\n'.join(l for l in (q.stdout + q.stderr).splitlines() if 'Error' in l or 'line ' in l)[-900:])
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(CFG['parallel']) as pool: list(pool.map(lambda r: png(r.id, v, out / r.id), rs))
 def export(i, folder):
     s = load(original(res(i))); (W, H), (cx, cy) = s['size'], s['ref']; out = Path(folder).expanduser(); out.mkdir(parents=True, exist_ok=True)
     ck = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
@@ -373,10 +425,10 @@ def todo(what=''):
         for u in sorted(groups[what], key=lambda u: u['priority']): print(f'{u["name"]:16} p{u["priority"]} {u["title"]}')
     else:
         u = next((u for u in us if u['name'] == what), None) or die(f'no group or unit {what}'); print(u['title'], u['facts'], '', *u['start'], sep='\n')
-def task(name): b, u = unit(name); p, made = b.task_file(GAME / 'tasks', u, CFG['epic']); print('wrote' if made else 'exists already:', p.relative_to(GAME))
+def task(name): b, u = unit(name); print(b.issue(u, CFG['epic']))
 CMDS = {'list': (listing, 0), 'find': (find, 1), 'new': (new, 3), 'new-file': (new_file, 2), 'export': (export, 2), 'png': (png, 3), 'copy': (copy, 3), 'test': (lambda i, v: build(res(i), v, True), 2), 'build': (lambda i, v: build(res(i), v), 2),
-        'new-npc': (new_npc, 3), 'draft': (draft, 2), 'render': (render, 2), 'todo': (todo, 1), 'map': (map_view, 2), 'task': (task, 1), 'use': (use, 2), 'see': (see, 1)}
+        'new-npc': (new_npc, 3), 'new-item': (new_item, 2), 'item': (item, 2), 'draft': (draft, 2), 'render': (render, 2), 'todo': (todo, 1), 'map': (map_view, 2), 'task': (task, 1), 'use': (use, 2), 'see': (see, 1)}
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if not a or a[0] not in CMDS or len(a) - 1 != CMDS[a[0]][1] and not (a[0] in ('see', 'todo') and len(a) == 1 or a[0] == 'draft' and len(a) == 2): sys.exit(__doc__)
+    if not a or a[0] not in CMDS or len(a) - 1 != CMDS[a[0]][1] and not (a[0] in ('see', 'todo') and len(a) == 1 or a[0] == 'draft' and len(a) == 2 or a[0] == 'item' and len(a) > 2): sys.exit(__doc__)
     CMDS[a[0]][0](*a[1:])

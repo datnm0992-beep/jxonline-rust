@@ -1,0 +1,7 @@
+file	Spr/npcres/enemy/enemy076/gai-bang-di-zi-st@2x.spr	v1/sprite.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy076	FightStand	gai-bang-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy076	NormalStand1	gai-bang-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy076	SitDown	gai-bang-di-zi-st@2x.spr
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy076	FightStand	"128,8,127"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy076	NormalStand1	"128,8,127"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy076	SitDown	"128,8,127"

@@ -1,0 +1,33 @@
+id = "gai-bang-di-zi-die"
+name = "Đệ tử Cái Bang (chết)"
+kind = "file"    # compared with the original file below
+active = "v1"   # change it with: art use gai-bang-di-zi-die v1
+script = "../gai-bang-di-zi.py"   # the model; "art draft" and "art render" start it
+
+[install]
+file = "Spr/npcres/enemy/enemy076/enemy076_die.spr"   # the original
+as = "Spr/npcres/enemy/enemy076/gai-bang-di-zi-die@2x.spr"   # the new sprite has its own name; @2x means twice the pixels on the same area
+
+# the NPC tables must name the new file and its frames
+[[install.tables]]
+table = "settings/npcres/普通npc资源.txt"
+key_col = "NpcList"
+key = "enemy076"
+cells = { Die = "gai-bang-di-zi-die@2x.spr" }
+
+[[install.tables]]
+table = "settings/npcres/普通npc资源信息.txt"
+key_col = "NpcList"
+key = "enemy076"
+cells = { Die = '"{total},{dirs},{interval}"' }
+
+[sprite]   # canvas, size, center and ref are in sprite pixels: two for one pixel of the original
+canvas = 404
+size = [404, 268]
+center = [154, 188]
+ref = [154, 188]
+density = 2
+dirs = 8
+header_dirs = 8
+frames = 22
+interval = 62

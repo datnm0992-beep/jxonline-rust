@@ -1,6 +1,6 @@
 """What can still be upgraded: one unit for each skill sprite, effect, NPC, building folder and batch of icons.
 It is read live from the game data, so there is no list to keep up to date."""
-import collections, random, re, string, unicodedata
+import collections, re, unicodedata
 from pathlib import Path
 
 FACTIONS = 'shaolin tianwang tangmen wudu emei cuiyan gaibang tianren wudang kunlun'.split()
@@ -30,8 +30,8 @@ def units(data, table, vpath, resources):
     """[{group, name, title, priority, facts, start}] without what tools/art/res has already."""
     have = {r.c['install']['file'].lower() for r in resources if r.file} | {('missile', r.c['target']['key']) for r in resources if not r.file}
     sprites = {}
-    for top in ('Spr', '游戏资源'):
-        for p in (data / top).rglob('*.spr'):
+    for top in (d for d in data.iterdir() if d.name.lower() in ('spr', '游戏资源')):   # "Spr" or "spr": the game ignores upper and lower case
+        for p in top.rglob('*.spr'):
             q = p.relative_to(data).as_posix()
             sprites[q.lower()] = q
     names, out = sorted(sprites.values()), []
@@ -123,28 +123,13 @@ def units(data, table, vpath, resources):
     return out
 
 
-def task_file(folder, u, parent):
-    """Writes the unit as a task in the format of tasks/README.md."""
-    title = f'# [Art] Nâng cấp hình: {u["title"]}'
-    for p in folder.glob('*.md'):
-        if title in p.read_text(encoding='utf-8').splitlines():
-            return p, False
-    while True:
-        i = ''.join(random.choices(string.ascii_lowercase + string.digits, k=4))
-        if not list(folder.glob(f'{i}-*')):
-            break
-    p = folder / f'{i}-res-{u["name"]}.md'
+def issue(u, epic):
+    """The title of a GitHub issue for the unit, an empty line, and its text in the format of .github/ISSUE_TEMPLATE/task.md."""
     nl = '\n'
-    p.write_text(f'''---
-status: open
-type: task
-priority: {max(2, u["priority"])}
-parent: {parent}
-deps: []
-owner:
----
+    return f'''[Art] Nâng cấp hình: {u["title"]}
 
-{title}
+Thuộc epic: #{epic}
+Ưu tiên: {max(2, u["priority"])}
 
 ## Bối cảnh
 
@@ -166,6 +151,4 @@ Làm theo `tools/art/prompts/upgrade-res.md`. Bắt đầu bằng:
 
 ## Ngoài phạm vi
 
-Sát thương, tốc độ, đường bay, âm thanh và dữ liệu trong `data/`.
-''', encoding='utf-8')
-    return p, True
+Sát thương, tốc độ, đường bay, âm thanh và dữ liệu trong `data/`.'''

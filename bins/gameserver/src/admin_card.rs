@@ -10,17 +10,17 @@ const PARTICULAR: u16 = u16::MAX;
 const PAGE_SIZE: usize = 4;
 
 // The ten schools use the same order as GetLastFactionNumber and the VLOFFLINE skill tables.
-const SECT_SKILLS: [(&[u16], u16); 10] = [
-    (&[318, 319, 321], 709),
-    (&[322, 323, 325], 708),
-    (&[339, 342, 302, 351], 710),
-    (&[353, 355, 390], 711),
-    (&[328, 380, 332], 712),
-    (&[336, 337], 713),
-    (&[357, 359], 714),
-    (&[361, 362, 391], 715),
-    (&[365, 368], 716),
-    (&[372, 375, 394], 717),
+const SECT_SKILLS: [(&[u16], Option<u16>); 10] = [
+    (&[318, 319, 321], Some(709)),
+    (&[322, 323, 325], Some(708)),
+    (&[339, 342, 302, 351], Some(710)),
+    (&[353, 355, 390], Some(711)),
+    (&[328, 380, 332], None), // Nga My: SHXT không có kỹ năng 120.
+    (&[336, 337], Some(713)),
+    (&[357, 359], Some(714)),
+    (&[361, 362, 391], None), // Thiên Nhẫn: SHXT không có kỹ năng 120.
+    (&[365, 368], Some(716)),
+    (&[372, 375, 394], Some(717)),
 ];
 
 const SECT_BASIC_SKILLS: [&[u16]; 10] = [
@@ -88,6 +88,9 @@ const BLUE_SLOTS: [&str; 10] = [
     "Ngọc bội",
 ];
 
+/// The kinds of `BLUE_SLOTS` that `magicattriblevel.txt` has lines for.
+const PURPLE_KINDS: [u8; 7] = [0, 1, 2, 5, 6, 7, 8];
+
 const LEVELS: [i32; 8] = [60, 80, 90, 100, 120, 150, 180, 200];
 const REPUTE_GAINS: [i32; 5] = [1, 10, 50, 100, 500];
 const SILVER_PER_VAN: i64 = 10_000;
@@ -142,6 +145,9 @@ enum Page {
     Gold,
     Horses(usize),
     Blue(usize),
+    Purple { filled: bool },
+    Ores,
+    AttributeOres,
     Levels,
     Points,
     Repute,
@@ -163,6 +169,13 @@ enum Action {
     SectGold(u16),
     Horse { particular: u16, level: i32 },
     Blue(u8),
+    Purple { detail: u8, filled: bool },
+    /// Three Huyền Tinh of one level.
+    Stones(i32),
+    /// One empty ore for each slot.
+    EmptyOres,
+    /// One level-10 ore for each slot, for one kind of item.
+    AttributeOres(u8),
     SetLevel(i32),
     AddLevels(i32),
     Ask(Points),
@@ -234,6 +247,7 @@ pub(crate) fn issue(role: &mut Role, world: &World, account: &str) -> bool {
             magic_times: Vec::new(),
             base_price: 0,
             magic: Vec::new(),
+            ma_levels: [0; 6],
         });
     match role.stats.add_to_bag(card) {
         Ok((tab, _, _)) => {
@@ -293,6 +307,9 @@ fn paginated(
 
 fn render(role: &mut Role, world: &World, uid: u32, page: Page) -> String {
     let mut out = String::from("dlg_text Thẻ Admin");
+    let has_120 = faction_id_from_str(&role.stats.faction)
+        .map(|faction| SECT_SKILLS[usize::from(faction)].1.is_some())
+        .unwrap_or(true);
     let status;
     let (title, mut options): (&str, Vec<_>) = match page {
         Page::Levels => {
@@ -329,11 +346,17 @@ fn render(role: &mut Role, world: &World, uid: u32, page: Page) -> String {
         Page::Main => (
             "",
             vec![
-                ("Kỹ năng 90 và 120".into(), Action::Open(Page::Skills)),
+                (
+                    if has_120 { "Kỹ năng 90 và 120" } else { "Kỹ năng 90" }.into(),
+                    Action::Open(Page::Skills),
+                ),
                 ("Hoàng Kim môn phái".into(), Action::Open(Page::SectGold)),
                 ("Bộ trang bị Hoàng Kim".into(), Action::Open(Page::Gold)),
                 ("Ngựa yêu cầu cấp 80 trở lên".into(), Action::Open(Page::Horses(0))),
                 ("Trang bị xanh ngẫu nhiên".into(), Action::Open(Page::Blue(0))),
+                ("Trang bị tím ngẫu nhiên".into(), Action::Open(Page::Purple { filled: true })),
+                ("Trang bị tím 6 ô trống".into(), Action::Open(Page::Purple { filled: false })),
+                ("Huyền Tinh và khoáng thạch".into(), Action::Open(Page::Ores)),
                 ("Chọn cấp".into(), Action::Open(Page::Levels)),
                 ("Nhận điểm".into(), Action::Open(Page::Points)),
                 ("Đổi hệ & Môn phái".into(), Action::Open(Page::Series)),
@@ -361,9 +384,8 @@ fn render(role: &mut Role, world: &World, uid: u32, page: Page) -> String {
                 .map(|(idx, (_, _, _, name))| ((*name).into(), Action::SwitchFaction(idx)))
                 .collect(),
         ),
-        Page::Skills => (
-            "Kỹ năng của môn phái hiện tại",
-            vec![
+        Page::Skills => {
+            let mut options = vec![
                 (
                     "Kỹ năng 90 — cấp 1".into(),
                     Action::Learn {
@@ -378,22 +400,27 @@ fn render(role: &mut Role, world: &World, uid: u32, page: Page) -> String {
                         max: true,
                     },
                 ),
-                (
-                    "Kỹ năng 120 — cấp 1".into(),
-                    Action::Learn {
-                        tier_120: true,
-                        max: false,
-                    },
-                ),
-                (
-                    "Kỹ năng 120 — cấp tối đa".into(),
-                    Action::Learn {
-                        tier_120: true,
-                        max: true,
-                    },
-                ),
-            ],
-        ),
+            ];
+            if has_120 {
+                options.extend([
+                    (
+                        "Kỹ năng 120 — cấp 1".into(),
+                        Action::Learn {
+                            tier_120: true,
+                            max: false,
+                        },
+                    ),
+                    (
+                        "Kỹ năng 120 — cấp tối đa".into(),
+                        Action::Learn {
+                            tier_120: true,
+                            max: true,
+                        },
+                    ),
+                ]);
+            }
+            ("Kỹ năng của môn phái hiện tại", options)
+        }
         Page::SectGold => {
             let mut sets = Vec::new();
             if let Some(faction) = faction_id_from_str(&role.stats.faction) {
@@ -463,6 +490,27 @@ fn render(role: &mut Role, world: &World, uid: u32, page: Page) -> String {
                 paginated(page, options, Page::Blue),
             )
         }
+        Page::Ores => (
+            "Chọn nguyên liệu khảm nạm (khoáng thạch theo hệ nhân vật)",
+            (1..=10)
+                .map(|lv| (format!("3 Huyền Tinh cấp {lv}"), Action::Stones(lv)))
+                .chain([
+                    ("6 khoáng thạch trống".into(), Action::EmptyOres),
+                    ("Khoáng thạch có thuộc tính cấp 10".into(), Action::Open(Page::AttributeOres)),
+                ])
+                .collect(),
+        ),
+        Page::AttributeOres => (
+            "Chọn loại trang bị sẽ khảm",
+            PURPLE_KINDS.map(|detail| (BLUE_SLOTS[detail as usize].into(), Action::AttributeOres(detail))).into(),
+        ),
+        Page::Purple { filled } => (
+            if filled { "Chọn loại trang bị tím" } else { "Chọn loại trang bị tím 6 ô trống" },
+            PURPLE_KINDS
+                .iter()
+                .map(|&detail| (BLUE_SLOTS[detail as usize].into(), Action::Purple { detail, filled }))
+                .collect(),
+        ),
     };
     if !matches!(page, Page::Main) {
         out.push_str("\\n");
@@ -681,13 +729,7 @@ fn spawn_gold_boss(role: &Role, world: &World) -> (String, bool) {
     boss.state = crate::combat::NpcState::Stand;
     boss.aggro = None;
     boss.patrol_target = None;
-    boss.slow_until = 0;
-    boss.stun_until = 0;
-    boss.poison_ticks = 0;
-    boss.poison_dmg = 0;
-    boss.poison_interval = 0;
-    boss.poison_caster = None;
-    boss.curses.clear();
+    boss.status.clear();
     let tpl_idx = (now as usize + new_id as usize) % world.gold_templates.rows.len();
     boss.apply_gold_template(tpl_idx, &world.gold_templates.rows[tpl_idx]);
     boss.elite = 2;
@@ -713,7 +755,7 @@ fn unlock_all_skills(role: &mut Role, world: &World) -> (String, bool) {
     for &id in SECT_BASIC_SKILLS[fidx]
         .iter()
         .chain(ids_90.iter())
-        .chain(std::iter::once(&id_120))
+        .chain(id_120.iter())
     {
         if world.player_tables.skill_def(id).is_some() && role.stats.have_magic(id) < 1 {
             role.stats.learn_magic(id, 1);
@@ -758,7 +800,13 @@ fn learn(role: &mut Role, world: &World, tier_120: bool, max: bool) -> (String, 
     };
     let (ids_90, id_120) = SECT_SKILLS[usize::from(faction)];
     let ids = if tier_120 {
-        std::slice::from_ref(&id_120)
+        let Some(id) = id_120.as_ref() else {
+            return (
+                "dlg_close\nmsg Môn phái này chỉ mở kỹ năng đến cấp 90 trong SHXT.\n".into(),
+                false,
+            );
+        };
+        std::slice::from_ref(id)
     } else {
         ids_90
     };
@@ -821,12 +869,25 @@ fn grant(role: &mut Role, world: &World, action: Action) -> (String, bool) {
         Action::Blue(detail) => catalog
             .make_card_blue(detail, role.stats.series, next_uid(world))
             .map(|item| vec![item]),
+        Action::Purple { detail, filled } => catalog
+            .make_card_purple(detail, role.stats.series, filled, next_uid(world))
+            .map(|item| vec![item]),
+        Action::Stones(level) => {
+            (0..3).map(|_| catalog.make_ore(1, 147, level, 0, 0, next_uid(world))).collect()
+        }
+        Action::EmptyOres => {
+            (149..=154).map(|kind| catalog.make_ore(1, kind, 1, role.stats.series, 0, next_uid(world))).collect()
+        }
+        Action::AttributeOres(detail) => {
+            Some(catalog.make_card_ores(detail, role.stats.series, || next_uid(world)))
+        }
         _ => unreachable!(),
     };
     let Some(items) = items.filter(|items| !items.is_empty()) else {
         return ("dlg_close\nmsg Thiếu dữ liệu trang bị.\n".into(), false);
     };
     let count = items.len();
+    let what = if items[0].is_ore() { "nguyên liệu" } else { "trang bị" };
     // Stage placement so an interrupted grant or a full bag cannot leave part of a set behind.
     let mut staged = role.stats.clone();
     for item in items {
@@ -840,7 +901,7 @@ fn grant(role: &mut Role, world: &World, action: Action) -> (String, bool) {
     role.stats.bag = staged.bag;
     (
         format!(
-            "dlg_close\nmsg Đã nhận {count} trang bị.\n{}",
+            "dlg_close\nmsg Đã nhận {count} {what}.\n{}",
             role.stats.inv_lines()
         ),
         true,

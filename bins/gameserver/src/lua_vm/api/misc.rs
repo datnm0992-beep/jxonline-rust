@@ -166,6 +166,125 @@ lua_cb!(cb_set_death_script, |ctx, lib, l| {
     0
 });
 
+fn parse_ini_data(text: &str) -> IniFileData {
+    let mut sections: HashMap<String, HashMap<String, String>> = HashMap::new();
+    let mut cur = String::new();
+    for raw_line in text.lines() {
+        let line = raw_line.trim().trim_start_matches('\u{feff}');
+        if line.is_empty() || line.starts_with(';') || line.starts_with("//") {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+            cur = rest.trim().to_ascii_lowercase();
+            sections.entry(cur.clone()).or_default();
+        } else if let Some((k, v)) = line.split_once('=') {
+            sections
+                .entry(cur.clone())
+                .or_default()
+                .insert(k.trim().to_ascii_lowercase(), v.trim().to_string());
+        }
+    }
+    IniFileData { sections }
+}
+
+lua_cb!(cb_inifile_load, |ctx, lib, l| {
+    let Some(path) = read_str(lib, l, 1) else {
+        (lib.pushnumber)(l, 0.0);
+        return 1;
+    };
+    let key = path.trim().replace('/', "\\").to_ascii_lowercase();
+    let alias = read_str(lib, l, 2)
+        .map(|s| s.trim().replace('/', "\\").to_ascii_lowercase())
+        .filter(|s| !s.is_empty());
+    if ctx.ini_files.contains_key(&key) || alias.as_ref().is_some_and(|a| ctx.ini_files.contains_key(a)) {
+        if let Some(data) = ctx
+            .ini_files
+            .get(&key)
+            .cloned()
+            .or_else(|| alias.as_ref().and_then(|a| ctx.ini_files.get(a).cloned()))
+        {
+            ctx.ini_files.insert(key, data.clone());
+            if let Some(a) = alias {
+                ctx.ini_files.insert(a, data);
+            }
+        }
+        (lib.pushnumber)(l, 1.0);
+        return 1;
+    }
+    let Some(resolved) = resolve_tab_path(ctx.root, &path) else {
+        (lib.pushnumber)(l, 0.0);
+        return 1;
+    };
+    match ctx.root.read_text(&resolved) {
+        Ok(text) => {
+            let data = parse_ini_data(&text);
+            ctx.ini_files.insert(key, data.clone());
+            if let Some(a) = alias {
+                ctx.ini_files.insert(a, data);
+            }
+            (lib.pushnumber)(l, 1.0);
+        }
+        Err(_) => (lib.pushnumber)(l, 0.0),
+    }
+    1
+});
+
+lua_cb!(cb_inifile_get_data, |ctx, lib, l| {
+    let key = read_str(lib, l, 1)
+        .map(|s| s.trim().replace('/', "\\").to_ascii_lowercase())
+        .unwrap_or_default();
+    let sect = read_str(lib, l, 2)
+        .map(|s| s.trim().to_ascii_lowercase())
+        .unwrap_or_default();
+    let field = read_str(lib, l, 3)
+        .map(|s| s.trim().to_ascii_lowercase())
+        .unwrap_or_default();
+    let val = ctx
+        .ini_files
+        .get(&key)
+        .and_then(|ini| ini.sections.get(&sect))
+        .and_then(|sec| sec.get(&field))
+        .map(String::as_str)
+        .unwrap_or("");
+    push_str(lib, l, val);
+    1
+});
+
+lua_cb!(cb_inifile_set_data, |ctx, lib, l| {
+    let Some(path) = read_str(lib, l, 1) else {
+        return 0;
+    };
+    let key = path.trim().replace('/', "\\").to_ascii_lowercase();
+    let sect = read_str(lib, l, 2)
+        .map(|s| s.trim().to_ascii_lowercase())
+        .unwrap_or_default();
+    let field = read_str(lib, l, 3)
+        .map(|s| s.trim().to_ascii_lowercase())
+        .unwrap_or_default();
+    let val = read_str(lib, l, 4).unwrap_or_default();
+    ctx.ini_files
+        .entry(key)
+        .or_default()
+        .sections
+        .entry(sect)
+        .or_default()
+        .insert(field, val);
+    0
+});
+
+lua_cb!(cb_inifile_save, |_ctx, lib, l| {
+    (lib.pushnumber)(l, 1.0);
+    1
+});
+
+lua_cb!(cb_inifile_unload, |ctx, lib, l| {
+    if let Some(path) = read_str(lib, l, 1) {
+        let key = path.trim().replace('/', "\\").to_ascii_lowercase();
+        ctx.ini_files.remove(&key);
+    }
+    0
+});
+
 lua_cb!(cb_tabfile_load, |ctx, lib, l| {
     let Some(path) = read_str(lib, l, 1) else {
         (lib.pushnumber)(l, 0.0);
@@ -193,7 +312,7 @@ lua_cb!(cb_tabfile_load, |ctx, lib, l| {
     };
     match ctx.root.read_text(&resolved) {
         Ok(text) => {
-            let data = TabFileData { rows: parse_tab_rows(&text) };
+            let data = Rc::new(TabFileData { rows: parse_tab_rows(&text) });
             ctx.tab_files.insert(key, data.clone());
             if let Some(a) = alias {
                 ctx.tab_files.insert(a, data);
@@ -253,7 +372,37 @@ lua_cb!(cb_tabfile_get_cell, |ctx, lib, l| {
         })
         .map(|s| s.as_str())
         .unwrap_or("");
-    push_str(lib, l, val);
+    // `KTabFile::GetString` answers the fourth argument for a missing or empty cell.
+    match read_str(lib, l, 4) {
+        Some(default) if val.is_empty() => push_str(lib, l, &default),
+        _ => push_str(lib, l, val),
+    }
+    1
+});
+
+// `TabFile_Search(file, column, value, first_row = 2)` (`0x0815f8b0`): the first row, or -1.
+lua_cb!(cb_tabfile_search, |ctx, lib, l| {
+    let key = read_str(lib, l, 1).unwrap_or_default().trim().replace('/', "\\").to_ascii_lowercase();
+    let want = read_str(lib, l, 3).unwrap_or_default();
+    let want_num = ((lib.lua_type)(l, 3) == LUA_TNUMBER).then(|| (lib.tonumberx)(l, 3, ptr::null_mut()) as i64);
+    let first = if (lib.gettop)(l) >= 4 { (lib.tointegerx)(l, 4, ptr::null_mut()).max(1) } else { 2 };
+    let row = ctx.tab_files.get(&key).and_then(|t| {
+        let col = if (lib.lua_type)(l, 2) == LUA_TNUMBER {
+            usize::try_from((lib.tointegerx)(l, 2, ptr::null_mut()) - 1).ok()?
+        } else {
+            let name = read_str(lib, l, 2)?;
+            t.rows.first()?.iter().position(|h| h.eq_ignore_ascii_case(name.trim()))?
+        };
+        t.rows.iter().enumerate().skip(first as usize - 1).find_map(|(i, r)| {
+            let cell = r.get(col)?;
+            let hit = match want_num {
+                Some(n) => cell.parse::<i64>() == Ok(n),
+                None => *cell == want,
+            };
+            hit.then_some(i as i64 + 1)
+        })
+    });
+    (lib.pushinteger)(l, row.unwrap_or(-1));
     1
 });
 
