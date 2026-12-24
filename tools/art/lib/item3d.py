@@ -189,6 +189,12 @@ def hair(B, x, y, dx, dy, col, seed, n=60, width=1.6):
     for i in range(n): q = g.uniform(-1, 1, 3); B.tube(np.stack([x + dx * u + width * q[0] * np.sin(u * 2.3) + .25 * np.sin(5 * u + 6 * q[2]) * u, y + dy * u * (.80 + .2 * q[1]), 1.0 + .9 * q[2] * u ** .5], -1), .24 * (1 - .65 * u), np.asarray(col) * (.55 + .8 * g.random()), 6, 1., UP)
 
 
+def carved_rod(S, l0, l1, half, sign, col, cut, gloss=.7, **k):
+    """A metal part with a sign cut around it."""
+    def f(t, th): l = l0 + (l1 - l0) * t; C = np.asarray(col, float) * (1 + .16 * noise((len(t), th.shape[1]), (max(3, int(l1 - l0)), 6), 7))[..., None]; return cut_in(C, sign, ((th / TAU + .25) % 1 - .5) * TAU * 1.5, l, cut, .9, **k)      # the middle of the sign looks to the viewer
+    S.B.wear(gloss); S.rod(l0, l1, half, f, max(120, int(10 * (l1 - l0))), 96)
+
+
 def surface():
     """Colour from the points; the gloss makes it matt or polished."""
     m = bpy.data.materials.new('item'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = next(n for n in N if n.type == 'BSDF_PRINCIPLED'); c = N.new('ShaderNodeVertexColor'); c.layer_name = 'c'

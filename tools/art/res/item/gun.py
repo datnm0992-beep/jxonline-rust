@@ -17,12 +17,6 @@ def bark(S, l0, l1, half, col, deep, light, seed=1, ribs=5, twist=.25, rough=.16
     S.B.wear(.15); S.B.tube(S.at(l[:, 0], 0, 0), half(t) * (1 + rough * z), np.clip(C, 0, 1), m, .9, ('carried', getattr(S, 'e', (0, 0, 1.))))
 
 
-def carved_rod(S, l0, l1, half, sign, col, cut, gloss=.7, **k):
-    """A metal part with a sign cut around it."""
-    def f(t, th): l = l0 + (l1 - l0) * t; C = np.asarray(col, float) * (1 + .16 * noise((len(t), th.shape[1]), (max(3, int(l1 - l0)), 6), 7))[..., None]; return cut_in(C, sign, ((th / TAU + .25) % 1 - .5) * TAU * 1.5, l, cut, .9, **k)      # the middle of the sign looks to the viewer
-    S.B.wear(gloss); S.rod(l0, l1, half, f, max(120, int(10 * (l1 - l0))), 96)
-
-
 def g01(B):      # Thiêu Hỏa Côn: a poker from the kitchen: charred wood with glowing cracks, a grip of grey cloth, a thin end
     S = Bent(B, (10.6, 8.6), (18.6, 24), (30.4, 46), (41.6, 66.2)); L = S.L; bark(S, 0, L, widths((0, .7), (.035, 1.9), (.10, 2.5), (.30, 2.65), (.55, 2.3), (.70, 1.6), (.88, 1.25), (.98, .9), (1, .3)), (.105, .080, .058), (.012, .010, .009), (.40, .33, .25), 11, 5, .22, .15)
     g = np.random.default_rng(4); u = np.linspace(0, 1, 24)
