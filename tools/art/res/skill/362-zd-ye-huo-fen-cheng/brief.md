@@ -21,4 +21,5 @@ Request: improve the skill. The meteor is this folder; the fire on the ground fr
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
 | v1 | 2026-12-24 | Own model: a turning stone with a broken crust and melted cracks, a fire of torn tongues and threads, sparks | make the ball more red |
-| v2 | 2026-12-24 | The stone is red: red crust and red cracks, no yellow | waiting |
+| v2 | 2026-12-24 | The stone is red: red crust and red cracks, no yellow | no fire in the first frames in the sky |
+| v3 | 2026-12-24 | A solid body of fire on the stone in every frame, from frame 0 | waiting |
