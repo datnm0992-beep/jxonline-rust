@@ -4,7 +4,7 @@ type: task
 priority: 3
 parent: sh4n
 deps: [fyee]
-owner:
+owner: datnm0992-beep
 ---
 
 # [Client] Bố cục hành trang, rương, nhân vật và cửa hàng theo VLOFFLINE
