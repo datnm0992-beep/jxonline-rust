@@ -1,0 +1,25 @@
+id = "362"
+name = "Thiên Ngoại Lưu Tinh"
+active = "v2"   # change it with: art use 362 v1
+
+[target]
+table = "settings/Missles.txt"
+key_col = "MissleId"
+key = "171"
+
+[original]   # the row before the upgrade; "art use 362 old" writes it back
+AnimFile2 = '\spr\skill\tr\zd_业火焚城.spr'
+AnimFileInfo2 = '"18,1,1"'
+
+[install]
+file = "Spr/skill/tr/362-zd-ye-huo-fen-cheng@2x.spr"
+[install.cells]
+AnimFile2 = '\Spr\skill\tr\362-zd-ye-huo-fen-cheng@2x.spr'
+AnimFileInfo2 = '"{total},{dirs},1"'
+
+[sprite]   # canvas and ref are in sprite pixels
+canvas = 800
+ref = [352, 576]
+density = 2
+dirs = 1
+frames = 18

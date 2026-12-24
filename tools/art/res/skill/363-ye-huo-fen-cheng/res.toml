@@ -1,0 +1,25 @@
+id = "363"
+name = "Nghiệp Hỏa Phàn Thành"
+active = "v2"   # change it with: art use 363 v1
+
+[target]
+table = "settings/Missles.txt"
+key_col = "MissleId"
+key = "170"
+
+[original]   # the row before the upgrade; "art use 363 old" writes it back
+AnimFile2 = '\spr\skill\tr\业火焚城.spr'
+AnimFileInfo2 = '"35,1,1"'
+
+[install]
+file = "Spr/skill/tr/363-ye-huo-fen-cheng@2x.spr"
+[install.cells]
+AnimFile2 = '\Spr\skill\tr\363-ye-huo-fen-cheng@2x.spr'
+AnimFileInfo2 = '"{total},{dirs},1"'
+
+[sprite]   # canvas and ref are in sprite pixels
+canvas = 1000
+ref = [524, 774]
+density = 2
+dirs = 1
+frames = 35

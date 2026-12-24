@@ -98,8 +98,8 @@ def splat(I,p,q,sz,w):
 def lerp(x,xs,cs): return np.stack([np.interp(x,xs,[c[i] for c in cs]) for i in range(3)],-1)
 def over(ct,at,cb,ab):
     ao=at+ab*(1-at); return (ct*at[...,None]+cb*(ab*(1-at))[...,None])/np.maximum(ao,1e-6)[...,None],ao
-def run(build,flames=None):
-    """build(frame) makes the meshes, head toward +X. flames(frame,yaw) returns (heat,embers) or None."""
+def run(build,flames=None,fade=None):
+    """build(frame) makes the meshes, head toward +X. flames(frame,yaw) returns (heat,embers) or None. fade(frame): how solid the meshes are, 0 to 1."""
     t0=time.time(); OUT=JOB['out']; n=CW*DEN
     for f in JOB['do_frames']:
         clear(); build(f)
@@ -107,13 +107,15 @@ def run(build,flames=None):
             a=TAU*d/DIRS; yaw=math.atan2(-math.cos(a)/.5,-math.sin(a)) if DIRS>1 else 0.0; root.rotation_euler=(0,0,yaw)
             p=f'{OUT}/raw_{d:02}_{f:02}.png'; sc.render.filepath=p; bpy.ops.render.render(write_still=True)
             im=bpy.data.images.load(p); buf=np.empty(n*n*4,np.float32); im.pixels.foreach_get(buf); bpy.data.images.remove(im); os.remove(p)
-            X=buf.reshape(n,n,4)[::-1].astype(float); al=X[...,3]; col=X[...,:3]*BRIGHT
+            X=buf.reshape(n,n,4)[::-1].astype(float); al=X[...,3]*(fade(f) if fade else 1); col=X[...,:3]*BRIGHT
             heat,emb=flames(f,yaw) if flames else (np.zeros((n,n)),)*2; heat=heat*FIRE
             hv=1-np.exp(-1.15*heat)
             fc=lerp(hv,[0,.25,.55,.85,1],param('fire_colors',[(.80,.10,.0),(.96,.27,.02),(1,.52,.08),(1,.78,.28),(1,.92,.58)])); fa=np.clip(hv*1.05-.03,0,.92)
             g1=blur(al,5*DEN/2); g2=blur(al,13*DEN/2); ga=np.clip((.50*g1+.50*g2)*GLOW,0,.62)
             gc=lerp(g2,[0,.3,.8],param('glow_colors',[(1,.36,.05),(1,.50,.10),(1,.62,.18)]))
             c,A=over(fc,fa,gc,ga); c,A=over(col,al,c,A)
-            c=c+(fc*(hv*.13*al)[...,None]); c,A=over(np.broadcast_to(np.array(param('ember_color',[1,.80,.34])),c.shape),np.clip(emb,0,1),c,A)
+            c=c+(fc*(hv*.13*al)[...,None])
+            if param('fire_front',0): c,A=over(fc,fa*param('fire_front',0),c,A)   # part of the fire burns before the body
+            c,A=over(np.broadcast_to(np.array(param('ember_color',[1,.80,.34])),c.shape),np.clip(emb,0,1),c,A)
             np.save(f'{OUT}/f_{d:02}_{f:02}.npy',np.concatenate([np.clip(c,0,1)*255,A[...,None]*255],-1).round().astype(np.uint8))
     print('DONE',round(time.time()-t0,1))

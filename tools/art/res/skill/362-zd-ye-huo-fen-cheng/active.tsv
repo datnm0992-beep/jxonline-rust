@@ -1,0 +1,3 @@
+file	Spr/skill/tr/362-zd-ye-huo-fen-cheng@2x.spr	v2/sprite.spr
+cell	settings/Missles.txt	MissleId	171	AnimFile2	\Spr\skill\tr\362-zd-ye-huo-fen-cheng@2x.spr
+cell	settings/Missles.txt	MissleId	171	AnimFileInfo2	"18,1,1"
