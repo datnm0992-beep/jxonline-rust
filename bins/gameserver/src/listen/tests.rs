@@ -723,6 +723,57 @@ fn nhan_dang_son_loads_with_npcs_traps_and_open_entry() {
     );
 }
 
+#[test]
+fn sqec_progress_item_replacement_and_reward_survive_reload() {
+    let root = DataRoot::open(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/sqec"),
+    ).unwrap();
+    let world = world_with_role_from_root("sqec", root);
+    let mut accounts = world.accounts.lock().unwrap();
+    let role = accounts.get_mut("sqec").unwrap().role.as_mut().unwrap();
+    let run = |role: &mut Role, entry| {
+        let mut view = crate::lua_vm::ScriptPlayerView {
+            stats: role.stats.clone(),
+            world: role.world,
+            x: role.x,
+            y: role.y,
+            team: Default::default(),
+        };
+        let result = crate::lua_vm::run_script(
+            &world.root.lock().unwrap(), &world.player_tables, &HashMap::new(),
+            "tests/reward.lua", entry, &mut view,
+        );
+        role.stats = view.stats;
+        result
+    };
+    match run(role, "before_start") {
+        Err(error) if error.contains("cannot load Lua") && std::env::var_os("JX_LUA_LIB").is_none() => return,
+        result => { result.unwrap(); }
+    }
+    let reload = |role: &Role| {
+        let json = serde_json::to_vec(&role.to_role_data("sqec")).unwrap();
+        let data = serde_json::from_slice(&json).unwrap();
+        Role::from_role_data(&data, &world.player_tables, &world.item_catalog, &HashMap::new(), (53, 1, 1))
+    };
+    let initial_reward = role.stats.repute();
+    run(role, "start").unwrap();
+    run(role, "issue").unwrap();
+    assert_eq!(reload(role).stats.event_items["project:sqec:test-token"], 1);
+    run(role, "lose").unwrap();
+    let mut role = reload(role);
+    assert_eq!(role.stats.tasks.get(&90001), Some(&1));
+    run(&mut role, "issue").unwrap();
+    run(&mut role, "claim").unwrap();
+    let mut role = reload(&role);
+    assert_eq!(role.stats.tasks.get(&90001), Some(&2));
+    assert_eq!(role.stats.repute(), initial_reward + 25);
+    assert_eq!(role.stats.event_items.get("project:sqec:test-token").copied().unwrap_or(0), 0);
+    role.stats.event_items.insert("project:sqec:test-token".into(), 1);
+    run(&mut role, "retry").unwrap();
+    assert_eq!(role.stats.repute(), initial_reward + 25);
+    assert_eq!(role.stats.event_items["project:sqec:test-token"], 1);
+}
+
 /// A server with the real item tables, no maps, and one role in game.
 fn world_with_role(acct: &str) -> Option<World> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");

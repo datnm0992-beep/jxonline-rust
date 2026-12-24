@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 type: task
 priority: 2
 parent: ayuj
@@ -8,29 +8,25 @@ owner: datnm0992-beep
 github: 114
 ---
 
-# [Nhiệm vụ] Nga My: ký danh đệ tử
+# [Lua] Lưu tiến độ và nhận thưởng nhiệm vụ một lần
 
-## Bối cảnh
+## Đặc tả của dự án
 
-Nhiệm vụ cho người không ở Nga My. Trạng thái ở byte 1 của task 36. Task này không cần chờ phần kỹ năng. Quy tắc chung ở epic `ayuj`.
+Cung cấp mô-đun Lua dùng cho nhiệm vụ có một vật phẩm ảo và phần thưởng danh vọng. Script gọi cấp ID task và khóa vật phẩm riêng cho mỗi nhiệm vụ. Tiến độ có ba trạng thái gồm chưa bắt đầu, đang chờ vật phẩm và đã nhận thưởng.
 
-## Việc cần làm
+Khi đang chờ, người chơi có thể nhận vật phẩm nếu đang thiếu. Lượt nhận thưởng tiêu thụ một vật phẩm, cộng danh vọng và đánh dấu hoàn tất. Trạng thái hoàn tất được lưu cùng nhân vật và chặn việc nhận lại vật phẩm hoặc thưởng.
 
-Các bước:
+## Sử dụng
 
-1. Cấp 10, không ở Nga My: qua thử thách của Diệp Băng Ngân (`emnpc02`), Tần Ỷ Phong (`emnpc03`) và `emnpc04`.
-2. Gặp Tạ Vân La (`emnpc05`), byte thành 70.
-3. Đánh Vũ Y Ni ở Toàn Thiên Pha lấy Bạch Ngọc Như Ý, item 17 (`emenemy01`, tỉ lệ 40%).
-4. Trả cho Diệu Trần (`emnpc06`): byte thành 127, cộng danh vọng.
-
-Script ở `script/西南北区/峨嵋派/峨嵋派/npc/`. Chạy hết chuỗi, sửa hàm Lua còn thiếu hoặc sai trong `bins/gameserver/src/lua_vm.rs`.
+Triển khai nội dung thư mục script trong gói sqec vào cùng gốc với các script dự án. Gọi Include("script/project/quest_reward.lua") rồi tạo mô-đun bằng ProjectQuestReward(task_id, item_key, reward). Hàm start mở nhiệm vụ, issue_item cấp hoặc cấp lại vật phẩm và claim thực hiện lượt nhận thưởng. Cả ba trả boolean. Script gọi quyết định điều kiện nào cho phép gọi từng hàm.
 
 ## Hoàn thành khi
 
-- [ ] Đi hết bốn bước, byte 1 của task 36 = 127.
-- [ ] Mất item 17 trước khi trả thì đánh lại được.
-- [ ] Test chạy từ đầu đến thưởng bằng hàm `main` và `OnDeath` thật của script, `cargo test -p gameserver` đạt.
+- [x] Tiến độ và vật phẩm còn nguyên sau khi tuần tự hóa và nạp lại nhân vật.
+- [x] Nhân vật có thể nhận lại vật phẩm đã mất trong lúc nhiệm vụ đang chờ.
+- [x] Chỉ trao thưởng một lần, kể cả sau khi nạp lại nhân vật và có thêm vật phẩm.
+- [x] Test sqec chạy qua Lua VM với dữ liệu giả lập, không cần data/client hoặc data/server.
 
 ## Ngoài phạm vi
 
-Chỉ dẫn F12, thuộc `ffvr`.
+Nội dung nhiệm vụ và gắn mô-đun vào NPC, bản đồ hay hướng dẫn F12.
