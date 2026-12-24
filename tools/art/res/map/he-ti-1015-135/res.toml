@@ -1,0 +1,18 @@
+id = "he-ti-1015-135"
+name = "Bờ kè 1015 hướng 135"
+kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
+active = "v1"   # change it with: art use he-ti-1015-135 v1
+
+[install]   # the address of the original file in the game data; the map and table files use this exact name
+file = "游戏资源/美术图素/野外/河提/ht_1015(135).spr"
+
+[sprite]   # the game needs the same size, center, frame count and frame order as the original
+canvas = 185
+size = [149, 185]
+center = [0, 0]
+ref = [0, 0]
+density = 1
+dirs = 8
+header_dirs = 8
+frames = 1
+interval = 1
