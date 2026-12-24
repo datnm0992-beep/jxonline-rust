@@ -4,7 +4,7 @@ type: task
 priority: 2
 parent: 0uix
 deps: []
-owner:
+owner: datnm0992-beep
 ---
 
 # [Nhiệm vụ] Ngũ Độc: ký danh, xuất sư, trùng phản, nhiệm vụ 90 và F12
