@@ -326,6 +326,58 @@ pub fn sync_status_window(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::Ini;
+
+    fn client_files() -> Option<Files> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/client");
+        root.is_dir().then(|| Files::scan(&root))
+    }
+
+    fn ini_rect(ini: &Ini, section: &str) -> (f32, f32, f32, f32) {
+        let r = ini.rect(section);
+        (r.x, r.y, r.w, r.h)
+    }
+
+    #[test]
+    fn status_layout_matches_vloffline_ui_status_ini_without_later_slots() {
+        let Some(files) = client_files() else { return };
+        let ini = Ini::load(&files, "UiStatus");
+        for section in ["Male", "Female"] {
+            let r = ini.rect(section);
+            assert_eq!((r.w, r.h), (STATUS_W, STATUS_H), "{section}");
+        }
+        assert_eq!(ini_rect(&ini, "Face"), FACE_RECT);
+
+        let fields = [
+            (StatusField::Name, "Name"), (StatusField::Title, "Title"), (StatusField::Lucky, "FuYuan"), (StatusField::Repute, "Prestige"),
+            (StatusField::Level, "Level"), (StatusField::Rank, "WorldRank"), (StatusField::Life, "Life"), (StatusField::Mana, "Mana"),
+            (StatusField::Stamina, "Stamina"), (StatusField::Series, "Status"), (StatusField::Strength, "Strength"), (StatusField::Vitality, "Vitality"),
+            (StatusField::Dexterity, "Dexterity"), (StatusField::Energy, "Energy"), (StatusField::Exp, "Exp"), (StatusField::LeftDmg, "LeftDamage"),
+            (StatusField::RightDmg, "RightDamage"), (StatusField::Accuracy, "Attack"), (StatusField::Defense, "Defense"), (StatusField::RunSpeed, "MoveSpeed"),
+            (StatusField::AtkSpeed, "AttackSpeed"), (StatusField::AttrPts, "RemainPoint"), (StatusField::RPhy, "ResistPhy"), (StatusField::RCold, "ResistCold"),
+            (StatusField::RLight, "ResistLighting"), (StatusField::RFire, "ResistFire"), (StatusField::RPois, "ResistPoison"), (StatusField::PkValue, "PKValue"),
+        ];
+        for (field, section) in fields {
+            let spec = field_spec(field);
+            assert_eq!(spec.rect, ini_rect(&ini, section), "{section}");
+            assert_eq!(spec.font, ini.num(section, "Font"), "{section} Font");
+        }
+
+        let slots = ["Cap", "Necklace", "Weapon", "Cloth", "Sash", "Bangle", "Ring1", "Ring2", "Pendant", "Shoes", "Horse"];
+        assert_eq!(slots.len(), SLOT_COUNT);
+        for (i, section) in slots.into_iter().enumerate() {
+            assert_eq!(slot_rect(i), ini_rect(&ini, section), "{section}");
+        }
+
+        for (btn, section) in [(StatusBtn::Item, "Item"), (StatusBtn::Close, "Close"), (StatusBtn::AddStrength, "AddStrength"), (StatusBtn::AddDexterity, "AddDexterity"), (StatusBtn::AddVitality, "AddVitality"), (StatusBtn::AddEnergy, "AddEnergy")] {
+            let spec = btn.spec();
+            assert_eq!((spec.left, spec.top, spec.w, spec.h), ini_rect(&ini, section), "{section}");
+            assert_eq!(spec.up, ini.num(section, "Up") as usize, "{section} Up");
+            assert_eq!(spec.down, ini.num(section, "Down") as usize, "{section} Down");
+            assert_eq!(spec.over.unwrap_or(0), ini.num(section, "Over") as usize, "{section} Over");
+            assert_eq!(spec.disable.unwrap_or(0), ini.num(section, "DisableFrame") as usize, "{section} DisableFrame");
+        }
+    }
 
     fn inside_window((l, t, w, h): (f32, f32, f32, f32)) -> bool {
         l >= 0.0 && t >= 0.0 && l + w <= STATUS_W && t + h <= STATUS_H

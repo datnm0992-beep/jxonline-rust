@@ -168,7 +168,10 @@ mod tests {
         ] {
             let s = btn.spec();
             assert_eq!((s.left, s.top, s.w, s.h), rect(ini, section), "{section}");
+            assert_eq!(s.up, ini.num(section, "Up") as usize, "{section} Up");
+            assert_eq!(s.down, ini.num(section, "Down") as usize, "{section} Down");
             assert_eq!(s.over.is_some(), ini.num(section, "Over") > 0.0, "{section}");
+            assert_eq!(s.disable.unwrap_or(0), ini.num(section, "DisableFrame") as usize, "{section} DisableFrame");
         }
     }
 

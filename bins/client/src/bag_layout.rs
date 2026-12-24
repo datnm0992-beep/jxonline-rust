@@ -176,6 +176,50 @@ mod tests {
     }
 
     use super::*;
+    use crate::files::Files;
+    use crate::ui::Ini;
+
+    fn client_files() -> Option<Files> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/client");
+        root.is_dir().then(|| Files::scan(&root))
+    }
+
+    fn ini_rect(ini: &Ini, section: &str) -> (f32, f32, f32, f32) {
+        let r = ini.rect(section);
+        (r.x, r.y, r.w, r.h)
+    }
+
+    fn assert_button_matches_ini(ini: &Ini, section: &str, spec: BtnSpec) {
+        assert_eq!((spec.left, spec.top, spec.w, spec.h), ini_rect(ini, section), "{section}");
+        assert_eq!(spec.up, ini.num(section, "Up") as usize, "{section} Up");
+        assert_eq!(spec.down, ini.num(section, "Down") as usize, "{section} Down");
+        assert_eq!(spec.over.unwrap_or(0), ini.num(section, "Over") as usize, "{section} Over");
+        assert_eq!(spec.disable.unwrap_or(0), ini.num(section, "DisableFrame") as usize, "{section} DisableFrame");
+    }
+
+    #[test]
+    fn bag_layout_matches_vloffline_ui_item_ini() {
+        let Some(files) = client_files() else { return };
+        let ini = Ini::load(&files, "UiItem");
+        let main = ini.rect("Main");
+        assert_eq!((main.w, main.h), (MAIN_W, MAIN_H));
+        assert_eq!(ini_rect(&ini, "ItemBox"), (GRID_LEFT, GRID_TOP, GRID_W, GRID_ROWS as f32 * CELL));
+        assert_eq!((ini.num("ItemBox", "HUnits"), ini.num("ItemBox", "VUnits")), (GRID_COLS as f32, GRID_ROWS as f32));
+        assert_eq!(ini_rect(&ini, "Money"), MONEY_RECT);
+        assert_eq!(ini_rect(&ini, "Gold"), GOLD_RECT);
+        assert_eq!((ini.num("Money", "Font"), ini.num("Gold", "Font")), (MONEY_FONT, MONEY_FONT));
+        for (path, section, left, top) in [(TITLE_IMG, "TitleIcon", TITLE_LEFT, TITLE_TOP), (MONEY_ICON.0, "MoneyIcon", MONEY_ICON.1, MONEY_ICON.2), (GOLD_ICON.0, "GoldIcon", GOLD_ICON.1, GOLD_ICON.2)] {
+            let r = ini.rect(section);
+            assert_eq!((r.x, r.y), (left, top), "{section} position");
+            let spr = files.spr(path).unwrap_or_else(|| panic!("{path} missing"));
+            assert_eq!((spr.width as f32, spr.height as f32), (r.w, r.h), "{section} size");
+        }
+        for (btn, section) in [(BagBtn::GetMoney, "GetMoneyBtn"), (BagBtn::OpenStatus, "OpenStatus"), (BagBtn::Close, "CloseBtn"), (BagBtn::MakeAdv, "MakeAdvBtn"), (BagBtn::MarkPrice, "MarkPriceBtn"), (BagBtn::MakeStall, "MakeStallBtn")] {
+            assert_button_matches_ini(&ini, section, btn.spec());
+        }
+        assert_eq!((ini.num("BagTab", "Width"), ini.num("BagTab", "Height")), (TAB_W, TAB_H));
+        assert_eq!(ini.num("BagTab_Text", "Font"), TAB_FONT);
+    }
 
     fn spec(path: &'static str, up: usize, down: usize, over: Option<usize>) -> BtnSpec {
         BtnSpec { path, left: 0.0, top: 0.0, w: 10.0, h: 10.0, up, down, over, disable: None }

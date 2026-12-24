@@ -27,3 +27,8 @@ Hành trang, rương và cửa sổ nhân vật đã dựng từ ini của VLOFF
 ## Ngoài phạm vi
 
 Kỳ Trân Các (`yfwc`). Các cửa sổ không có vật phẩm.
+
+## Ghi chú
+
+- Đã thêm test đối chiếu layout và cấu hình nút của bốn cửa sổ với các ini VLOFFLINE; bỏ qua các ô trang bị đời sau trong cửa sổ nhân vật.
+- Test của crate `client` đã biên dịch, nhưng tiến trình test bị treo ngay sau dòng `Running unittests`; chưa xác minh được các test chạy hoàn tất và luồng mua/bán/sửa bằng runtime. Giữ task `open` và chưa tick điều kiện hoàn thành cho đến khi kiểm tra được các mục này.
