@@ -38,7 +38,7 @@ tools/art/art map 51240,50547 53    # một điểm bất kỳ trên map
 ```bash
 tools/art/art todo              # còn những gì chưa làm
 tools/art/art todo skill        # danh sách của một nhóm
-tools/art/art task gaibang-359  # tạo file task trong tasks/
+tools/art/art task gaibang-359  # in tiêu đề (dòng đầu) và nội dung cho một GitHub issue
 ```
 
 Sau đó đưa cho agent prompt trong `prompts/upgrade-res.md`. Vẽ tay cũng được: `art export` ghi khung hình ra PNG, `art png` đóng lại thành sprite.

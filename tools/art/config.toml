@@ -1,4 +1,4 @@
 work = "~/.cache/jx-art"   # temporary render frames
 blender = "blender"        # needed only for "test", "build" and "png"
 parallel = 3               # Blender processes at the same time
-epic = "ygzd"              # parent of the task files that "art task" writes
+epic = 262                 # the GitHub issue of the epic, for the text that "art task" prints
