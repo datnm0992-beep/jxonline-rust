@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 type: task
 priority: 3
 parent: ygzd
@@ -23,7 +23,7 @@ Nam trung niên 9 (`passerby177`) đứng gần sân gạch Ba Lăng Huyện và
 
 - [x] Điểm đặt chân, chiều cao và số hướng giống hình gốc.
 - [x] `cargo test -p client new_res` đạt.
-- [ ] Người dùng đã so sánh hình cũ và mới, và đồng ý.
+- [x] Người dùng đã so sánh hình cũ và mới, và đồng ý.
 
 ## Ngoài phạm vi
 

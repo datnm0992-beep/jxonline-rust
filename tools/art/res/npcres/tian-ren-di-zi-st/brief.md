@@ -19,4 +19,4 @@
 
 | Version | Date | What changed | User's verdict |
 |---|---|---|---|
-| v1 | 2026-12-23 | Own model from `../tian-ren-di-zi.py` with twice the pixels; 16 frames instead of 20: only one breath, as in the original; no hand gesture, no blink | waiting |
+| v1 | 2026-12-23 | Own model from `../tian-ren-di-zi.py` with twice the pixels; 16 frames instead of 20: only one breath, as in the original; no hand gesture, no blink | approved |

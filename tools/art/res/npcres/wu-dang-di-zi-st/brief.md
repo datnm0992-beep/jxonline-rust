@@ -23,4 +23,4 @@
 | v1 | 2026-12-23 | Own model from `../wu-dang-di-zi.py` with twice the pixels; 48 frames instead of 14: breathing, the hand that strokes the beard, a blink, moving tassel and robe | sword a bit too small |
 | v2 | 2026-12-23 | Sword about 40 % thicker, with a wider guard, and slightly longer | approved, then: make the sword more real and move it away from the head |
 | v3 | 2026-12-23 | Real sword: flat dark scabbard with aged bronze fittings, cord grip, guard with wings; the grip is further from the head | approved |
-| v4 | 2026-12-24 | The user wants the behaviour of the original: no hand gesture, no look to the side, no blink, only one breath with the time of the original. 16 frames instead of 48, so the file is much smaller | waiting |
+| v4 | 2026-12-24 | The user wants the behaviour of the original: no hand gesture, no look to the side, no blink, only one breath with the time of the original. 16 frames instead of 48, so the file is much smaller | approved |
