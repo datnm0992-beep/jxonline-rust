@@ -268,6 +268,8 @@ void KNpcAttribModify::MixPoisonDamage(KMagicAttrib *pDes, KMagicAttrib *pSrc) {
 - `KMissle::ProcessCollision()` (`0x0808ca10`) kiểm tra `m_byClientSend == 0` rồi mới gọi overload 6 tham số (`m_nLauncher`, `m_nRegionId`, `m_nCurrentMapX`, `m_nCurrentMapY`, `m_nDamageRange`, `m_eRelation`).
 - `~/jxser_6_bachkim/server1/settings/missles.txt` có **57 cột** (gồm cột `MissRate`), nhưng **0 dòng nào có `MissRate > 0`** (tất cả đều `0`/trống).
 
+**Đạn rơi từ trên trời (362, 433, 108):** mỗi tick `KMissle::OnFly` (`0x0808d8e0`) cộng `HeightSpeed` vào `Height` (đơn vị 1/1024, không xuống dưới 0) rồi trừ `Zacc` khỏi `HeightSpeed`, nên đạn rơi nhanh dần. `KMissle::CheckCollision` (`0x0808ca60`) chỉ xét va chạm khi độ cao từ 1 đến 20: 362 sau 7 tick, 108 sau 4 tick. Client vẽ theo công thức này. 363 do 362 gọi sống đủ `LifeTime` 54 tick; bản gốc cho nó trôi 2 đơn vị mỗi tick, client vẽ đứng yên theo ý chủ dự án.
+
 ---
 
 ### Feature 4: Công thức sát thương & tốc đánh — `CHỜ RE`
