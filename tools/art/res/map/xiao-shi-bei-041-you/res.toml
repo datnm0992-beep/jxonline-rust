@@ -1,0 +1,18 @@
+id = "xiao-shi-bei-041-you"
+name = "Mốc đá nhỏ bên phải"
+kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
+active = "v1"   # change it with: art use xiao-shi-bei-041-you v1
+
+[install]   # the address of the original file in the game data; the map and table files use this exact name
+file = "游戏资源/美术图素/城市/通用/室外/路标(fz)/building041/小石碑右.spr"
+
+[sprite]   # the game needs the same size, center, frame count and frame order as the original
+canvas = 40
+size = [17, 40]
+center = [0, 0]
+ref = [0, 0]
+density = 1
+dirs = 1
+header_dirs = 2
+frames = 2
+interval = 1

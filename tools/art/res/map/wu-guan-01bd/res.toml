@@ -1,0 +1,18 @@
+id = "wu-guan-01bd"
+name = "Tượng võ quan chống đao mất đầu, nhìn từ sau"
+kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
+active = "v1"   # change it with: art use wu-guan-01bd v1
+
+[install]   # the address of the original file in the game data; the map and table files use this exact name
+file = "游戏资源/美术图素/野外/文武官雕塑(fz)/武官/01bd.spr"
+
+[sprite]   # the game needs the same size, center, frame count and frame order as the original
+canvas = 238
+size = [90, 238]
+center = [0, 0]
+ref = [0, 0]
+density = 1
+dirs = 1
+header_dirs = 2
+frames = 2
+interval = 1
