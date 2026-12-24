@@ -163,6 +163,17 @@ def main():
     for f in range(src['n']):
         w, h, ox, oy, px = src['frame'](f); ox += cx0; oy += cy0; im = np.array([p or (0, 0, 0, 0) for p in px], float).reshape(h, w, 4); solid = im[..., 3] > 200; want.append(im[solid][:, :3]); shade.append(im[..., 3][(im[..., 3] > 20) & ~solid])
         if ONLY and f not in ONLY: continue
+        if not solid.any():   # some trees end with a shadow-only frame
+            mask = (im[..., 3] > 20) & (im[..., 3] <= 200)
+            ys, xs = np.nonzero(mask); weights = im[mask, 3]; points = np.stack([xs, ys], 1).astype(float)
+            center = np.average(points, axis=0, weights=weights); delta = points - center
+            cov = (delta * weights[:, None]).T @ delta / weights.sum(); vals, vecs = np.linalg.eigh(cov); order = np.argsort(vals)[::-1]
+            axes = vecs[:, order]; radii = np.maximum(np.sqrt(vals[order]) * 2.15, 1.)
+            yy, xx = np.mgrid[0:H, 0:W]; d = np.stack([xx - ox - center[0], yy - oy - center[1]], -1) @ axes
+            dist = ((d / radii) ** 2).sum(-1); shadow = np.zeros((H, W, 4), float)
+            shadow[..., :3] = (4, 5, 3); shadow[..., 3] = np.clip(1 - dist, 0, 1) ** .65 * np.clip(np.average(weights), 1, 150)
+            ims[f] = shadow; fruit[f] = []
+            continue
         ys, xs = np.nonzero(solid); y1 = np.percentile(ys, 99.9); foot = xs[ys > y1 - 5].mean(); l, r = np.percentile(xs, (1, 99)); t = np.percentile(ys, .7)
         build3d.RNG = np.random.default_rng([f, *RID.encode()]); ORG[:] = [0, 0]; GROUPS.clear(); g = Batch('all')
         base = np.array([ox + foot, -2 * (oy + y1 - 2), 0.]); spots = fir(g, base, (l + r) / 2 - foot, (r - l) / 2, y1 - t) if 'shan-shu' in RID else grown(g, im, solid, foot, y1, base); fruit[f] = [(ox + x, oy + y) for x, y in spots or ()]; g.out()
