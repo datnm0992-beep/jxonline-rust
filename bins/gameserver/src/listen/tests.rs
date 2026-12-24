@@ -723,6 +723,57 @@ fn nhan_dang_son_loads_with_npcs_traps_and_open_entry() {
     );
 }
 
+#[test]
+fn pn71_quest_protocol_follows_saved_lua_progress() {
+    let root = DataRoot::open(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/pn71"),
+    ).unwrap();
+    let world = world_with_role_from_root("pn71", root);
+    let query = || command("quests", &mut Some("pn71".into()), 1, &world);
+    assert!(!query().contains("Kiểm tra trạm"));
+    for (state, location, hint) in [
+        (10, "Trạm số một", "Nhận bản ghi kiểm tra."),
+        (20, "Trạm số hai", "Nộp bản ghi kiểm tra."),
+        (30, "", ""),
+    ] {
+        {
+            let mut accounts = world.accounts.lock().unwrap();
+            let role = accounts.get_mut("pn71").unwrap().role.as_mut().unwrap();
+            let mut view = crate::lua_vm::ScriptPlayerView {
+                stats: role.stats.clone(),
+                world: role.world,
+                x: role.x,
+                y: role.y,
+                team: Default::default(),
+            };
+            let result = crate::lua_vm::run_script(
+                &world.root.lock().unwrap(), &world.player_tables, &HashMap::new(),
+                "progress.lua", "advance", &mut view,
+            );
+            match result {
+                Err(error) if error.contains("cannot load Lua") && std::env::var_os("JX_LUA_LIB").is_none() => return,
+                result => { result.unwrap(); }
+            }
+            role.stats = view.stats;
+            let json = serde_json::to_vec(&role.to_role_data("pn71")).unwrap();
+            let data = serde_json::from_slice(&json).unwrap();
+            *role = Role::from_role_data(
+                &data, &world.player_tables, &world.item_catalog, &HashMap::new(), (53, 1, 1),
+            );
+            assert_eq!(role.stats.tasks.get(&91001), Some(&state));
+        }
+        let response = query();
+        let matching: Vec<_> = response.lines().filter(|line| line.contains("Kiểm tra trạm")).collect();
+        if state == 30 {
+            assert!(matching.is_empty());
+        } else {
+            assert_eq!(matching, [format!("quest active|Kiểm tra trạm|{location}|{hint}")]);
+        }
+        assert!(!response.contains("Dòng trùng"));
+        assert!(!response.contains("Nhiệm vụ khác"));
+    }
+}
+
 /// A server with the real item tables, no maps, and one role in game.
 fn world_with_role(acct: &str) -> Option<World> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");

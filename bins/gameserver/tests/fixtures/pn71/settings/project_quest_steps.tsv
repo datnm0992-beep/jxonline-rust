@@ -1,0 +1,5 @@
+TaskId	Step	Title	Location	Hint
+91001	10	Kiểm tra trạm	Trạm số một	Nhận bản ghi kiểm tra.
+91001	20	Kiểm tra trạm	Trạm số hai	Nộp bản ghi kiểm tra.
+91001	20	Dòng trùng	Trạm khác	Không dùng dòng trùng.
+91002	10	Nhiệm vụ khác	Trạm khác	Không hiện khi chưa bắt đầu.

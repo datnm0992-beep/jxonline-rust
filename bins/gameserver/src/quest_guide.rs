@@ -1,7 +1,7 @@
 //! Dynamic Quest Guide & Task Journal (`F12`) backed by live map NPCs, doorway traps, and `AddNote`.
 
 use std::cmp::Reverse;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use jx_data::DataRoot;
 
@@ -27,6 +27,7 @@ pub struct QuestEntry {
 }
 
 pub struct QuestGuideIndex {
+    project_steps: BTreeMap<(i32, i32), QuestEntry>,
     /// Lowercase normalized script path -> first matching dialog NPC location
     by_script: HashMap<String, NpcLoc>,
     /// Lowercase normalized script path -> all live spawn locations (both dialog NPCs and combat quest monsters)
@@ -531,7 +532,25 @@ impl QuestGuideIndex {
             });
         }
 
+        let mut project_steps = BTreeMap::new();
+        if let Ok(table) = root.read_text("settings/project_quest_steps.tsv") {
+            for line in table.lines() {
+                let fields: Vec<_> = line.split('\t').map(str::trim).collect();
+                let [task, step, title, location, hint] = fields.as_slice() else { continue };
+                let (Ok(task), Ok(step)) = (task.parse::<i32>(), step.parse::<i32>()) else { continue };
+                if task <= 0 || step <= 0 || title.is_empty() || hint.is_empty() {
+                    continue;
+                }
+                project_steps.entry((task, step)).or_insert_with(|| QuestEntry {
+                    status: "active",
+                    title: title.to_string(),
+                    location: location.to_string(),
+                    desc: hint.to_string(),
+                });
+            }
+        }
         Self {
+            project_steps,
             by_script,
             all_by_script,
             by_world_suffix,
@@ -1630,6 +1649,9 @@ impl QuestGuideIndex {
             }
         }
 
+        entries.extend(self.project_steps.iter().filter_map(|(&(task, step), entry)| {
+            (stats.tasks.get(&task) == Some(&step)).then(|| entry.clone())
+        }));
         entries
     }
 
