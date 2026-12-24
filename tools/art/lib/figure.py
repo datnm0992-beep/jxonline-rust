@@ -168,3 +168,16 @@ def hair_mass(G, col, sway, rows=LONG_HAIR, line=2.9):
 def nod_and_turn(V, yaw, nod):
     """Moves the head around its middle. Long hair hangs down: its lower part follows the head only a little, so it stays outside the back."""
     x, y, z = V.T; k = 1 - .88 * ease((-z - 2) / 9) * ease((y - .5) / 2.5); c, s = np.cos(nod * k), np.sin(nod * k); y, z = c * y - s * z, s * y + c * z; c, s = np.cos(yaw * k), np.sin(yaw * k); return np.stack([c * x - s * y, s * x + c * y, z], -1)
+
+
+def back_sword(B, top, tip, lacquer, metal, grip, gem, wide=1.15, cord=7.5, seed=95):
+    """A straight sword in a scabbard on the back, from the knob "top" to the end "tip". Keep it clear of the head. The flat side lies on the back.
+    lacquer, metal, grip and gem are colours; wide is half the width of the scabbard, cord the length of the grip."""
+    top, tip = np.asarray(top, float), np.asarray(tip, float); d = tip - top; L = np.linalg.norm(d); d /= L; g = np.cross(d, (0, 1., 0)); g /= np.linalg.norm(g); ref = ('carried', g); m = 26; th = np.linspace(0, TAU, m, endpoint=False)[None]; k = wide; at = lambda x: top + d * x; end = cord + 1.6
+    def part(x0, x1, n, r, C, flat, fade=.26): w = np.linspace(0, 1, n)[:, None]; B.tube([at(x0 + (x1 - x0) * q) for q in w[:, 0]], r(w), worn(C(w) * np.ones((n, m, 1)), seed, fade), m, flat, ref)
+    edge = lambda w: (1 + .5 * (np.abs(np.cos(th)) > .93) - .3 * np.abs(np.sin(th)) ** 6)[..., None] * np.ones_like(w)[..., None]; twist = lambda w: np.maximum(np.sin(w * 36 + 2 * th), np.sin(w * 36 - 2 * th))
+    part(-.3, 1.7, 22, lambda w: k * np.interp(w, (0, .15, .4, .65, .85, 1), (.1, .65, 1.0, 1.0, .7, .5)), lambda w: metal * edge(w), .62); part(1.5, cord + .4, 80, lambda w: k * np.interp(w, (0, .3, .6, 1), (.56, .68, .68, .60)) * (1 + .07 * twist(w)), lambda w: grip * (.62 + np.clip(twist(w), 0, 1))[..., None], .72)
+    u = np.linspace(-1, 1, 40); a = np.abs(u); B.tube([at(cord + .8 + .9 * q ** 2.2) + g * 2.35 * k * x for x, q in zip(u, a)], k * np.interp(a, (0, .25, .55, .85, .96, 1), (.85, .68, .46, .62, .42, .06)), worn(metal * np.ones((40, m, 1)), seed - 1, .3), m, .85, ('carried', d)); B.ball(at(cord + .8) + (0, .75 * k, 0), (.62 * k, .4 * k, .62 * k), gem, 10)
+    band = lambda w: (w < .07) | (np.abs(w - .27) < .016) | (np.abs(w - .52) < .016) | (w > .90); line = lambda w: (np.abs(w - .083) < .006) | (np.abs(w - .887) < .006) | (np.abs(np.abs(w - .27) - .023) < .005) | (np.abs(np.abs(w - .52) - .023) < .005)
+    def coat(w): C = lacquer * (1 + 1.1 * np.exp(-((np.sin(th) + .45) / .24) ** 2) + .5 * noise((len(w), m), (20, 6), seed + 2) + .14 * np.sin(130 * w + 3 * np.sin(2 * th)))[..., None]; C = np.where(np.broadcast_to(band(w), C.shape[:2])[..., None], metal * edge(w), C); return np.where(np.broadcast_to(line(w), C.shape[:2])[..., None], metal * .3, C)
+    part(end, L, 140, lambda w: k * (1 + .12 * band(w)) * np.interp(w, (0, .8, .96, 1), (1, .88, .76, .2)), coat, .52)

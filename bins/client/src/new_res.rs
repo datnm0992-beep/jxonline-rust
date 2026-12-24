@@ -209,7 +209,7 @@ mod tests {
         };
         // Lễ Quan, Bạch Bào Tẩu, Đệ tử Võ Đang, Đệ tử Thiên Vương, Đệ tử Đường Môn,
         // Đệ tử Nga Mi, Đệ tử Thiên Nhẫn, Đệ tử Ngũ Độc, Nam trung niên, Tiểu Ngư,
-        // Thư ký, Bán tôm cá 2 (one direction)
+        // Thư ký, Bán tôm cá 2 (one direction), Đệ tử Thiếu Lâm, Đệ tử Thúy Yên, Đệ tử Côn Lôn
         for (template, dirs, frames, secs, new_frames, new_secs) in [
             (377, 8, 152, 0.08, 128, 0.095),
             (108, 8, 80, 0.15, 128, 0.094),
@@ -223,6 +223,9 @@ mod tests {
             (362, 8, 88, 0.155, 128, 0.107),
             (219, 8, 144, 25.0 / 18.0 / 18.0, 128, 0.087),
             (298, 1, 20, 15.0 / 18.0 / 20.0, 16, 0.052),
+            (189, 8, 120, 0.09, 128, 0.084),
+            (171, 8, 152, 0.08, 128, 0.095),
+            (309, 8, 120, 0.08, 128, 0.075),
         ] {
             let (o, n) = (load(&old, template), load(&new, template));
             assert_eq!((o.1, o.2, o.3), (dirs, frames, secs), "{template}");

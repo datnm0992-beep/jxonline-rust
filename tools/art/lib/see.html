@@ -28,6 +28,7 @@
 <main>
   <header>
     <label>View <select id="mode"><option value="game">in the game<option value="side">side by side<option value="split">slider<option value="map">on the map</select></label>
+    <label hidden>Effect <select id="part"></select></label>
     <span id="pair" hidden><label>Left <select id="left"></select></label> <label>Right <select id="right"></select></label></span>
     <span id="place" hidden><label>Map <input id="world" type="number" min="1" value="53" style="width:5em"></label> <label>Place <input id="where" size="14" aria-describedby="hint"></label> <button id="draw">Draw</button> <span id="hint">an ID, or x,y</span></span>
     <button id="play">Pause</button>
@@ -89,12 +90,14 @@ async function drawMap() {
     $('note').textContent = 'Move the pointer. Left of the line: old. Right of the line: all new art.';
   } finally { $('draw').disabled = false; }
 }
+// A skill and the effects that it starts are one entry: the cast shows all of them. The first one is the skill that the player casts.
+const family = i => i.skill ? items.filter(o => o.root === i.root).sort((a, b) => (b.id === b.root) - (a.id === a.root)) : [i];
 let cast = null, casting = 0;            // the scenes of the view "in the game", and the number of the last request
 const STAGE = '51890,50870';             // the brick yard of Ba Lăng Huyện
 const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('No picture of the ground.')); i.src = src; });
 async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error(await r.text()); return r; }
-async function playCast(item) {          // the game's own server and client play the cast
-  const me = ++casting, id = encodeURIComponent(item.id), late = () => me !== casting || mode() !== 'game';
+async function playCast(part) {          // the game's own server and client play the cast
+  const all = family(part), item = all[0], me = ++casting, id = encodeURIComponent(item.id), late = () => me !== casting || mode() !== 'game';
   $('note').textContent = 'The game plays the cast. The first time it can take some minutes to build the game and to draw the ground.';
   try {
     const [c] = await Promise.all([get(`/cast/${id}/${$('dir').value}/${$('dist').value}`).then(r => r.json()), get(`/map/53/${STAGE}`)]);
@@ -107,13 +110,13 @@ async function playCast(item) {          // the game's own server and client pla
     if (late()) return;
     if (!cast) {
       $('views').textContent = ''; t = 0; $('dist').max = c.reach; $('dist').value = c.distance;
-      cast = { id: item.id, cv: ['original', item.active === 'old' ? 'original, no new version is active' : `${item.active} (active)`].map(n => {
+      cast = { id: item.id, cv: ['original', all.every(i => i.active === 'old') ? 'original, no new version is active' : all.map(i => `${i.id}: ${i.active === 'old' ? 'original' : i.active}`).join(', ') + ' (active)'].map(n => {
         const f = document.createElement('figure'), k = document.createElement('figcaption'), v = document.createElement('canvas');
         k.textContent = n; f.append(k, v); $('views').append(f); return v;
       }) };
     }
     cast.got = got; $('frame').max = Math.max(...got.map(s => s.frames.length)) - 1;
-    $('note').textContent = `The player casts ${c.skill} ${c.name} at level 20.` + (c.skill === item.id ? '' : ` It starts ${item.id} ${item.name}.`);
+    $('note').textContent = `The player casts ${c.skill} ${c.name} at level 20.` + all.filter(i => i.id !== c.skill).map(i => ` It starts ${i.id} ${i.name}.`).join('');
   } catch (e) { if (!late()) $('note').textContent = e.message; }
 }
 function drawCast() {
@@ -129,7 +132,7 @@ function drawCast() {
 }
 let chosen = false;                      // until the user picks a view, a thing that stands on a map opens on the map
 function bars() {
-  const m = mode(); if (m !== 'game') { cast = null; casting++; } $('pair').hidden = m !== 'split'; $('place').hidden = m !== 'map';
+  const m = mode(); if (m !== 'game') { cast = null; casting++; } $('part').closest('label').hidden = m === 'game' || !current || family(current).length < 2; $('pair').hidden = m !== 'split'; $('place').hidden = m !== 'map';
   for (const id of ['play', 'frame', 'dir', 'fps', 'zoom', 'bg', 'fly', 'turn']) (id === 'play' ? $(id) : $(id).closest('label')).hidden = m === 'map' || m === 'game' && ['fps', 'bg', 'fly', 'turn'].includes(id);
   $('dist').closest('label').hidden = m !== 'game'; $('mode').options[0].hidden = $('mode').options[0].disabled = !!current && !current.skill;
 }
@@ -139,14 +142,15 @@ function show() {
   if (m === 'map') { if (current.file) $('where').value = current.id; drawList(); current.file || $('where').value ? drawMap() : ($('views').textContent = '', views = [], $('note').textContent = 'Type a place as x,y. A skill has no fixed place on the map.'); } else open(current);
 }
 
+function parts() { $('part').textContent = ''; for (const i of family(current)) $('part').add(new Option(`${i.id} ${i.name}`, i.id, false, i === current)); }
 async function open(item) {
   if (!chosen || mode() === 'game' && !item.skill) $('mode').value = item.place ? 'map' : item.skill ? 'game' : 'side';
   if (mode() === 'game') {
-    if (cast?.id !== item.id) { cast = null; views = []; $('views').textContent = ''; $('dir').max = 15; $('dir').value = 14; $('dist').max = 400; $('dist').value = 240; }
-    current = item; bars(); location.hash = item.id; drawList(); return playCast(item);
+    if (cast?.id !== family(item)[0].id) { cast = null; views = []; $('views').textContent = ''; $('dir').max = 15; $('dir').value = 14; $('dist').max = 400; $('dist').value = 240; }
+    current = item; parts(); bars(); location.hash = item.id; drawList(); return playCast(item);
   }
   if (mode() === 'map') { current = item; location.hash = item.id; return show(); }
-  current = item; bars(); location.hash = item.id; drawList(); $('views').textContent = ''; $('note').textContent = 'Loading...';
+  current = item; parts(); bars(); location.hash = item.id; drawList(); $('views').textContent = ''; $('note').textContent = 'Loading...';
   const got = await Promise.all(item.versions.map(async e => {
     const r = await fetch(`/spr/${encodeURIComponent(item.id)}/${e.name}`);
     return r.ok ? { ...e, s: decode(await r.arrayBuffer()) } : { ...e, error: await r.text() };
@@ -173,9 +177,10 @@ async function open(item) {
 
 function drawList() {
   const q = $('q').value.toLowerCase(); $('list').textContent = '';
-  for (const i of items) if ((i.id + ' ' + i.name).toLowerCase().includes(q)) {
+  for (const i of items) {
+    const all = family(i); if (all[0] !== i || !all.some(o => (o.id + ' ' + o.name).toLowerCase().includes(q))) continue;
     const b = document.createElement('button'), m = document.createElement('small');
-    b.textContent = `${i.id} ${i.name}`; m.textContent = `active: ${i.active}`; b.append(m); b.setAttribute('aria-current', i === current); b.onclick = () => open(i); $('list').append(b);
+    b.textContent = `${i.id} ${i.name}`; m.textContent = all.length < 2 ? `active: ${i.active}` : all.slice(1).map(o => `+ ${o.id} ${o.name}`).join(', ') + ` - active: ${all.map(o => `${o.id} ${o.active}`).join(', ')}`; b.append(m); b.setAttribute('aria-current', all.includes(current)); b.onclick = () => open(i); $('list').append(b);
   }
 }
 
@@ -204,6 +209,7 @@ function tick(now) {
 
 $('q').oninput = drawList;
 $('mode').onchange = () => { chosen = true; show(); };
+$('part').onchange = () => open(items.find(i => i.id === $('part').value));
 $('draw').onclick = drawMap;
 $('dir').onchange = $('dist').onchange = () => { if (mode() === 'game' && current) playCast(current); };
 $('where').onkeydown = e => { if (e.key === 'Enter') drawMap(); };
