@@ -106,9 +106,9 @@ def bridge():
 
 def small(w, h, make, strong, split=None):
     """One small thing and its soft shadow on the road."""
-    g = Batch(); make(g); g.out(); setup(w, h, SAMPLES); im = shot(WHAT, w, h, sharp=.6, grain=.035)
+    g = Batch(); make(g); g.out(); setup(w, h, SAMPLES); crisp = make is post; im = shot(WHAT, w, h, sharp=1. if crisp else .6, grain=.01 if crisp else .035)
     bpy.ops.mesh.primitive_plane_add(size=5000); p = bpy.context.object; p.is_shadow_catcher = True; sun = [o for o in SC.objects if o.type == 'LIGHT'][0]; sun.data.angle = math.radians(30); s = shot(WHAT + '-shadow', w, h, sharp=0, grain=0)
-    ims = [im] if not split else split(im); al = [i[..., 3:] / 255 for i in ims]; sh = [s] if not split else split(s); ims = tone(ims); full = []
+    ims = [im] if not split else split(im); al = [i[..., 3:] / 255 for i in ims]; sh = [s] if not split else split(s); ims = tone(ims, *((1.05, 1.9) if crisp else (.75, 1.35))); full = []
     X, Y = np.arange(w)[None, :, None], np.arange(h)[:, None, None]; end = np.clip((w - 3 - X) / 24, 0, 1) * np.clip((h - 1 - Y) / 6, 0, 1); end = [end] if not split else split(np.repeat(end, 4, 2))
     for i, k, q, e in zip(ims, al, sh, end):
         d = np.clip(q[..., 3:] - 255 * k, 0, 255) * strong * e[..., :1]; out = 255 * k + d * (1 - k); full.append(np.concatenate([i[..., :3] * 255 * k / np.maximum(out, 1e-6), out], -1))
@@ -116,15 +116,18 @@ def small(w, h, make, strong, split=None):
 
 
 def post(g):
-    ORG[:] = [17, 44.3]; g.box('rail', (-4.3, 4.3), (-4.3, 4.3), (0, 4), BROWN, 0, .15); g.box('carved', (-3.9, 3.9), (-3.9, 3.9), (4, 6.5), np.array(PALE) * .5, 0, .1); g.box('carved', (-3.1, 3.1), (-3.1, 3.1), (6, 40), np.array(GREY) * 1.25)
+    """The post is only 14 pixels wide, so each part is one or two pixels: light edges, dark grooves, plain faces without stains."""
+    ORG[:] = [17, 44.3]; MAT['cut'] = material('cut', .8, .10, .12, .25, streak=.15, dirt=.85); brown, grey, pale = map(np.array, ((.240, .165, .130), (.190, .200, .194), (.500, .515, .475)))
+    ring = lambda r, z0, z1, col: g.box('cut', (-r, r), (-r, r), (z0, z1), col)
+    ring(4.4, 0, 3.2, brown * .75); ring(3.9, 3.2, 4.4, brown * .25); ring(4.1, 4.4, 6.2, pale * .62); ring(2.5, 6, 40, grey * .30)      # the foot, a groove, a light lip, and the dark ground of the panels
     for x in (-1, 1):
-        for y in (-1, 1): g.box('rail', tuple(sorted((x * 3.6, x * 2.2))), tuple(sorted((y * 3.6, y * 2.2))), (6, 40), BROWN, .1, .1)
-    for z in (6.5, 21.5, 37.5): g.box('rail', (-3.5, 3.5), (-3.5, 3.5), (z, z + 2), BROWN, .1, .1)
-    for ax in (0, 1):
-        for z in (15, 30): g.turn('carved', ((3.1, 0, z), (0, -3.1, z))[ax], [(1.5, 0), (1.1, .7), (.3, .9)] if ax == 0 else [(.3, -.9), (1.1, -.7), (1.5, 0)], np.array(GREY) * 1.5, 10, 'ab'[ax])
-    g.box('rail', (-3.0, 3.0), (-3.0, 3.0), (40, 41.5), np.array(BROWN) * .5); V = []; prof = ((3.3, 41.5), (3.8, 42.4), (3.8, 44), (3.5, 45.8), (2.8, 47.4), (1.7, 48.6))
+        for y in (-1, 1): g.box('cut', tuple(sorted((x * 3.6, x * 2.35))), tuple(sorted((y * 3.6, y * 2.35))), (6.2, 39), brown)
+    for z0, z1 in ((6.2, 7.6), (21.6, 23.4), (37.4, 39)): ring(3.45, z0, z1, brown * .95)
+    for z0, z1 in ((9.2, 20.2), (25, 36)):                 # a raised plain panel in each field
+        g.box('cut', (0, 3.15), (-1.25, 1.25), (z0, z1), grey); g.box('cut', (-1.25, 1.25), (-3.15, 0), (z0, z1), grey * .95)
+    ring(3.0, 39, 40.4, brown * .15); ring(4.1, 40.4, 42.3, pale); ring(3.2, 42.3, 43.2, pale * .24); V = []; prof = ((3.7, 43.2), (3.9, 44.4), (3.5, 46), (2.6, 47.5), (1.3, 48.6))
     for r, z in prof: V += [(-r, -r, z), (r, -r, z), (r, r, z), (-r, r, z)]
-    g.add('carved', V, [(4 * i + j, 4 * i + (j + 1) % 4, 4 * i + 4 + (j + 1) % 4, 4 * i + 4 + j) for i in range(5) for j in range(4)] + [(20, 21, 22, 23)], PALE)
+    g.add('cut', V, [(4 * i + j, 4 * i + (j + 1) % 4, 4 * i + 4 + (j + 1) % 4, 4 * i + 4 + j) for i in range(4) for j in range(4)] + [(16, 17, 18, 19)], pale)
 
 
 def plate(g, mat, b, z, t, col, solid, step=.45):        # an upright plate with holes: solid(b, z) tells where the stone is
