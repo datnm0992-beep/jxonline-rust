@@ -7,34 +7,6 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib'))
 from item3d import *
 
-STEEL, WHITE, GOLD, BRASS, RUST, BLACK = map(np.array, ((.62, .64, .67), (.93, .94, .95), (.80, .56, .16), (.52, .38, .16), (.30, .115, .055), (.022, .022, .026)))
-point = lambda w, end=.10, k=.8: lambda t: w(t) * np.clip((1 - t) / end, 0, 1) ** k      # a blade that ends in a point
-line = lambda a, b=None: (lambda t: a + ((a if b is None else b) - a) * t)
-
-
-def steel(seed, col=STEEL, core=None, core_w=.24, edge=WHITE, edge_w=.80, rust=0., pit=.10, dark=.55, stain=RUST, right=.72, fold=.11, sign=None):
-    """Old steel: a light left side, a darker right side, bright ground edges, a groove of another colour, scratches along the blade and rust."""
-    def f(t, a, l):
-        n = (len(t), a.shape[1]); C = np.asarray(col) * np.where(a < 0, 1.08, dark)[..., None] * np.ones((*n, 1)); C = C * (1 + pit * noise(n, (90, 5), seed, False) + pit * noise(n, (14, 9), seed + 1, False) + .10 * np.sin(2.6 * l + 3 * a))[..., None]
-        wave = l * 1.15 + 2.2 * noise(n, (16, 3), seed + 6, False) + 1.6 * a; C = C * (1 + fold * np.sin(5.2 * wave) + .5 * fold * np.sin(11.7 * wave + 3 * a))[..., None]      # the layers of folded steel
-        if core is not None: C = paint(C, np.abs(a) < core_w, np.asarray(core) * (1 + .22 * noise(n, (40, 4), seed + 2, False))[..., None]); C = paint(C, np.abs(np.abs(a) - core_w) < .05, np.asarray(core) * .35)
-        C = lerp(C, np.asarray(edge) * np.where(a < 0, 1.06, right)[..., None], ease((np.abs(a) - edge_w + .05) / .1)[..., None])
-        if rust: k = ease((noise(n, (26, 5), seed + 3, False) * .6 + noise(n, (80, 14), seed + 4, False) * .5 + rust - .42) / .45); C = lerp(C, np.asarray(stain) * (1 + .5 * noise(n, (120, 20), seed + 5, False))[..., None], .85 * k[..., None])
-        return sign(C, t, a, l) if sign else C
-    return f
-
-
-def wrapped(col, turns=10, under=None):
-    """A grip with a flat cord that crosses over itself. The skin of the grip shows in the diamonds between."""
-    def f(t, th):
-        p, q = t * turns * math.pi + 2 * th, t * turns * math.pi - 2 * th; a, b = np.sin(p), np.sin(q); w = np.maximum(a, b); twist = .82 + .30 * np.sin(np.where(a > b, q, p) * 5); C = np.asarray(col) * ((.75 + .65 * np.clip(w, 0, 1)) * twist)[..., None]
-        return np.where((w > .25)[..., None], C, (np.asarray(col) * .22 if under is None else np.asarray(under, float)) * np.ones_like(C))
-    return f
-
-
-metal = lambda col, seed=1, k=.25: (lambda *q: np.asarray(col) * (1 + k * noise((q[1].shape[0] if q[1].ndim > 1 and q[1].shape[0] > 1 else q[0].shape[0], q[1].shape[1]), (6, 9), seed))[..., None])
-ring = lambda S, l, a, R, r, col, h=0., n=60: S.B.tube(S.at(l + R * np.sin(np.linspace(0, TAU, n)), a + R * np.cos(np.linspace(0, TAU, n)), h), np.full(n, r), np.asarray(col, float), 12, 1., ('carried', (0, 0, 1.)))
-
 
 def s01(B):      # an old rusty broad sword with a ring at the end and a cross guard
     S = Long(B, (16.3, 7), (5.2, 75)); B.wear(.35); S.blade(17.5, S.L, lambda t: (point(line(4.3, 2.9), .16)(t), point(line(4.6, 2.5), .16)(t)), 1.5, steel(11, (.60, .52, .46), (.33, .20, .14), .15, (.86, .80, .74), .84, .40, .16, .30, (.33, .16, .09), .42, .06, lambda C, t, a, l: cut_in(paint(C, noise(C.shape[:2], (60, 9), 19, False) > .95, np.array((.10, .05, .035))), meander, a * 3.6, l, (.15, .08, .05), .75, (t > .04) & (t < .50), size=3.0, w=.15)), 'flat')

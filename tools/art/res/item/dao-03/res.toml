@@ -1,0 +1,19 @@
+id = "dao-03"
+name = "Đơn Đao"   # the Vietnamese name with marks
+kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
+active = "v1"   # change it with: art use dao-03 v1
+script = "../dao.py"   # the model; "art item" starts it
+
+[install]   # the address of the original file in the game data; the map and table files use this exact name
+file = "Spr/item/equip/closeweapon/obj-blade03.spr"
+
+[sprite]   # the game needs the same size, center, frame count and frame order as the original
+canvas = 150
+size = [72, 150]
+center = [0, 0]
+ref = [0, 0]
+density = 3
+dirs = 1
+header_dirs = 1
+frames = 1
+interval = 1
