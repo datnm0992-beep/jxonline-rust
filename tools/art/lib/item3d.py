@@ -11,8 +11,8 @@ paint = lambda C, where, col: np.where(np.broadcast_to(where, C.shape[:2])[..., 
 
 class Item(Body):
     """Shapes with a gloss for each: 0 is cloth or old wood, 1 is polished metal or a gem."""
-    def __init__(s): super().__init__(); s.G, s.gloss = [], .5
-    def grid(s, P, C, closed=True): super().grid(P, C, closed); s.G.append(np.full(P.shape[0] * P.shape[1], s.gloss))
+    def __init__(s): super().__init__(); s.G, s.gloss = [], .5; s.move = np.zeros(3)      # move: puts the next parts aside or above, for a second blade
+    def grid(s, P, C, closed=True): super().grid(P + s.move, C, closed); s.G.append(np.full(P.shape[0] * P.shape[1], s.gloss))
     def wear(s, gloss): s.gloss = gloss; return s
 
 
@@ -193,6 +193,21 @@ def carved_rod(S, l0, l1, half, sign, col, cut, gloss=.7, **k):
     """A metal part with a sign cut around it."""
     def f(t, th): l = l0 + (l1 - l0) * t; C = np.asarray(col, float) * (1 + .16 * noise((len(t), th.shape[1]), (max(3, int(l1 - l0)), 6), 7))[..., None]; return cut_in(C, sign, ((th / TAU + .25) % 1 - .5) * TAU * 1.5, l, cut, .9, **k)      # the middle of the sign looks to the viewer
     S.B.wear(gloss); S.rod(l0, l1, half, f, max(120, int(10 * (l1 - l0))), 96)
+
+
+sides = lambda left, right: (lambda t: (left(t), right(t)))
+oval = lambda a, b, n=48, wave=0., k=8: np.stack([a * np.cos(q := np.linspace(0, TAU, n, endpoint=False)) * (1 + wave * np.cos(k * q)), b * np.sin(q) * (1 + wave * np.cos(k * q))], -1)
+
+
+def cord(B, points, r, col, seed=1):
+    """A thin twisted cord through points (x, y)."""
+    S = Bent(B, *points); B.wear(.15); S.rod(0, S.L, lambda t: r * (1 + .12 * np.sin(t * S.L * 5)), lambda t, th: np.asarray(col) * (.75 + .5 * (np.sin(t * S.L * 5 + 2 * th) > 0))[..., None], 200, 12, 1., 1.6); return S
+
+
+def tassel(B, x, y, dx, dy, col, seed, n=16, width=.9):
+    """A short tuft of threads."""
+    g = np.random.default_rng(seed); u = np.linspace(0, 1, 14); B.wear(.15)
+    for i in range(n): q = g.uniform(-1, 1, 3); B.tube(np.stack([x + dx * u + width * q[0] * u ** .6, y + dy * u + .4 * q[1] * u, 1.5 + .4 * q[2] * u], -1), .26 * (1 - .6 * u), np.asarray(col) * (.7 + .6 * g.random()), 6, 1., ('carried', (0, 0, 1.)))
 
 
 def surface():

@@ -9,21 +9,8 @@ from item3d import *
 
 IRON, SILVER, BRONZE, JADE, RED = map(np.array, ((.13, .12, .13), (.66, .68, .71), (.42, .20, .11), (.30, .62, .16), (.55, .035, .03)))
 widths = lambda *k: (lambda t: np.interp(t, [q[0] for q in k], [q[1] for q in k]))      # (place from 0 to 1, half width)
-sides = lambda left, right: (lambda t: (left(t), right(t)))
-oval = lambda a, b, n=48, wave=0., k=8: np.stack([a * np.cos(q := np.linspace(0, TAU, n, endpoint=False)) * (1 + wave * np.cos(k * q)), b * np.sin(q) * (1 + wave * np.cos(k * q))], -1)
 rim = lambda col, at=.84: (lambda r, x, y: np.asarray(col) * (1.1 + .45 * (r > at + .04) - .6 * (np.abs(r - at) < .035))[..., None])
 bands = lambda col, n, dark=.55: (lambda t, th: np.asarray(col) * (1.1 - dark * (np.abs((t * n) % 1 - .5) < .13))[..., None] * np.ones((*np.broadcast_shapes(t.shape, th.shape), 1)))
-
-
-def cord(B, points, r, col, seed=1):
-    """A thin twisted cord through points (x, y)."""
-    S = Bent(B, *points); B.wear(.15); S.rod(0, S.L, lambda t: r * (1 + .12 * np.sin(t * S.L * 5)), lambda t, th: np.asarray(col) * (.75 + .5 * (np.sin(t * S.L * 5 + 2 * th) > 0))[..., None], 200, 12, 1., 1.6); return S
-
-
-def tassel(B, x, y, dx, dy, col, seed, n=16, width=.9):
-    """A short tuft of threads."""
-    g = np.random.default_rng(seed); u = np.linspace(0, 1, 14); B.wear(.15)
-    for i in range(n): q = g.uniform(-1, 1, 3); B.tube(np.stack([x + dx * u + width * q[0] * u ** .6, y + dy * u + .4 * q[1] * u, 1.5 + .4 * q[2] * u], -1), .26 * (1 - .6 * u), np.asarray(col) * (.7 + .6 * g.random()), 6, 1., ('carried', (0, 0, 1.)))
 
 
 def d01(B):      # a short dark sabre: iron ring, dark pink grip, a wide iron guard in two steps

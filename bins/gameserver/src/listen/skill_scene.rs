@@ -18,6 +18,11 @@ const MAX_TICKS: u64 = 18 * 8;
 /// A monster walks onto a trap from this tick on, with this speed in scene px per tick.
 const WALK_FROM: u64 = 18;
 const WALK_SPEED: f64 = 6.0;
+/// 302 throws the knives of 301 from its own middle. `KMissle::StepFly` (`0x0808cbd0`) looks for a hit
+/// before it moves, so a monster in the middle stops all of them at once and nobody sees them. This
+/// skill comes down one step in front of the monster: one knife hits it, the others fly.
+const IN_FRONT: &[u16] = &[302];
+const STEP: f64 = 64.0;
 
 /// A world with one role and no map.
 pub(super) fn world_with_role_from_root(acct: &str, root: DataRoot) -> World {
@@ -167,7 +172,13 @@ fn places(turn: u8, distance: f64) -> ((i32, i32), (i32, i32)) {
 }
 
 fn play(root: DataRoot, skill: u16, turn: u8, distance: f64) -> Option<Vec<String>> {
-    let (from, to) = places(turn, distance);
+    let (from, monster) = places(turn, distance);
+    let mut to = monster;
+    if IN_FRONT.contains(&skill) {
+        let (dx, dy) = (f64::from(from.0 - to.0), f64::from(from.1 - to.1));
+        let part = STEP / dx.hypot(dy).max(STEP);
+        to = (to.0 + (dx * part).round() as i32, to.1 + (dy * part).round() as i32);
+    }
     let mut world = world_with_role_from_root(ACCT, root);
     for rx in 0..4 {
         for ry in 0..2 {
@@ -180,7 +191,7 @@ fn play(root: DataRoot, skill: u16, turn: u8, distance: f64) -> Option<Vec<Strin
         (role.world, role.x, role.y) = (53, from.0, from.1);
         role.stats.fight_state = 1;
     }
-    world.npcs.lock().expect("npcs").push(make_test_npc(MONSTER, 53, to.0, to.1, 100_000_000));
+    world.npcs.lock().expect("npcs").push(make_test_npc(MONSTER, 53, monster.0, monster.1, 100_000_000));
     let (tx, sent) = mpsc::channel();
     world.push_txs.lock().expect("push").insert(1, tx);
 
@@ -190,6 +201,9 @@ fn play(root: DataRoot, skill: u16, turn: u8, distance: f64) -> Option<Vec<Strin
     };
     let srv = if crate::player::is_server_drawn_skill(skill) { " srv" } else { "" };
     let mut out = vec![format!("@0 cast {skill} {LEVEL} {} {} {} {}{srv}", from.0, from.1, to.0, to.1)];
+    if to != monster {
+        out.push(format!("@0 npc {} {}", monster.0, monster.1));
+    }
     let take = |now: u64, out: &mut Vec<String>| {
         for text in sent.try_iter() {
             out.extend(text.lines().map(|line| format!("@{now} {line}")));
@@ -261,6 +275,22 @@ mod tests {
             assert!(lines[0].starts_with(&format!("@0 cast {skill} ")) && lines[0].ends_with(" srv"), "{}", lines[0]);
             assert!(lines.iter().any(|l| l.contains(" mnew ") && l.contains(starts)), "{skill}: {lines:?}");
             assert!(has(" hit 1 ") && has(" mend "), "{skill}: {lines:?}");
+        }
+    }
+
+    /// The knives fly on after the star is gone, and one of them hits the monster.
+    #[test]
+    fn the_knives_of_302_are_seen_at_each_distance_and_in_each_direction() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");
+        let Ok(root) = DataRoot::open(&path) else { return };
+        drop(root);
+        for (turn, distance) in [(0, 90.0), (5, 240.0), (14, 240.0), (14, 400.0)] {
+            let lines = play(DataRoot::open(&path).unwrap(), 302, turn, distance).unwrap();
+            let id = lines.iter().find_map(|l| l.strip_prefix("@0 mnew ")?.split(' ').next()).unwrap();
+            let star = lines.iter().position(|l| l.contains(&format!(" mend {id} "))).unwrap();
+            let flown = |l: &&String| l.contains(" mend ") && l.ends_with(" expire");
+            assert!(lines[star + 1..].iter().filter(flown).count() >= 5, "{turn} {distance}: {lines:?}");
+            assert!(lines.iter().any(|l| l.contains(" hit 1 ")), "{turn} {distance}: {lines:?}");
         }
     }
 }

@@ -180,7 +180,7 @@ async function open(item) {
 }
 
 // The list has groups, and groups in them: a kind of weapon, or the actions of one person. The names of the groups:
-const GROUPS = { npcres: 'People', skill: 'Skills', item: 'Items', map: 'Map' }, SETS = { jian: 'Swords', dao: 'Sabres', qiang: 'Spears', gun: 'Staffs', chui: 'Hammers', trees: 'Trees', buildings: 'Buildings and things' };
+const GROUPS = { npcres: 'People', skill: 'Skills', item: 'Items', map: 'Map' }, SETS = { jian: 'Swords', dao: 'Sabres', qiang: 'Spears', gun: 'Staffs', chui: 'Hammers', shuang: 'Double blades', trees: 'Trees', buildings: 'Buildings and things' };
 const setOf = i => i.group === 'map' ? (/-shu-\d+$/.test(i.id) ? 'trees' : 'buildings') : i.group === 'skill' ? '' : i.set;
 const opened = new Set(); let shownFor = null;      // the groups that are open
 function drawList() {

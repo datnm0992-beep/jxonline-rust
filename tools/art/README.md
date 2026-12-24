@@ -55,6 +55,18 @@ tools/art/art draft ye-sou-st 0,8                       # xem nhanh cạnh hình
 tools/art/art render ye-sou-st v1                       # làm đủ khung hình, đóng gói và kiểm tra
 ```
 
+### Làm hình vật phẩm
+
+Hình vật phẩm là hình trong túi đồ, rương và cửa hàng, không phải trang bị trên người. Đưa cho agent câu này: `Upgrade the item pictures of <nhóm>. Follow tools/art/prompts/item.md.` Các lệnh agent sẽ dùng:
+
+```bash
+tools/art/art new-item chui-01 spr/item/equip/closeweapon/obj-adha01.spr   # tạo thư mục và kích thước
+tools/art/art item v1 chui-01 chui-02                                      # vẽ và đóng gói, gọi một lần cho cả nhóm
+tools/art/art use chui-01 v1                                               # bật hình mới
+```
+
+Quy tắc chung cho agent nằm ở `tools/art/AGENTS.md`.
+
 Muốn sửa một hình đã xong: `art copy 357 v1 v2`, sửa `v2/params.toml`, rồi `art build 357 v2`. Phiên bản cũ vẫn còn.
 
-Cần Python 3.11 trở lên. Cần thêm Blender cho `test`, `build`, `draft`, `render`, `png`, `map` và các chế độ **in the game** (cần thêm Rust) và **on the map**. Trên Windows, gọi `python tools/art/art`.
+Cần Python 3.11 trở lên. Cần thêm Blender cho `test`, `build`, `draft`, `render`, `item`, `png`, `map` và các chế độ **in the game** (cần thêm Rust) và **on the map**. Trên Windows, gọi `python tools/art/art`.

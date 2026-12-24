@@ -21,3 +21,4 @@ Request: more detail, same size as the original, so that the picture matches the
 |---|---|---|---|
 | v1 | 2026-12-23 | Six sickle blades with a groove and a bright edge, a bronze hub, light behind the points, white pear petals; 24 frames instead of 16 | two levels: 4 small blades on 5 bigger blades |
 | v2 | 2026-12-23 | Two levels as in the original: five large blades below, four small ones above on a raised hub with an orange bead; brighter | approved |
+| v3 | 2026-12-24 | Turns 34 degrees for each frame instead of 15; the original turns 36. The shape is that of v2 | approved |
