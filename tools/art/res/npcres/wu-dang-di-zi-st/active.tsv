@@ -1,7 +1,7 @@
-file	Spr/npcres/enemy/enemy169/wu-dang-di-zi-st@2x.spr	v3/sprite.spr
+file	Spr/npcres/enemy/enemy169/wu-dang-di-zi-st@2x.spr	v4/sprite.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy169	FightStand	wu-dang-di-zi-st@2x.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy169	NormalStand1	wu-dang-di-zi-st@2x.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy169	SitDown	wu-dang-di-zi-st@2x.spr
-cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy169	FightStand	"384,8,100"
-cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy169	NormalStand1	"384,8,100"
-cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy169	SitDown	"384,8,100"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy169	FightStand	"128,8,131"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy169	NormalStand1	"128,8,131"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy169	SitDown	"128,8,131"

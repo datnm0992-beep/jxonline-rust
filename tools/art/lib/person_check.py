@@ -90,7 +90,7 @@ got = {(d, f): new(d * PER + f) for d in J['dirs'] for f in J['frames']}
 # the picture: the original in the first row, then one row for each frame; a draft of an action shows the original at the same moment above each row
 Z = J['zoom']
 h, w = next(iter(got.values())).shape[:2]
-w = min(w, int((FOOT[0] + 26) * K)) if J['narrow'] else w
+w = min(w, int((FOOT[0] + 26) * K)) if J['narrow'] and len(J['dirs']) > 1 else w
 row = lambda pick, k, x=0, y=0: np.concatenate([cell(big(pick(d), k), x, y, (h, w)) for d in J['dirs']], 1)
 at = round((FOOT[0] - REF[0]) * K), round((FOOT[1] - REF[1]) * K)
 rows = [row(lambda d: old[d], K, *at)] if J['narrow'] else []
@@ -103,7 +103,7 @@ print('place, new minus old in pixels of the original: foot x %.1f, foot y %.1f,
 (a, ca), (b, cb) = tone(moment.values()), tone(got.values())
 print('colour: old', a.round(), 'contrast %.2f, new' % ca, b.round(), 'contrast %.2f' % cb, '' if np.abs(a - b).max() < 14 else '<- change GAIN and GAMMA in the script')
 if J['all']:
-    for d in (0, 3, 6):
+    for d in (0, 3, 6) if len(J['dirs']) > 1 else (0,):
         F = [new(d * PER + f).astype(float) for f in range(PER)]
         s = np.array([np.abs(F[f] - F[f - 1]).mean() for f in range(PER)])      # s[0] is the step from the last frame to the first
         print(f'movement, direction {d}: mean {s.mean():.2f}, largest {s.max():.2f} at frame {s.argmax()}, last to first {s[0]:.2f}', '' if s[0] < 2.5 * np.median(s) + .3 else '<- the loop jumps at its end')

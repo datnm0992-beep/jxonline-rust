@@ -1,7 +1,7 @@
 id = "tian-wang-di-zi-st"
 name = "Đệ tử Thiên Vương"
 kind = "file"    # compared with the original file below
-active = "v1"   # change it with: art use tian-wang-di-zi-st v1
+active = "v2"   # change it with: art use tian-wang-di-zi-st v1
 script = "../tian-wang-di-zi.py"   # the model; "art draft" and "art render" start it
 
 [install]
@@ -29,5 +29,5 @@ ref = [60, 154]
 density = 2
 dirs = 8
 header_dirs = 8
-frames = 48
-interval = 100
+frames = 16
+interval = 190

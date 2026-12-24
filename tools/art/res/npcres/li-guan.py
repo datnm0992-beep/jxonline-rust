@@ -56,30 +56,29 @@ def head(B, at, yaw, nod, blink, t):
 
 
 def person(f):
-    t = f / FRAMES; B = Body(); br = .5 - .5 * math.cos(TAU * 2 * t); hip = float(ease((f - 12) / 12) * ease((56 - f) / 12)); look = float(ease((f - 24) / 7) * ease((47 - f) / 8)); shift = .7 * hip; m = 240; ph = np.linspace(0, TAU, m, endpoint=False)[None]; sq = lambda x: np.sign(x) * np.abs(x) ** .90; X, Y = sq(np.cos(ph)), sq(np.sin(ph)); lean = lambda z: shift * np.sin(np.clip(z / 41, 0, 1.4) * math.pi / 2)[..., None] * np.array([1., 0, 0])
+    t = .5 * f / FRAMES; B = Body(); br = .5 - .5 * math.cos(TAU * 2 * t); m = 240; ph = np.linspace(0, TAU, m, endpoint=False)[None]; sq = lambda x: np.sign(x) * np.abs(x) ** .90; X, Y = sq(np.cos(ph)), sq(np.sin(ph))
     # the long pale robe: pleats, a dark line at the open side, a wide brown hem with dirt
     n = 130; z = np.linspace(1.6, 41.5, n)[:, None]; u = 1 - z / 41.5; k = 1 + u ** .8 * (.040 * np.sin(17 * ph + 1.2 * np.sin(3 * ph)) + .030 * np.sin(29 * ph + 5 * u) + .025 * np.sin(6 * ph + 1.5 + .5 * math.sin(TAU * 2 * t))); wind = u ** 2 * .55 * np.sin(TAU * 2 * t - 1.4 * u)
-    P = xyz([np.interp(z, Z2, A2) * X * k + wind, np.interp(z, Z2, B2) * Y * k, z + .25 * np.sin(4 * ph + 1) * (z < 4)], -1) + lean(z); C = np.broadcast_to(PALE, P.shape) * (1 + .20 * np.sin(17 * ph + 1.2 * np.sin(3 * ph)) * u + .10 * np.sin(29 * ph + 5 * u))[..., None]
+    P = xyz([np.interp(z, Z2, A2) * X * k + wind, np.interp(z, Z2, B2) * Y * k, z + .25 * np.sin(4 * ph + 1) * (z < 4)], -1); C = np.broadcast_to(PALE, P.shape) * (1 + .20 * np.sin(17 * ph + 1.2 * np.sin(3 * ph)) * u + .10 * np.sin(29 * ph + 5 * u))[..., None]
     C = np.where((np.abs(np.abs(np.cos(ph)) - .985) < .006)[..., None], OCHRE * .7, C); C = np.where((z < 6.2)[..., None], HEM, C); C = np.where(((z > 6.2) & (z < 6.9) | (z > 3.6) & (z < 4.0))[..., None], OCHRE * .8, C); C = C * (1 - .60 * np.clip(1 - z / 15, 0, 1) * (.6 + .6 * noise((n, m), (5, 16), 5)))[..., None]; B.grid(P, worn(C, 10))
     for s in (-1, 1): B.ball((s * 3.6, -4.6, 1.3), (2.1, 4.3, 1.6), HAIR * 1.6); B.ball((s * 3.6, -4.7, .45), (2.3, 4.6, .6), WHITE * .7)
-    b0 = len(B.V); panel(B, math.pi / 2, 1.22, 15.5, .75, t, 2., 3.6, 11.0); panel(B, -math.pi / 2, 1.30, 19.0, .55, t, 5., 2.2, 6.0); panel(B, -math.pi / 2, 1.12, 14.0, 1.25, t, 1., 4.3, 13.0)
-    for i in range(b0, len(B.V)): B.V[i] = B.V[i] + (shift, 0, 0)
+    panel(B, math.pi / 2, 1.22, 15.5, .75, t, 2., 3.6, 11.0); panel(B, -math.pi / 2, 1.30, 19.0, .55, t, 5., 2.2, 6.0); panel(B, -math.pi / 2, 1.12, 14.0, 1.25, t, 1., 4.3, 13.0)
     # the chest in green brocade, full above the belt, the crossed collar with a blue edge
     n = 150; z = np.linspace(40.4, 60.8, n)[:, None]; w = (z - 40.4) / 20.4; a, b = np.interp(z, Z1, A1), np.interp(z, Z1, B1); x = a * X; front = Y < -.05; q = 1 + .050 * np.sin(21 * ph + 2 * np.sin(4 * ph)) * np.exp(-w * 5) + .022 * np.sin(5 * ph + 12 * w) * (w < .75) + .020 * np.sin(18 * w - 2.5 * x / 8) * front
     lap = x - (z - 47.5) * .78 + .4; band = front & (np.abs(lap) < .95) & (z < 60); neck = front & (np.abs(x) < (z - 55.4) * .50) ; under = front & (np.abs(x + (z - 54.6) * .62) < .85) & (z > 54.6); seam = (np.abs(np.abs(x) - 7.2 + .25 * np.abs(z - 55)) < .30) & (z > 50.5); tail = (np.abs(x) < .16) & ~front
     d = .28 * band + .20 * under + .12 * seam - .35 * neck; grow = 1 + .022 * br * np.sin(np.clip(w * 1.25, 0, 1) * math.pi); P = xyz([a * X * q * grow + d * X, b * Y * q * (1 + 1.6 * (grow - 1)) + d * Y, z + .5 * br * w], -1); row = np.round(z / 1.7); flower = (np.sin(20 * ph + math.pi * (row % 2)) > .35) & (np.abs(z / 1.7 - row) < .27); leaf = (np.sin(40 * ph + 9 * z) > .8)
-    C = np.broadcast_to(GREEN, P.shape) * (1 + .42 * flower + .16 * leaf - .35 * tail)[..., None]; C = np.where(seam[..., None], BLUE, C); C = np.where(under[..., None], BLUE, C); C = np.where(neck[..., None], WHITE, C); C = np.where(band[..., None], BLUE * (1 + .5 * (np.abs(lap) > .7))[..., None], C); P = turn(P, np.array([0, 0, 41.]), .10 * hip * 0 - .05 * look, .035 * hip) + (shift, 0, 0); B.grid(P, worn(C, 20))
+    C = np.broadcast_to(GREEN, P.shape) * (1 + .42 * flower + .16 * leaf - .35 * tail)[..., None]; C = np.where(seam[..., None], BLUE, C); C = np.where(under[..., None], BLUE, C); C = np.where(neck[..., None], WHITE, C); C = np.where(band[..., None], BLUE * (1 + .5 * (np.abs(lap) > .7))[..., None], C); B.grid(P, worn(C, 20))
     # the belt: a twisted cream sash with a knot, a jade ring and a tassel at the left hip
-    z = np.linspace(-1, 1, 26)[:, None]; k = np.sqrt(np.clip(1 - z ** 4, 0, 1)); e = .16 * np.sin(5 * z + 3 * np.sin(ph) + 2 * ph); P = xyz([(6.15 + (.85 + e) * k) * X, (4.4 + (.85 + e) * k) * Y, 41.4 + 1.35 * z - .35 * np.cos(ph) ** 2], -1) + (shift, 0, 0); B.grid(P, worn(np.broadcast_to(CREAM, P.shape) * (1 + 1.1 * e)[..., None], 30))
-    v = np.linspace(0, 1, 26); kx = 5.1 + shift; B.ball((kx, -4.0, 41.2), (1.1, .9, 1.2), CREAM * 1.05)
+    z = np.linspace(-1, 1, 26)[:, None]; k = np.sqrt(np.clip(1 - z ** 4, 0, 1)); e = .16 * np.sin(5 * z + 3 * np.sin(ph) + 2 * ph); P = xyz([(6.15 + (.85 + e) * k) * X, (4.4 + (.85 + e) * k) * Y, 41.4 + 1.35 * z - .35 * np.cos(ph) ** 2], -1); B.grid(P, worn(np.broadcast_to(CREAM, P.shape) * (1 + 1.1 * e)[..., None], 30))
+    v = np.linspace(0, 1, 26); kx = 5.1; B.ball((kx, -4.0, 41.2), (1.1, .9, 1.2), CREAM * 1.05)
     for j, (dx, l) in enumerate(((-.5, 8.5), (.55, 10.5))): B.tube(xyz([kx + dx + dx * 1.2 * v + .8 * v ** 2 * math.sin(TAU * 2 * t - 1.3 - j * .5), -4.6 - 1.3 * v, 40.8 - l * v], -1), .62 + .28 * v, CREAM * (.95 - .1 * j), 10, .35)
-    jx = 7.2 + shift + .5 * math.sin(TAU * 2 * t - 1.0); s = np.linspace(0, TAU, 25); B.tube([(6.4 + shift, -2.6, 40.6), (jx, -3.0, 36.6)], .22, JADE * .6, 6); B.tube(xyz([jx + 1.15 * np.cos(s), np.full(25, -3.1), 35.3 + 1.25 * np.sin(s)], -1), .46, JADE * 1.5, 8); B.tube([(jx, -3.1, 34), (jx + .3 * math.sin(TAU * 2 * t - 1.6), -3.2, 31.6), (jx + .8 * math.sin(TAU * 2 * t - 2.0), -3.3, 27.5)], (.35, .62, .75), HAIR * 2, 10)
-    # the arms: the left hand goes to the hip and back
-    up = .5 * br * .75; roll = .035 * hip; at = np.array([0, 0, 41.])
+    jx = 7.2 + .5 * math.sin(TAU * 2 * t - 1.0); s = np.linspace(0, TAU, 25); B.tube([(6.4, -2.6, 40.6), (jx, -3.0, 36.6)], .22, JADE * .6, 6); B.tube(xyz([jx + 1.15 * np.cos(s), np.full(25, -3.1), 35.3 + 1.25 * np.sin(s)], -1), .46, JADE * 1.5, 8); B.tube([(jx, -3.1, 34), (jx + .3 * math.sin(TAU * 2 * t - 1.6), -3.2, 31.6), (jx + .8 * math.sin(TAU * 2 * t - 2.0), -3.3, 27.5)], (.35, .62, .75), HAIR * 2, 10)
+    # the arms hang relaxed
+    up = .5 * br * .75
     for s in (-1, 1):
-        S = turn(np.array([[s * 7.7, .2, 54.4 + up]]), at, 0, roll)[0] + (shift, 0, 0); k = hip if s > 0 else 0.; idle = .45 * math.sin(TAU * 2 * t - .5 + s * .4); W0 = np.array([s * 10.0 + idle * .5, -2.2 + idle * .4 - .6 * hip * (s < 0), 34.4 + up * .5]); W1 = np.array([9.4 + shift, -.9, 42.6 + up * .4]); wrist = lerp(W0, W1, k) + np.array([4.2, -1.6, 0]) * math.sin(math.pi * k)
-        arm(B, s, S, wrist, lerp((s * .32, 1, 0), (1, .45, -.05), k), lerp((s * .08, -.18, -1), (-.80, -.62, -.28), k), lerp(.30 + .06 * idle, .42, k), lerp((s * -1., -.25, 0), (.55, -.80, .1), k))
-    top = turn(np.array([[0, -.3, 60.3 + .5 * br]]), at, 0, roll)[0] + (shift, 0, 0); B.tube([top - (0, -.3, 3), top + (0, -.3, 3)], (2.2, 2.0), SKIN * .85, 14); head(B, top + (0, -.5, 4.1), .42 * look - .10 * math.sin(TAU * t) * (1 - look), -.20 + .03 * math.sin(TAU * 2 * t) - .03 * look, f in (7, 8, 34, 35), t); return B
+        S = np.array([s * 7.7, .2, 54.4 + up]); idle = .45 * math.sin(TAU * 2 * t - .5 + s * .4); wrist = np.array([s * 10.0 + idle * .5, -2.2 + idle * .4, 34.4 + up * .5])
+        arm(B, s, S, wrist, np.array((s * .32, 1, 0)), np.array((s * .08, -.18, -1)), .30 + .06 * idle, np.array((s * -1., -.25, 0)))
+    top = np.array([0, -.3, 60.3 + .5 * br]); B.tube([top - (0, -.3, 3), top + (0, -.3, 3)], (2.2, 2.0), SKIN * .85, 14); head(B, top + (0, -.5, 4.1), -.03 * math.sin(TAU * 2 * t), -.20 + .03 * math.sin(TAU * 2 * t), False, t); return B
 
 
 render(RID, person, SIZE, FOOT, FRAMES, gamma=GAMMA, gain=GAIN, lift=1.2, tall=.96)

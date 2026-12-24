@@ -54,7 +54,7 @@ def head(B, at, yaw, nod, blink, t):
 
 
 def person(f):
-    t = f / FRAMES; B = Body(); br = .5 - .5 * math.cos(TAU * 2 * t); show = float(ease((f - 10) / 13) * ease((58 - f) / 13)); look = float(ease((f - 16) / 9) * ease((54 - f) / 9)); talk = look * math.sin(TAU * 5 * t); m = 300; ph = np.linspace(0, TAU, m, endpoint=False)[None]; sq = lambda x: np.sign(x) * np.abs(x) ** .90; X, Y = sq(np.cos(ph)), sq(np.sin(ph)); at = np.array([0, 0, BELT]); bend = .045 * show
+    t = .5 * f / FRAMES; B = Body(); br = .5 - .5 * math.cos(TAU * 2 * t); m = 300; ph = np.linspace(0, TAU, m, endpoint=False)[None]; sq = lambda x: np.sign(x) * np.abs(x) ** .90; X, Y = sq(np.cos(ph)), sq(np.sin(ph))
     wind = lambda z: ((1 - z / BELT) ** 2 * .7 * np.sin(TAU * 2 * t - 1.3 * (1 - z / BELT)), (1 - z / BELT) ** 2 * .3 * np.sin(TAU * 2 * t - .6))
     # the inner robe: embroidery in the front opening, soft rolls on the ground
     n = 150; z = np.linspace(.2, BELT, n)[:, None]; u = 1 - z / BELT; roll = np.exp(-z / 7.5) * np.clip((14 - z) / 6, 0, 1) * (1.0 * np.sin(z * 1.45 + 1.1 * np.sin(2 * ph + 1) + .35 * np.sin(3 * ph))); k = 1 + (.03 * np.sin(13 * ph + 2 * u) + .018 * np.sin(31 * ph)) * u * np.clip(z / 9 - .4, 0, 1); sx, sy = wind(z); P = xyz([(np.interp(z, Z2, A2) * k + roll) * X + sx * .5, (np.interp(z, Z2, B2) * k + roll) * Y + sy * .5, z], -1)
@@ -66,7 +66,7 @@ def person(f):
     # the chest: a white jacket over a grey blue shirt, a wide teal collar down to the belt
     n = 170; z = np.linspace(44.0, 68.4, n)[:, None]; w = (z - 44) / 24.4; a, b = np.interp(z, Z1, A1), np.interp(z, Z1, B1); x = a * X; front = Y < -.02; dist = np.abs(x) - np.clip((z - 49.0) * .345, 0, 9); vest = front & (dist < 0) & (z > 49); band = (front & (np.abs(dist - .75) < .95) & (z > 46)) | ((z > 65.6) & (z < 67.4) & ~front)
     q = 1 + .045 * np.sin(19 * ph + 2 * np.sin(4 * ph)) * np.exp(-w * 6) + .025 * np.sin(5 * ph + 11 * w) * (w < .75) + .020 * np.sin(15 * w - 2 * np.abs(x) / 8) * ~front; grow = 1 + .020 * br * np.sin(np.clip(w * 1.2, 0, 1) * math.pi); d = .40 * band - .40 * vest; P = xyz([a * X * q * grow + d * X, b * Y * q * (1 + 1.6 * (grow - 1)) + d * Y, z + .5 * br * w], -1)
-    C = np.broadcast_to(LINEN, P.shape) * (1 + 2.0 * (q - 1))[..., None]; lattice = (np.abs(((x + z) * .55) % 1 - .5) < .10) | (np.abs(((x - z) * .55) % 1 - .5) < .10); C = np.where(vest[..., None], INNER * (1 - .22 * lattice)[..., None], C); C = np.where(band[..., None], TEAL * (1 + .45 * (np.abs(dist - .75) > .68))[..., None], C); B.grid(turn(P, at, 0, -bend), worn(C, 25, .30))
+    C = np.broadcast_to(LINEN, P.shape) * (1 + 2.0 * (q - 1))[..., None]; lattice = (np.abs(((x + z) * .55) % 1 - .5) < .10) | (np.abs(((x - z) * .55) % 1 - .5) < .10); C = np.where(vest[..., None], INNER * (1 - .22 * lattice)[..., None], C); C = np.where(band[..., None], TEAL * (1 + .45 * (np.abs(dist - .75) > .68))[..., None], C); B.grid(P, worn(C, 25, .30))
     # the belt
     z = np.linspace(-1, 1, 22)[:, None]; k = np.sqrt(np.clip(1 - z ** 4, 0, 1)); P = xyz([(7.7 + .95 * k) * X, (5.5 + .95 * k) * Y, 45.4 + 1.25 * z], -1); C = np.broadcast_to(TEAL * .9, P.shape) * (1 + .7 * (np.abs(np.abs(z) - .62) < .13))[..., None]; B.grid(P, worn(C, 30, .20)); B.tube(xyz([1.05 * np.cos(ph[0, ::12]), np.full(25, -6.7), 45.4 + 1.25 * np.sin(ph[0, ::12])], -1), .33, np.array((.30, .36, .27)), 8)
     v = np.linspace(0, 1, 26)
@@ -74,12 +74,12 @@ def person(f):
     # the wide shoulder flaps
     for s in (-1, 1):
         n, m2 = 40, 90; v = np.linspace(0, 1, n)[:, None]; g = np.linspace(-1.75, 1.75, m2)[None]; o = 9.3 * np.sin(v * 1.45); lift = 1.0 * math.sin(TAU * 2 * t - .9) * .12; P = xyz([s * (4.6 + o * np.cos(g * .62) * (1.02 + .05 * np.sin(5 * g))), .2 + (1.5 + 5.4 * v) * np.sin(g) * .98, 66.0 - 1.4 * v - 4.2 * v ** 2.6 - 1.5 * np.abs(g) * v + .25 * np.sin(7 * g) * v + lift * v + .5 * br], -1)
-        C = np.broadcast_to(LINEN * 1.04, P.shape) * (1 + .10 * np.sin(6 * g + 3 * v))[..., None]; e = np.minimum(1 - v, (1.75 - np.abs(g)) * .5); C = np.where((e < .115)[..., None], TEAL, C); C = np.where((np.abs(e - .13) < .016)[..., None], DEEP, C); P = turn(P, at, 0, -bend); C = worn(C, 50 + s, .20); B.grid(P, C, False); B.grid(P - (0, 0, .45), C * .5, False)
-    # the arms: both hands behind the back; the right hand comes round to the front and shows its palm
+        C = np.broadcast_to(LINEN * 1.04, P.shape) * (1 + .10 * np.sin(6 * g + 3 * v))[..., None]; e = np.minimum(1 - v, (1.75 - np.abs(g)) * .5); C = np.where((e < .115)[..., None], TEAL, C); C = np.where((np.abs(e - .13) < .016)[..., None], DEEP, C); C = worn(C, 50 + s, .20); B.grid(P, C, False); B.grid(P - (0, 0, .45), C * .5, False)
+    # the arms: both hands stay behind the back
     for s in (-1, 1):
-        S = turn(np.array([[s * 9.4, .4, 60.6 + .45 * br]]), at, 0, -bend)[0]; k = show if s < 0 else 0.; idle = .3 * math.sin(TAU * 2 * t - .5); W0 = np.array([s * 4.6, 9.6 + .2 * idle, 37.6 + .4 * br]); W1 = np.array([-14.6, -9.4 + .5 * talk, 45.0 + 1.0 * talk]); wrist = lerp(W0, W1, k) + np.array([-9.5, 0, 1.5]) * math.sin(math.pi * k)
-        arm(B, s, S, wrist, lerp((s * 1., .25, -.1), (-.7, .8, -.5), k), lerp((-s * .75, .25, -.75), (-.45, -.85, .12 + .10 * talk), k), lerp(.35, .10, k), lerp((s * .2, 1., .2), (-.25, .15, -1.), k), k)
-    top = turn(np.array([[0, -.3, 67.6 + .5 * br]]), at, 0, -bend)[0]; B.tube([top - (0, -.3, 3), top + (0, -.6, 3)], (2.4, 2.1), SKIN * .85, 14); head(B, top + (0, -1.0, 3.9), -.38 * look + .08 * math.sin(TAU * t) * (1 - look), -.13 + .03 * math.sin(TAU * 2 * t) + .06 * talk, f in (6, 7, 33, 34, 60, 61), t); return B
+        S = np.array([s * 9.4, .4, 60.6 + .45 * br]); idle = .3 * math.sin(TAU * 2 * t - .5); wrist = np.array([s * 4.6, 9.6 + .2 * idle, 37.6 + .4 * br])
+        arm(B, s, S, wrist, np.array((s * 1., .25, -.1)), np.array((-s * .75, .25, -.75)), .35, np.array((s * .2, 1., .2)), 0.)
+    top = np.array([0, -.3, 67.6 + .5 * br]); B.tube([top - (0, -.3, 3), top + (0, -.6, 3)], (2.4, 2.1), SKIN * .85, 14); head(B, top + (0, -1.0, 3.9), .03 * math.sin(TAU * 2 * t), -.13 + .03 * math.sin(TAU * 2 * t), False, t); return B
 
 
 render(RID, person, SIZE, FOOT, FRAMES, gamma=GAMMA, gain=GAIN, lift=-1.2)

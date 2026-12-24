@@ -84,7 +84,7 @@ def person(f):
     trunk(B, t, br, roll); L, R = (turn(np.array([[s * 9.3, .2, 59.3 + .45 * br]]), at, 0, roll)[0] for s in (1, -1))
     arm(B, 1, L, np.array((12.4 + .3 * idle, -7.6 + .5 * idle, 37.4 + .4 * br)), np.array((.45, 1, -.1)), np.array((.06, -.48, -.90)), .20 + .03 * idle, np.array((1., -.2, .15)), t); guard(B, L, t)
     d = unit((-.700, -.660, -.265 + .030 * idle)); hold = arm(B, -1, R, np.array((-14.4 - .2 * idle, .6, 36.4 + .5 * br)), np.array((-.25, 1, 0)), unit(np.array((-.12, -.20, -.95)) + .1 * d), .85, np.array((-.75, .60, .15)), t); sabre(B, hold, d)
-    top = turn(np.array([[0, -.3, 63.6 + .5 * br]]), at, 0, roll)[0]; head(B, top + (0, -.9, 4.6), .04 * math.sin(TAU * t), -.10 + .03 * math.sin(TAU * t + .5), f in (18, 19), t); return B
+    top = turn(np.array([[0, -.3, 63.6 + .5 * br]]), at, 0, roll)[0]; head(B, top + (0, -.9, 4.6), .04 * math.sin(TAU * t), -.10 + .03 * math.sin(TAU * t + .5), False, t); return B
 
 
 render(RID, person, SIZE, FOOT, FRAMES, gamma=GAMMA, gain=GAIN, lift=-1.4, tall=1.065)

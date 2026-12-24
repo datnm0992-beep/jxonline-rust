@@ -50,7 +50,7 @@ Sau đó đưa cho agent prompt trong `prompts/upgrade-res.md`. Vẽ tay cũng �
 
 ```bash
 tools/art/art new-npc ye-sou-st enemy081 NormalStand1   # tạo thư mục, bảng và kích thước
-tools/art/art draft ye-sou-st 0,24                      # xem nhanh cạnh hình gốc, khoảng 20 giây
+tools/art/art draft ye-sou-st 0,8                       # xem nhanh cạnh hình gốc, khoảng 20 giây
 tools/art/art render ye-sou-st v1                       # làm đủ khung hình, đóng gói và kiểm tra
 ```
 

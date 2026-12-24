@@ -1,7 +1,7 @@
 id = "tang-men-di-zi-st"
 name = "Đệ tử Đường Môn"
 kind = "file"    # compared with the original file below
-active = "v2"   # change it with: art use tang-men-di-zi-st v1
+active = "v3"   # change it with: art use tang-men-di-zi-st v1
 script = "../tang-men-di-zi.py"   # the model; "art draft" and "art render" start it
 
 [install]
@@ -29,5 +29,5 @@ ref = [162, 166]
 density = 2
 dirs = 8
 header_dirs = 8
-frames = 32
-interval = 80
+frames = 16
+interval = 112

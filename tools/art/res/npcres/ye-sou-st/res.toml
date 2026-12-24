@@ -1,7 +1,7 @@
 id = "ye-sou-st"
 name = "Bạch Bào Tẩu"
 kind = "file"    # compared with the original file below
-active = "v2"   # change it with: art use ye-sou-st v1
+active = "v3"   # change it with: art use ye-sou-st v1
 script = "../ye-sou.py"   # the model; "art draft" and "art render" start it
 
 [install]
@@ -28,5 +28,5 @@ ref = [64, 156]
 density = 2
 dirs = 8
 header_dirs = 8
-frames = 64
-interval = 80
+frames = 16
+interval = 94

@@ -1,0 +1,33 @@
+id = "zhong-nian-nan-st"
+name = "Nam trung niên"
+kind = "file"    # compared with the original file below
+active = "v1"   # change it with: art use zhong-nian-nan-st v1
+script = "../zhong-nian-nan.py"   # the model; "art draft" and "art render" start it
+
+[install]
+file = "Spr/npcres/passerby/passerby177/passerby177_st.spr"   # the original
+as = "Spr/npcres/passerby/passerby177/zhong-nian-nan-st@2x.spr"   # the new sprite has its own name; @2x means twice the pixels on the same area
+
+# the NPC tables must name the new file and its frames
+[[install.tables]]
+table = "settings/npcres/普通npc资源.txt"
+key_col = "NpcList"
+key = "passerby177"
+cells = { FightStand = "zhong-nian-nan-st@2x.spr", NormalStand1 = "zhong-nian-nan-st@2x.spr", SitDown = "zhong-nian-nan-st@2x.spr" }
+
+[[install.tables]]
+table = "settings/npcres/普通npc资源信息.txt"
+key_col = "NpcList"
+key = "passerby177"
+cells = { FightStand = '"{total},{dirs},{interval}"', NormalStand1 = '"{total},{dirs},{interval}"', SitDown = '"{total},{dirs},{interval}"' }
+
+[sprite]   # canvas, size, center and ref are in sprite pixels: two for one pixel of the original
+canvas = 204
+size = [204, 192]
+center = [56, 158]
+ref = [56, 158]
+density = 2
+dirs = 8
+header_dirs = 8
+frames = 16
+interval = 95

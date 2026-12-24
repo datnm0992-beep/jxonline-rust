@@ -185,8 +185,8 @@ mod tests {
         let old = Files::scan_with_pak(&root, None);
         let new = Files::scan_with_pak(&root, None).with_new_res(NewRes::load(Path::new(RES)));
         // Phi Long Tại Thiên, Băng Tung Vô Ảnh, Băng Tâm Tiên Tử, Phong Tuyết Băng Thiên, Băng Tâm Tuyết Liên,
-        // and the seven missiles of the level 90 skills of Đường Môn
-        for (missile, dirs, frames, new_frames) in [(166, 16, 80, 160), (146, 16, 48, 192), (147, 16, 128, 256), (148, 1, 40, 40), (188, 1, 22, 22), (96, 1, 16, 24), (126, 16, 16, 128), (149, 1, 18, 18), (150, 1, 16, 16), (152, 1, 8, 8), (161, 1, 30, 30), (162, 1, 27, 27)] {
+        // the seven missiles of the level 90 skills of Đường Môn, Thiên Ngoại Lưu Tinh and Nghiệp Hỏa Phàn Thành
+        for (missile, dirs, frames, new_frames) in [(166, 16, 80, 160), (146, 16, 48, 192), (147, 16, 128, 256), (148, 1, 40, 40), (188, 1, 22, 22), (96, 1, 16, 24), (126, 16, 16, 128), (149, 1, 18, 18), (150, 1, 16, 16), (152, 1, 8, 8), (161, 1, 30, 30), (162, 1, 27, 27), (171, 1, 18, 18), (170, 1, 35, 35)] {
             let (o, n) = (load(&old, missile), load(&new, missile));
             assert_eq!((o.1, o.2), (dirs, frames), "{missile}");
             assert_eq!((n.1, n.2), (dirs, new_frames), "{missile}");
@@ -208,18 +208,25 @@ mod tests {
             (a.path, a.dirs, s.frames.len(), a.frame_secs)
         };
         // Lễ Quan, Bạch Bào Tẩu, Đệ tử Võ Đang, Đệ tử Thiên Vương, Đệ tử Đường Môn,
-        // Đệ tử Nga Mi
-        for (template, frames, secs, new_frames, new_secs) in [
-            (377, 152, 0.08, 512, 0.08),
-            (108, 80, 0.15, 512, 0.08),
-            (188, 112, 0.15, 384, 0.1),
-            (184, 152, 0.16, 384, 0.1),
-            (177, 112, 0.128, 256, 0.08),
-            (83, 112, 0.133, 384, 0.1),
+        // Đệ tử Nga Mi, Đệ tử Thiên Nhẫn, Đệ tử Ngũ Độc, Nam trung niên, Tiểu Ngư,
+        // Thư ký, Bán tôm cá 2 (one direction)
+        for (template, dirs, frames, secs, new_frames, new_secs) in [
+            (377, 8, 152, 0.08, 128, 0.095),
+            (108, 8, 80, 0.15, 128, 0.094),
+            (188, 8, 112, 0.15, 128, 0.131),
+            (184, 8, 152, 0.16, 128, 0.19),
+            (177, 8, 112, 0.128, 128, 0.112),
+            (83, 8, 112, 0.133, 128, 0.116),
+            (181, 8, 160, 0.08, 128, 0.1),
+            (186, 8, 104, 0.08, 128, 0.065),
+            (373, 8, 152, 0.08, 128, 0.095),
+            (362, 8, 88, 0.155, 128, 0.107),
+            (219, 8, 144, 25.0 / 18.0 / 18.0, 128, 0.087),
+            (298, 1, 20, 15.0 / 18.0 / 20.0, 16, 0.052),
         ] {
             let (o, n) = (load(&old, template), load(&new, template));
-            assert_eq!((o.1, o.2, o.3), (8, frames, secs), "{template}");
-            assert_eq!((n.1, n.2, n.3), (8, new_frames, new_secs), "{template}");
+            assert_eq!((o.1, o.2, o.3), (dirs, frames, secs), "{template}");
+            assert_eq!((n.1, n.2, n.3), (dirs, new_frames, new_secs), "{template}");
             assert!(n.0.ends_with("@2x.spr"), "{}", n.0);
         }
     }

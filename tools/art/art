@@ -13,7 +13,7 @@ The new art is only seen with JX_NEW_RES=1. The original art and data/ never cha
   art test ID VER           quick render of 4 directions, 1 frame, to test.png
   art build ID VER          full render, to sprite.spr
   art new-npc ID SET ACTION start an NPC action with 2x detail, for example: art new-npc ye-sou-st enemy081 NormalStand1
-  art draft ID [FRAMES]     a person: quick look at 5 directions next to the original, for example with frames 0,24
+  art draft ID [FRAMES]     a person: quick look at 5 directions next to the original, for example with frames 0,8
   art render ID VER         a person: all frames, the sprite, the checks and a sheet
   art export ID DIR         write the original frames as PNG files, as a reference or to paint on
   art png ID VER DIR        make a version from PNG files (same count and size as the export), without a model
@@ -69,7 +69,7 @@ class Table:
         i = s.head.index(col); m = [k for k, l in enumerate(s.lines[1:], 1) if len(c := l.split(b'\t')) > i and c[i].strip() == key.encode()]
         return m[0] if len(m) == 1 else die(f'{s.path.name}: {len(m)} rows with {col}={key}')
     def get(s, col, key, names):
-        c = s.lines[s._find(col, key)].split(b'\t'); return {n: c[s.head.index(n)].decode(s.enc) for n in names}
+        c = s.lines[s._find(col, key)].split(b'\t'); c += [b''] * (len(s.head) - len(c)); return {n: c[s.head.index(n)].decode(s.enc) for n in names}
 def activate(r, v):   # active.tsv is what the client reads
     p = r.dir / 'active.tsv'
     if v == 'old': p.unlink(missing_ok=True); return
@@ -118,7 +118,7 @@ def build(r, v, test=False):
     bl = shutil.which(CFG['blender']) or die('Blender not found; install it: brew install --cask blender'); d = r.ver(v); sp = r.sprite(v); (d / 'model.py').exists() or die(f'{r.id} {v} has no model.py; it was made from PNG files'); out = WORK / f'{r.dir.name}-{v}{"-test" if test else ""}'
     out.mkdir(parents=True, exist_ok=True)
     for p in out.glob('f_*.npy'): p.unlink()
-    dirs = list(range(0, sp['dirs'], max(1, sp['dirs'] // 4))) if test else list(range(sp['dirs'])); frames = [0] if test else list(range(sp['frames'])); n = 1 if test else CFG['parallel']; jobs = []
+    dirs = list(range(0, sp['dirs'], max(1, sp['dirs'] // 4))) if test else list(range(sp['dirs'])); frames = list(range(sp['frames'])); frames = frames if not test else [0] if sp['dirs'] > 1 else sorted({round((k + .5) * len(frames) / 6) for k in range(6)}); n = 1 if test else CFG['parallel']; jobs = []
     split = {'do_dirs': dirs} if len(dirs) >= n else {'do_frames': frames}
     for k in range(n):
         part = {'do_dirs': dirs, 'do_frames': frames} | {a: b[k::n] for a, b in split.items()}
@@ -128,7 +128,7 @@ def build(r, v, test=False):
     bad = [l for p, l in jobs if p.wait()]
     if bad: print(Path(bad[0]).read_text()[-1500:]); die(f'render failed; full log: {bad[0]}')
     if test:
-        spr = out / 'test.spr'; pack(r, v, out, spr, len(dirs), len(dirs)); sheet(d / 'test.png', [(f, 1) for f in pick(load(spr), 4)], 2)
+        spr = out / 'test.spr'; m = len(dirs) * len(frames); pack(r, v, out, spr, m, len(dirs)); s = load(spr); sheet(d / 'test.png', [(s['frame'](k), 1) for k in range(m)], 2 if sp['dirs'] > 1 else 3)
     else:
         pack(r, v, out, d / 'sprite.spr', sp['dirs'] * sp['frames'], sp['dirs']); shutil.rmtree(out); finish(r, v)
 def pack(r, v, src, spr, n, dirs):
@@ -152,8 +152,8 @@ def new_npc(i, key, action):
     types = Table(NPC_TYPES); folder = next((c[2] for l in types.lines[1:] if len(c := l.decode(types.enc, 'replace').split('\t')) > 2 and c[0].strip() == key), '') or die(f'no folder for {key}')
     new_file(i, f'{vpath(folder)}/{spr}'); r = res(i); s = load(original(r)); rel = r.c['install']['file']; name = f'{i}@2x.spr'
     same = [c for c in T.head[1:] if row[c].strip().lower() == spr.lower()]   # these actions show the same file
-    # standing gets a longer loop, walking gets short frames so that it is smooth; every other action keeps its time, because the client shows each frame for "interval" ms, 30 at least
-    total, dirs, ms = (int(x) for x in I.get('NpcList', key, I.head)[action].strip('" ').split(',')); long = total // dirs * ms; step = 31 if 'Walk' in action or 'Run' in action else 62; frames, interval = (32, 80) if 'Stand' in action else (max(8, round(long / step)), step)
+    # standing gets one breath in 16 frames, with the time of the original; walking gets short frames so that it is smooth; every other action keeps its time, because the client shows each frame for "interval" ms, 30 at least
+    total, dirs, ms = (int(x) for x in I.get('NpcList', key, I.head)[action].strip('" ').split(',')); long = total // dirs * ms; step = 31 if 'Walk' in action or 'Run' in action else 62; frames, interval = (16, max(30, round(long / 16))) if 'Stand' in action else (max(8, round(long / step)), step)
     F = [s['frame'](k) for k in range(s['n'])]; ox, oy = (0, 0) if s['ref'] == (0, 0) else s['ref']; fx, fy = r.c['sprite']['ref']; ox, oy = ox - fx, oy - fy   # frame corners, from the foot point
     left = max(-f[2] - ox for f in F) + 16; up = max(-f[3] - oy for f in F) + 14; w = (left + max(f[2] + ox + f[0] for f in F) + 35) // 2 * 4; h = (up + max(f[3] + oy + f[1] for f in F) + 11) // 2 * 4
     table = lambda f, x: f'[[install.tables]]\ntable = "{f.lower()}"\nkey_col = "NpcList"\nkey = "{key}"\ncells = {{ ' + ', '.join(f'{c} = {x}' for c in same) + ' }\n'
@@ -176,8 +176,8 @@ size = [{w}, {h}]
 center = [{left * 2}, {up * 2}]
 ref = [{left * 2}, {up * 2}]
 density = 2
-dirs = 8
-header_dirs = 8
+dirs = {dirs}
+header_dirs = {dirs}
 frames = {frames}
 interval = {interval}
 ''', encoding='utf-8')
@@ -199,12 +199,12 @@ def person_check(r, new, out, dirs, frames, zoom, every=False):
     q = subprocess.run([shutil.which(CFG['blender']), '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(ROOT / 'lib/person_check.py'), '--', json.dumps(job)], capture_output=True, text=True)
     if q.returncode: die('check failed: ' + (q.stdout + q.stderr)[-900:])
     print('\n'.join(l for l in q.stdout.splitlines() if l.startswith(('place', 'colour', 'movement'))) + f'\npicture: {out}')
-def draft(i, frames='0,24'):
-    r = res(i); out = WORK / f'draft-{i}'; dirs = [0, 1, 2, 4, 5]
-    person_run(r, out, 10, ['0,1', '2,4,5'], [frames]); person_check(r, out / i, WORK / f'draft-{i}.png', dirs, [int(f) for f in frames.split(',')], 2)
+def draft(i, frames='0,8'):
+    r = res(i); out = WORK / f'draft-{i}'; dirs = [0, 1, 2, 4, 5] if r.c['sprite']['dirs'] == 8 else [0]   # a scene has one direction
+    person_run(r, out, 10, ['0,1', '2,4,5'] if len(dirs) > 1 else ['0'], [frames]); person_check(r, out / i, WORK / f'draft-{i}.png', dirs, [int(f) for f in frames.split(',')], 2)
 def render(i, v):
     r = res(i); re.fullmatch(r'v\d+', v) or die('VER must be a name such as v1'); out = WORK / f'render-{i}'; n = r.c['sprite']['frames']
-    person_run(r, out, 20, ['0,1,2,3', '4,5,6,7']); png(i, v, out / i); person_check(r, r.dir / v / 'sprite.spr', WORK / f'render-{i}.png', list(range(8)), [round(n * x / 6) for x in range(6)], 1, True)
+    one = r.c['sprite']['dirs'] == 1; person_run(r, out, 20, ['0'] if one else ['0,1,2,3', '4,5,6,7']); png(i, v, out / i); person_check(r, r.dir / v / 'sprite.spr', WORK / f'render-{i}.png', [0] if one else list(range(8)), [round(n * x / 6) for x in range(6)], 1, True)
 # ---------- compare in the browser ----------
 def see(want=''):
     import http.server, threading, webbrowser

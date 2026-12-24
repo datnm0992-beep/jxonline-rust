@@ -1,0 +1,9 @@
+file	Spr/npcres/passerby/passerby076/mai-yu-2-st@2x.spr	v1/sprite.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby076_2	FightStand	mai-yu-2-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby076_2	NormalStand1	mai-yu-2-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby076_2	NormalStand2	mai-yu-2-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby076_2	SitDown	mai-yu-2-st@2x.spr
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby076_2	FightStand	"16,1,52"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby076_2	NormalStand1	"16,1,52"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby076_2	NormalStand2	"16,1,52"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby076_2	SitDown	"16,1,52"

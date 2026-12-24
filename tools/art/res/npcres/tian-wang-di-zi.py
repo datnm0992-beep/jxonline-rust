@@ -1,7 +1,7 @@
 """Đệ tử Thiên Vương (天王将领), the captain near the brick yard, as an own model with twice the pixels of the original. No pixel of the original art is used.
 The original gives only the look to keep: a strong man with the feet wide apart, a dark gold tunic with bright yellow edges and two bands on each shoulder,
 an open neck, a pale belt, rust trousers tied under the knee, grey leg wraps, black and white shoes, a red cap with its tip to the back, black hair.
-The left hand goes up beside the forehead.
+Both arms hang relaxed. He only breathes.
   tools/art/art draft tian-wang-di-zi-st         a fast look next to the original
   tools/art/art render tian-wang-di-zi-st VER    all frames, the sprite and the checks"""
 import sys
@@ -68,13 +68,13 @@ def head(B, at, yaw, nod, blink, t):
 
 
 def person(f):
-    t = f / FRAMES; B = Body(); br = .5 - .5 * math.cos(TAU * 2 * t); up = float(ease((f - 8) / 13) * ease((43 - f) / 13)); rub = up * math.sin(TAU * 4 * t); roll = .012 * math.sin(TAU * t); at = np.array([0, 0, BELT])
+    t = .5 * f / FRAMES; B = Body(); br = .5 - .5 * math.cos(TAU * 2 * t); roll = .012 * math.sin(TAU * 2 * t); at = np.array([0, 0, BELT])
     for k in (-1, 1): leg(B, k, t)
     tunic(B, t, br, roll)
     for s in (-1, 1):
-        S = turn(np.array([[s * 8.3, .2, 51.2 + .4 * br]]), at, 0, roll)[0]; idle = .35 * math.sin(TAU * 2 * t - .5 + s * .4); W0 = np.array((s * 10.7 + .4 * idle, -1.6 + .5 * idle, 32.4 + .4 * br)); k = up if s > 0 else 0.
-        W1 = np.array((7.4 + .5 * rub, -7.2, 59.6 + .4 * br + .3 * rub)); wrist = lerp(W0, W1, k) + np.array((6.5, -7.5, 0)) * math.sin(math.pi * k); arm(B, s, S, wrist, lerp((s * .55, 1, 0), (1, .1, -.75), k), lerp((s * .02, -.16, -1.), (-.50, .05, .86), k), lerp(.34 + .05 * idle, .22 + .10 * rub, k), lerp((s * 1., -.25, 0), (.35, -.90, .25), k), t)
-    top = turn(np.array([[0, -.3, 56.8 + .5 * br]]), at, 0, roll)[0]; head(B, top + (0, -.9, 4.6), .05 * math.sin(TAU * t), -.10 + .025 * math.sin(TAU * 2 * t) + .03 * up, f in (4, 5, 28, 29), t); return B
+        S = turn(np.array([[s * 8.3, .2, 51.2 + .4 * br]]), at, 0, roll)[0]; idle = .35 * math.sin(TAU * 2 * t - .5 + s * .4); wrist = np.array((s * 10.7 + .4 * idle, -1.6 + .5 * idle, 32.4 + .4 * br))
+        arm(B, s, S, wrist, np.array((s * .55, 1, 0)), np.array((s * .02, -.16, -1.)), .34 + .05 * idle, np.array((s * 1., -.25, 0)), t)
+    top = turn(np.array([[0, -.3, 56.8 + .5 * br]]), at, 0, roll)[0]; head(B, top + (0, -.9, 4.6), .05 * math.sin(TAU * 2 * t), -.10 + .025 * math.sin(TAU * 2 * t), False, t); return B
 
 
 render(RID, person, SIZE, FOOT, FRAMES, gamma=GAMMA, gain=GAIN, lift=-3.4, tall=1.085)

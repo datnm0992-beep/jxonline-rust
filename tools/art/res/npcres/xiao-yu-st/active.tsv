@@ -1,0 +1,7 @@
+file	Spr/npcres/passerby/passerby165/xiao-yu-st@2x.spr	v1/sprite.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby165	FightStand	xiao-yu-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby165	NormalStand1	xiao-yu-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby165	SitDown	xiao-yu-st@2x.spr
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby165	FightStand	"128,8,107"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby165	NormalStand1	"128,8,107"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby165	SitDown	"128,8,107"

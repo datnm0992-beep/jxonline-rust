@@ -1,0 +1,9 @@
+file	Spr/npcres/passerby/passerby028/shu-ji-st@2x.spr	v1/sprite.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby028	FightStand	shu-ji-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby028	NormalStand1	shu-ji-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby028	NormalStand2	shu-ji-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby028	SitDown	shu-ji-st@2x.spr
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby028	FightStand	"128,8,87"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby028	NormalStand1	"128,8,87"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby028	NormalStand2	"128,8,87"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby028	SitDown	"128,8,87"

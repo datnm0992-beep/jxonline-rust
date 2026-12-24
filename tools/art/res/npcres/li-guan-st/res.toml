@@ -1,7 +1,7 @@
 id = "li-guan-st"
 name = "Lễ Quan"
 kind = "file"    # compared with the original file below
-active = "v2"   # change it with: art use li-guan-st v2
+active = "v3"   # change it with: art use li-guan-st v2
 script = "../li-guan.py"   # the model; "art draft" and "art render" start it
 
 [install]
@@ -28,5 +28,5 @@ ref = [48, 140]
 density = 2
 dirs = 8
 header_dirs = 8
-frames = 64
-interval = 80
+frames = 16
+interval = 95

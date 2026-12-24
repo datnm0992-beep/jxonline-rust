@@ -1,0 +1,33 @@
+id = "tian-ren-di-zi-st"
+name = "Đệ tử Thiên Nhẫn"
+kind = "file"    # compared with the original file below
+active = "v1"   # change it with: art use tian-ren-di-zi-st v1
+script = "../tian-ren-di-zi.py"   # the model; "art draft" and "art render" start it
+
+[install]
+file = "Spr/npcres/enemy/enemy162/enemy162_st.spr"   # the original
+as = "Spr/npcres/enemy/enemy162/tian-ren-di-zi-st@2x.spr"   # the new sprite has its own name; @2x means twice the pixels on the same area
+
+# the NPC tables must name the new file and its frames
+[[install.tables]]
+table = "settings/npcres/普通npc资源.txt"
+key_col = "NpcList"
+key = "enemy162"
+cells = { FightStand = "tian-ren-di-zi-st@2x.spr", NormalStand1 = "tian-ren-di-zi-st@2x.spr", SitDown = "tian-ren-di-zi-st@2x.spr" }
+
+[[install.tables]]
+table = "settings/npcres/普通npc资源信息.txt"
+key_col = "NpcList"
+key = "enemy162"
+cells = { FightStand = '"{total},{dirs},{interval}"', NormalStand1 = '"{total},{dirs},{interval}"', SitDown = '"{total},{dirs},{interval}"' }
+
+[sprite]   # canvas, size, center and ref are in sprite pixels: two for one pixel of the original
+canvas = 224
+size = [224, 200]
+center = [66, 166]
+ref = [66, 166]
+density = 2
+dirs = 8
+header_dirs = 8
+frames = 16
+interval = 100

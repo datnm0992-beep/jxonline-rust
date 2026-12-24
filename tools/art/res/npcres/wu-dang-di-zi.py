@@ -1,7 +1,7 @@
 """Đệ tử Võ Đang (武当道人), the Taoist swordsman near the brick yard, as an own model with twice the pixels of the original. No pixel of the original art is used.
 The original gives only the look to keep: a blue vest and robe with white edges, a yin-yang on the front panel and a large one on the back, wide orange
 sleeves with blue cuffs, black wrist guards, hair tied up with a gold pin, a short dark beard, a sword with a red tassel on the back.
-The left hand is in front of the belt and goes up to the beard.
+The left hand stays in front of the belt. He only breathes.
   tools/art/art draft wu-dang-di-zi-st         a fast look next to the original
   tools/art/art render wu-dang-di-zi-st VER    all frames, the sprite and the checks"""
 import sys
@@ -107,14 +107,14 @@ def head(B, at, yaw, nod, blink, t):
 
 
 def person(f):
-    t = f / FRAMES; B = Body(); br = .5 - .5 * math.cos(TAU * 2 * t); up = float(ease((f - 9) / 10) * ease((42 - f) / 10)); stroke = up * math.sin(TAU * 4 * t); roll = .012 * math.sin(TAU * t)
+    t = .5 * f / FRAMES; B = Body(); br = .5 - .5 * math.cos(TAU * 2 * t); roll = .012 * math.sin(TAU * 2 * t)
     robe(B, t, br); chest(B, br, roll); belt(B); b0 = len(B.V); sword(B, t, br); at = np.array([0, 0, BELT])
     for i in range(b0, len(B.V)): B.V[i] = turn(B.V[i], at, 0, roll)
     for s in (-1, 1):
         S = turn(np.array([[s * 7.9, .2, 55.4 + .4 * br]]), at, 0, roll)[0]; idle = .35 * math.sin(TAU * 2 * t - .5 + s * .4)
         if s < 0: arm(B, s, S, np.array((-11.6 + .4 * idle, -2.2 + .4 * idle, 36.2 + .4 * br)), np.array((-.45, 1, 0)), np.array((-.05, -.20, -1.)), .32 + .05 * idle, np.array((-1., -.25, 0)), t)
-        else: arm(B, s, S, lerp((4.9, -11.6, 41.4 + .4 * br), (3.6, -9.6, 55.2 + .9 * stroke), up) + np.array((1.6, -1.8, 0)) * math.sin(math.pi * up), lerp((1, .7, -.3), (1, -.1, -.9), up), lerp((-.62, -.75, .05), (-.45, .30, .84), up), lerp(.50, .42 + .10 * stroke, up), lerp((.45, -.45, .75), (.35, -.95, .1), up), t)
-    top = turn(np.array([[0, -.3, 61.0 + .5 * br]]), at, 0, roll)[0]; B.tube([top - (0, -.3, 3), top + (0, -.3, 3)], (2.3, 2.1), SKIN * .8, 14); head(B, top + (0, -.7, 4.9), .05 * math.sin(TAU * t), -.13 + .025 * math.sin(TAU * 2 * t) - .03 * up, f in (5, 6, 30, 31), t); return B
+        else: arm(B, s, S, np.array((4.9, -11.6, 41.4 + .4 * br)), np.array((1, .7, -.3)), np.array((-.62, -.75, .05)), .50, np.array((.45, -.45, .75)), t)
+    top = turn(np.array([[0, -.3, 61.0 + .5 * br]]), at, 0, roll)[0]; B.tube([top - (0, -.3, 3), top + (0, -.3, 3)], (2.3, 2.1), SKIN * .8, 14); head(B, top + (0, -.7, 4.9), .05 * math.sin(TAU * 2 * t), -.13 + .025 * math.sin(TAU * 2 * t), False, t); return B
 
 
 render(RID, person, SIZE, FOOT, FRAMES, gamma=GAMMA, gain=GAIN, lift=-1.4)

@@ -1,7 +1,7 @@
-file	Spr/npcres/enemy/enemy081/ye-sou-st@2x.spr	v2/sprite.spr
+file	Spr/npcres/enemy/enemy081/ye-sou-st@2x.spr	v3/sprite.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy081	FightStand	ye-sou-st@2x.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy081	NormalStand1	ye-sou-st@2x.spr
 cell	settings/npcres/普通npc资源.txt	NpcList	enemy081	SitDown	ye-sou-st@2x.spr
-cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy081	FightStand	"512,8,80"
-cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy081	NormalStand1	"512,8,80"
-cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy081	SitDown	"512,8,80"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy081	FightStand	"128,8,94"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy081	NormalStand1	"128,8,94"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy081	SitDown	"128,8,94"

@@ -1,0 +1,7 @@
+file	Spr/npcres/passerby/passerby177/zhong-nian-nan-st@2x.spr	v1/sprite.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby177	FightStand	zhong-nian-nan-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby177	NormalStand1	zhong-nian-nan-st@2x.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	passerby177	SitDown	zhong-nian-nan-st@2x.spr
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby177	FightStand	"128,8,95"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby177	NormalStand1	"128,8,95"
+cell	settings/npcres/普通npc资源信息.txt	NpcList	passerby177	SitDown	"128,8,95"

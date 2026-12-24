@@ -1,7 +1,7 @@
 """Đệ tử Nga Mi (峨嵋锦衣尼), the nun near the brick yard, as an own model with twice the pixels of the original. No pixel of the original art is used.
 The original gives only the look to keep: a slim nun with a shaved head, a long green figured robe with a dark crossed collar, a pale sash with a blue cord,
 a white open coat with dark red edges and wide sleeves that trail behind the arms, a thin sword in the right hand and the blue scabbard in the left.
-Both hands come up with the sword and the scabbard, then go down again.
+She stands with the sword and the scabbard at her sides, and only breathes.
 One script makes both actions. In the attack, the sword goes up, swings far to the right in a crouch, and then thrusts to the front with a long step.
   tools/art/art draft e-mei-di-zi-st         a fast look next to the original; also e-mei-di-zi-at
   tools/art/art render e-mei-di-zi-st VER    all frames, the sprite and the checks"""
@@ -107,16 +107,16 @@ def posed(q):
 
 
 def person(f):
-    t = f / FRAMES; B = Body(); at_ = ACTION == 'at'; br = 0. if at_ else .5 - .5 * math.cos(TAU * 2 * t); idle = 0. if at_ else math.sin(TAU * 2 * t - .5); robe(B, t, br); coat(B, t, br)
+    at_ = ACTION == 'at'; t = f / FRAMES * (1 if at_ else .5); B = Body(); br = 0. if at_ else .5 - .5 * math.cos(TAU * 2 * t); idle = 0. if at_ else math.sin(TAU * 2 * t - .5); robe(B, t, br); coat(B, t, br)
     if at_: q = between(CUT, 15 * t); warp, chest, R = posed(q); B.V = [warp(V) for V in B.V]; shoes(B, {-1: q['fr'], 1: q['fl']})
     else:
-        up = float(ease((f - 8) / 13) * ease((43 - f) / 13)); chest, R = (lambda P: np.asarray(P, float)), np.eye(3); shoes(B, {-1: (-3.1, 0), 1: (3.1, 0)}); q = dict(look=(.04 * math.sin(TAU * t), .025 * math.sin(TAU * 2 * t) + .06 * up))
-        q['lh'] = lerp((9.8 + .2 * idle, -1.2 + .3 * idle, 31.6 + .3 * br), (10.4, -8.2, 38.6), up); q['rh'] = lerp((-9.8 + .2 * idle, -1.2 + .3 * idle, 31.6 + .3 * br), (-9.4, -7.4, 38.4), up); q['cd'] = lerp((.03, -.970, .20 + .015 * idle), (.34, -.40, .85), up); q['sd'] = lerp((.02, -1., .03 + .02 * idle), (.16, -.95, .17), up)
+        chest, R = (lambda P: np.asarray(P, float)), np.eye(3); shoes(B, {-1: (-3.1, 0), 1: (3.1, 0)}); q = dict(look=(.04 * math.sin(TAU * 2 * t), .025 * math.sin(TAU * 2 * t)))
+        q['lh'] = (9.8 + .2 * idle, -1.2 + .3 * idle, 31.6 + .3 * br); q['rh'] = (-9.8 + .2 * idle, -1.2 + .3 * idle, 31.6 + .3 * br); q['cd'] = (.03, -.970, .20 + .015 * idle); q['sd'] = (.02, -1., .03 + .02 * idle)
     for s in (-1, 1):
-        S = chest((s * 5.8, .2, 51.6 + .45 * br)); wrist, d = (q['lh'], unit(q['cd'])) if s > 0 else (q['rh'], unit(q['sd'])); rest = unit(np.asarray(wrist) - S) if at_ else lerp((s * .05, -.15, -1.), (0, -.85, -.35), up); aim = unit(rest - .8 * d * (rest @ d)); hold = arm(B, s, S, np.asarray(wrist, float), R @ np.array((s * .15, 1, -.1)), aim, .85, np.cross(d, aim) * s if at_ else np.array((s * 1., -.1, .2)), t); (scabbard if s > 0 else sword)(B, hold, d)
-    yaw, nod = q['look']; blink = not at_ and f in (4, 5, 27, 28)
-    if at_: at = chest((0, -.7, 60.7)); head(B, at, float(yaw) + .35 * float(q['chest'][0]), -.10 + float(nod) + .45 * float(q['chest'][1]), blink, t); B.tube([chest((0, .3, 55.2)), lerp(chest((0, 0, 60)), at, .5)], (1.45, 1.35), SKIN * .90, 14)
-    else: head(B, np.array((0, -.8, 60.9 + .5 * br)), yaw, -.10 + nod, blink, t)
+        S = chest((s * 5.8, .2, 51.6 + .45 * br)); wrist, d = (q['lh'], unit(q['cd'])) if s > 0 else (q['rh'], unit(q['sd'])); rest = unit(np.asarray(wrist) - S) if at_ else np.array((s * .05, -.15, -1.)); aim = unit(rest - .8 * d * (rest @ d)); hold = arm(B, s, S, np.asarray(wrist, float), R @ np.array((s * .15, 1, -.1)), aim, .85, np.cross(d, aim) * s if at_ else np.array((s * 1., -.1, .2)), t); (scabbard if s > 0 else sword)(B, hold, d)
+    yaw, nod = q['look']
+    if at_: at = chest((0, -.7, 60.7)); head(B, at, float(yaw) + .35 * float(q['chest'][0]), -.10 + float(nod) + .45 * float(q['chest'][1]), False, t); B.tube([chest((0, .3, 55.2)), lerp(chest((0, 0, 60)), at, .5)], (1.45, 1.35), SKIN * .90, 14)
+    else: head(B, np.array((0, -.8, 60.9 + .5 * br)), yaw, -.10 + nod, False, t)
     return B
 
 

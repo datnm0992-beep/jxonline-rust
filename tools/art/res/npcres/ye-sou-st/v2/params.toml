@@ -1,1 +1,4 @@
 note = "tóc sau lưng mềm, liền một khối"
+[sprite]   # this version has more frames than res.toml
+frames = 64
+interval = 80

@@ -1,0 +1,3 @@
+[sprite]   # this version has more frames than res.toml
+frames = 32
+interval = 80

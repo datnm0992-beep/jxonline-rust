@@ -1,0 +1,33 @@
+id = "mai-yu-2-st"
+name = "Bán tôm cá 2"
+kind = "file"    # compared with the original file below
+active = "v1"   # change it with: art use mai-yu-2-st v1
+script = "../mai-yu-2.py"   # the model; "art draft" and "art render" start it
+
+[install]
+file = "Spr/npcres/passerby/passerby076/passerby076s2.spr"   # the original
+as = "Spr/npcres/passerby/passerby076/mai-yu-2-st@2x.spr"   # the new sprite has its own name; @2x means twice the pixels on the same area
+
+# the NPC tables must name the new file and its frames
+[[install.tables]]
+table = "settings/npcres/普通npc资源.txt"
+key_col = "NpcList"
+key = "passerby076_2"
+cells = { FightStand = "mai-yu-2-st@2x.spr", NormalStand1 = "mai-yu-2-st@2x.spr", NormalStand2 = "mai-yu-2-st@2x.spr", SitDown = "mai-yu-2-st@2x.spr" }
+
+[[install.tables]]
+table = "settings/npcres/普通npc资源信息.txt"
+key_col = "NpcList"
+key = "passerby076_2"
+cells = { FightStand = '"{total},{dirs},{interval}"', NormalStand1 = '"{total},{dirs},{interval}"', NormalStand2 = '"{total},{dirs},{interval}"', SitDown = '"{total},{dirs},{interval}"' }
+
+[sprite]   # canvas, size, center and ref are in sprite pixels: two for one pixel of the original
+canvas = 436
+size = [436, 280]
+center = [214, 190]
+ref = [214, 190]
+density = 2
+dirs = 1
+header_dirs = 1
+frames = 16
+interval = 52
