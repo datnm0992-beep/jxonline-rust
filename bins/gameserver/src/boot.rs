@@ -163,6 +163,8 @@ pub fn print_report(root: &DataRoot, report: &BootReport) {
             WorldState::NoFolder => {
                 println!("  no folder  world {:3}", slot.id);
             }
+            WorldState::InvalidId => println!("  invalid world ID in slot {:02}", slot.index),
+            WorldState::DuplicateId => println!("  duplicate world {:3} in slot {:02}", slot.id, slot.index),
         }
     }
 

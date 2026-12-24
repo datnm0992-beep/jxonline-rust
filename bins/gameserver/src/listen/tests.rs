@@ -723,6 +723,55 @@ fn nhan_dang_son_loads_with_npcs_traps_and_open_entry() {
     );
 }
 
+#[test]
+fn map_4cl1_rejects_bad_configuration_and_unloaded_gate_destinations() {
+    use crate::world::WorldState;
+    let root = DataRoot::open(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/4cl1")).unwrap();
+    let slots = crate::world::load_worlds(&root);
+    assert!(matches!(slots[0].state, WorldState::Loaded { regions: 1, .. }));
+    assert_eq!(slots[1].state, WorldState::DuplicateId);
+    assert_eq!(slots[2].state, WorldState::MissingWor);
+    assert_eq!(slots[3].state, WorldState::InvalidId);
+    assert_eq!(slots[4].state, WorldState::BadWor);
+    assert_eq!(slots[5].state, WorldState::NoFolder);
+    assert!(crate::region::load_all(&root, &slots).is_empty());
+
+    let mut world = world_with_role_from_root("4cl1", root);
+    world.loaded_worlds.insert(53, (1, 1));
+    world.loaded_worlds.insert(12, (64, 96));
+    world.obstacles.insert((53, 0, 0), Box::new([0; 512]));
+    world.traps.insert((53, 1, 0), 1);
+    world.traps.insert((53, 2, 1), 2);
+    world.trap_scripts.insert(1, "gate.lua".into());
+    world.trap_scripts.insert(2, "open.lua".into());
+    {
+        let mut accounts = world.accounts.lock().unwrap();
+        let role = accounts.get_mut("4cl1").unwrap().role.as_mut().unwrap();
+        role.stats.rev_pos = (10, 0);
+        role.stats.fight_state = 1;
+    }
+    let move_to = |x| command(&format!("move {x} 1 walk"), &mut Some("4cl1".into()), 1, &world);
+    let reply = move_to(33);
+    if std::env::var_os("JX_LUA_LIB").is_none()
+        && run_role_script(&world, "4cl1", "open.lua", "main")
+            .is_err_and(|error| error.contains("cannot load Lua"))
+    {
+        return;
+    }
+    assert!(reply.contains("Bản đồ 10 chưa được tải"), "{reply}");
+    assert!(!reply.contains("warp "));
+    {
+        let accounts = world.accounts.lock().unwrap();
+        let role = accounts["4cl1"].role.as_ref().unwrap();
+        assert_eq!((role.world, role.x, role.y), (53, 33, 1));
+        assert!(role.stats.portal_pos.is_none());
+    }
+    let run = |line| command(line, &mut Some("4cl1".into()), 1, &world);
+    assert!(run("move 33 33 walk").contains("ok move"));
+    let reply = run("move 65 33 walk");
+    assert!(reply.contains("warp 12 64 96"), "{reply}");
+}
+
 /// A server with the real item tables, no maps, and one role in game.
 fn world_with_role(acct: &str) -> Option<World> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");

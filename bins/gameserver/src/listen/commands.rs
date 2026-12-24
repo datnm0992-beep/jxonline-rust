@@ -2222,6 +2222,17 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
             let mut out = String::new();
             let mut tr_prev_world = role.world;
             let mut tr_prev_fight = role.stats.fight_state;
+            let trap_result = trap_result.filter(|(outcome, snap)| {
+                let destination = outcome.warped.map_or(snap.world, |(w, _, _)| w);
+                if (outcome.warped.is_some() || snap.world != role.world)
+                    && !world.loaded_worlds.contains_key(&destination)
+                {
+                    out.push_str(&format!("msg Bản đồ {destination} chưa được tải.\n"));
+                    false
+                } else {
+                    true
+                }
+            });
             if let Some((outcome, snap)) = trap_result {
                 tr_prev_world = role.world;
                 tr_prev_fight = role.stats.fight_state;
@@ -2239,14 +2250,18 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                 }
                 if let Some((w, mut wx, mut wy)) = outcome.warped {
                     if wx == 0 && wy == 0 {
-                        let (rw, rx, ry) = world.resolve_revive_pos(w, role.stats.rev_pos.1, 53);
+                        let (mut rw, mut rx, mut ry) = world.resolve_revive_pos(w, role.stats.rev_pos.1, tr_prev_world);
+                        if !world.loaded_worlds.contains_key(&rw) {
+                            rw = w;
+                            (rx, ry) = world.loaded_worlds[&w];
+                        }
                         role.world = rw;
                         role.x = rx;
                         role.y = ry;
                         wx = rx;
                         wy = ry;
                     }
-                    out.push_str(&format!("warp {w} {wx} {wy}\n"));
+                    out.push_str(&format!("warp {} {wx} {wy}\n", role.world));
                     out.push_str(&world.quest_guide.protocol_lines(role.world, &role.stats));
                 }
             }

@@ -204,6 +204,9 @@ pub fn load_map(root: &DataRoot, slot: &WorldSlot) -> Option<LoadedMap> {
             }
         }
     }
+    if real_regions.is_empty() {
+        return None;
+    }
     let spawn_x = (left + right) / 2 * 512 + 256;
     let spawn_y = (top + bottom) / 2 * 1024 + 512;
     Some(LoadedMap {

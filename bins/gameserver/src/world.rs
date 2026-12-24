@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use jx_data::{DataRoot, IniFile};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -13,6 +15,8 @@ pub enum WorldState {
     MissingWor,
     BadWor,
     NoFolder,
+    InvalidId,
+    DuplicateId,
 }
 
 #[derive(Debug, Clone)]
@@ -33,6 +37,10 @@ pub fn load_worlds(root: &DataRoot) -> Vec<WorldSlot> {
     };
     let worldset = IniFile::parse(&world_text);
     let count = worldset.get_int("Init", "Count", 0);
+    if !(0..=10_000).contains(&count) {
+        eprintln!("WorldSet.ini: invalid Count {count}");
+        return Vec::new();
+    }
 
     let maplist = root
         .read_text(r"\settings\MapList.ini")
@@ -40,13 +48,18 @@ pub fn load_worlds(root: &DataRoot) -> Vec<WorldSlot> {
         .unwrap_or_default();
 
     let mut slots = Vec::with_capacity(count as usize);
+    let mut seen = HashSet::new();
     for index in 0..count {
-        let id = worldset.get_int("World", &format!("World{index:02}"), 0);
+        let id = worldset.get_int("World", &format!("World{index:02}"), -1);
         let folder = maplist
             .get("List", &id.to_string())
-            .unwrap_or("")
+            .unwrap_or("").trim()
             .to_string();
-        let state = if folder.is_empty() {
+        let state = if id < 0 {
+            WorldState::InvalidId
+        } else if !seen.insert(id) {
+            WorldState::DuplicateId
+        } else if folder.is_empty() {
             WorldState::NoFolder
         } else {
             wor_state(root, &folder)
@@ -74,13 +87,18 @@ fn wor_state(root: &DataRoot, folder: &str) -> WorldState {
     let Some((left, top, right, bottom)) = wor.get_rect("MAIN", "rect") else {
         return WorldState::BadWor;
     };
-    let width = right - left + 1;
-    let height = bottom - top + 1;
-    if width <= 0 || height <= 0 {
+    let width = i64::from(right) - i64::from(left) + 1;
+    let height = i64::from(bottom) - i64::from(top) + 1;
+    let fits_axis = |lo: i32, hi: i32, size: i64| {
+        i32::try_from(i64::from(lo) * size).is_ok()
+            && i32::try_from(i64::from(hi) * size + size - 1).is_ok()
+    };
+    if width <= 0 || height <= 0 || !fits_axis(left, right, 512) || !fits_axis(top, bottom, 1024) {
         return WorldState::BadWor;
     }
+    let Ok(regions) = i32::try_from(width * height) else { return WorldState::BadWor };
     WorldState::Loaded {
-        regions: width * height,
+        regions,
         indoor: wor.get_int("MAIN", "IsInDoor", 0) != 0,
         left,
         top,
