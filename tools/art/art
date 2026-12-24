@@ -13,6 +13,8 @@ The new art is only seen with JX_NEW_RES=1. The original art and data/ never cha
   art test ID VER           quick render of 4 directions, 1 frame, to test.png
   art build ID VER          full render, to sprite.spr
   art new-npc ID SET ACTION start an NPC action with 2x detail, for example: art new-npc ye-sou-st enemy081 NormalStand1
+  art new-item ID PATH      start the picture of an item (bag, stash, shops) with 3x detail, for example: art new-item jian-01 spr/item/equip/closeweapon/obj-sword01.spr
+  art item VER ID...        draw item pictures with their script and pack them; all IDs that share a script start it once
   art draft ID [FRAMES]     a person: quick look at 5 directions next to the original, for example with frames 0,8
   art render ID VER         a person: all frames, the sprite, the checks and a sheet
   art export ID DIR         write the original frames as PNG files, as a reference or to paint on
@@ -133,7 +135,7 @@ def build(r, v, test=False):
 def pack(r, v, src, spr, n, dirs):
     bl = shutil.which(CFG['blender']) or die('Blender not found; install it from blender.org (macOS: brew install --cask blender)'); sp = r.sprite(v); w, h = sp.get('size', [sp['canvas']] * 2); c = sp.get('center', sp['ref'])
     job = dict(w=w, h=h, cx=c[0], cy=c[1], n=n, dirs=sp.get('header_dirs', dirs) if n == sp['dirs'] * sp['frames'] else dirs, interval=sp.get('interval', 50), margin=not r.file)
-    if r.file and 'as' not in r.c['install'] and n == sp['dirs'] * sp['frames']:   # the client ignores the offset of fixed map pieces, so their boxes must stay
+    if r.file and 'as' not in r.c['install'] and sp.get('density', 1) == 1 and n == sp['dirs'] * sp['frames']:   # the client ignores the offset of fixed map pieces, so their boxes must stay
         s = load(original(r)); cx, cy = s['ref']; fs = [s['frame'](i) for i in range(s['n'])]
         job |= dict(boxes=[[f[2] + cx, f[3] + cy, f[2] + cx + f[0], f[3] + cy + f[1]] for f in fs], fixed=r.c['install']['file'].startswith('游戏资源/'))
     q = subprocess.run([bl, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(ROOT / 'lib/pack.py'), '--', str(spr), str(src), json.dumps(job)], capture_output=True, text=True)
@@ -338,7 +340,7 @@ frames = {s['n'] // s['dirs']}
     (d / 'brief.md').write_text((ROOT / 'prompts/brief-template.md').read_text().replace('{ID}', i).replace('{NAME}', row['MissleName'].strip()))
     (d / 'v1/params.toml').write_text('note = ""\n\n[params]\nsize = 1.0\nglow = 1.0\nfire = 1.0\nbrightness = 1.0\n'); (d / 'v1/model.py').write_text('from stage import *\n\ndef build(f):\n    raise NotImplementedError("make the meshes for frame f here")\n\nrun(build)\n')
     sheet(d / 'original.png', [(x, 2) for x in pick(s, 16)], 4); print(f'made {d}\nNext: write brief.md, then v1/model.py')
-def new_file(i, path):
+def new_file(i, path, k=1):   # k: pixels of the new sprite for one pixel of the original
     if not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', i): die('ID: the pinyin of the original name, a-z, 0-9 and single "-", for example shi-shi-da-you')
     p = real(path); rel = p.relative_to(DATA)
     for r in all_res():
@@ -348,27 +350,46 @@ def new_file(i, path):
     dirs = s['dirs'] if s['dirs'] in (8, 16, 32) and s['n'] % s['dirs'] == 0 else 1; ref = [cx, cy] if cx or cy else [160, 192] if w > 160 else [0, 0]
     d = ROOT / 'res' / top / i; (d / 'v1').mkdir(parents=True)
     (d / 'res.toml').write_text(f'''id = "{i}"
-name = "{i}"   # the Vietnamese name with marks
+name = "{item_name(rel) if k > 1 else i}"   # the Vietnamese name with marks
 kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
 active = "old"   # change it with: art use {i} v1
-
+{f'script = "../{re.sub("-[0-9]+$", "", i)}.py"   # the model; "art item" starts it' + chr(10) if k > 1 else ''}
 [install]   # the address of the original file in the game data; the map and table files use this exact name
 file = "{rel.as_posix()}"
 
 [sprite]   # the game needs the same size, center, frame count and frame order as the original
-canvas = {max(w, h)}
-size = [{w}, {h}]
-center = [{cx}, {cy}]
-ref = {ref}
-density = 1
+canvas = {max(w, h) * k}
+size = [{w * k}, {h * k}]
+center = [{cx * k}, {cy * k}]
+ref = {[v * k for v in ref]}
+density = {k}
 dirs = {dirs}
 header_dirs = {s['dirs']}
 frames = {s['n'] // dirs}
 interval = {s['interval']}
 ''')
     (d / 'brief.md').write_text((ROOT / 'prompts/brief-template.md').read_text().replace('{ID}', i).replace('{NAME}', i))
-    (d / 'v1/params.toml').write_text('note = ""\n\n[params]\nsize = 1.0\nglow = 0.0\nfire = 0.0\nbrightness = 1.0\n')
-    sheet(d / 'original.png', [(x, 2 if w < 200 else 1) for x in pick(s, 16)], 4); print(f'made {d}: {s["n"]} frames of {w}x{h}\nNext: write brief.md, then v1/model.py for "art build", or use "art export" and "art png"')
+    if k == 1: (d / 'v1/params.toml').write_text('note = ""\n\n[params]\nsize = 1.0\nglow = 0.0\nfire = 0.0\nbrightness = 1.0\n')
+    sheet(d / 'original.png', [(x, 2 if w < 200 else 1) for x in pick(s, 16)], 4); print(f'made {d}: {s["n"]} frames of {w}x{h}\nNext: write brief.md, then ' + ('the script of its family, then art item v1 ' + i if k > 1 else 'v1/model.py for "art build", or use "art export" and "art png"'))
+def item_name(rel):   # the name of the first item in the game tables that shows this picture
+    for t in sorted((DATA / 'settings/item').glob('*.txt'), key=lambda t: ('gold' in t.name.lower(), t.name)):   # special items borrow the pictures of plain ones
+        for l in t.read_bytes().decode('utf-8', 'replace').splitlines():
+            c = l.split('\t')
+            if any(vpath(x).lower() == rel.as_posix().lower() for x in c): return c[0].strip().replace('"', '')
+    return rel.stem
+def new_item(i, path):
+    if (n := load(real(path))['n']) != 1: die(f'{n} frames; art item draws one')
+    new_file(i, path, 3)
+def item(v, *ids):
+    re.fullmatch(r'v\d+', v) or die('VER must be a name such as v1'); bl = shutil.which(CFG['blender']) or die('Blender not found; install it from blender.org (macOS: brew install --cask blender)'); by = {}
+    for r in map(res, ids): by.setdefault((r.dir / (r.c.get('script') or die(f'{r.id} has no script'))).resolve(), []).append(r)
+    for sc, rs in by.items():
+        if not sc.is_file(): die(f'no model script {sc}')
+        out = WORK / f'item-{sc.stem}'; shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
+        q = subprocess.run([bl, '-b', '--factory-startup', '--python-exit-code', '1', '-P', str(sc), '--', str(out), '64', *(','.join(map(str, (r.id, *r.c['sprite']['size'], r.c['sprite']['density']))) for r in rs)], capture_output=True, text=True)
+        if q.returncode: die('the model failed: ' + '\n'.join(l for l in (q.stdout + q.stderr).splitlines() if 'Error' in l or 'line ' in l)[-900:])
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(CFG['parallel']) as pool: list(pool.map(lambda r: png(r.id, v, out / r.id), rs))
 def export(i, folder):
     s = load(original(res(i))); (W, H), (cx, cy) = s['size'], s['ref']; out = Path(folder).expanduser(); out.mkdir(parents=True, exist_ok=True)
     ck = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
@@ -406,8 +427,8 @@ def todo(what=''):
         u = next((u for u in us if u['name'] == what), None) or die(f'no group or unit {what}'); print(u['title'], u['facts'], '', *u['start'], sep='\n')
 def task(name): b, u = unit(name); p, made = b.task_file(GAME / 'tasks', u, CFG['epic']); print('wrote' if made else 'exists already:', p.relative_to(GAME))
 CMDS = {'list': (listing, 0), 'find': (find, 1), 'new': (new, 3), 'new-file': (new_file, 2), 'export': (export, 2), 'png': (png, 3), 'copy': (copy, 3), 'test': (lambda i, v: build(res(i), v, True), 2), 'build': (lambda i, v: build(res(i), v), 2),
-        'new-npc': (new_npc, 3), 'draft': (draft, 2), 'render': (render, 2), 'todo': (todo, 1), 'map': (map_view, 2), 'task': (task, 1), 'use': (use, 2), 'see': (see, 1)}
+        'new-npc': (new_npc, 3), 'new-item': (new_item, 2), 'item': (item, 2), 'draft': (draft, 2), 'render': (render, 2), 'todo': (todo, 1), 'map': (map_view, 2), 'task': (task, 1), 'use': (use, 2), 'see': (see, 1)}
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if not a or a[0] not in CMDS or len(a) - 1 != CMDS[a[0]][1] and not (a[0] in ('see', 'todo') and len(a) == 1 or a[0] == 'draft' and len(a) == 2): sys.exit(__doc__)
+    if not a or a[0] not in CMDS or len(a) - 1 != CMDS[a[0]][1] and not (a[0] in ('see', 'todo') and len(a) == 1 or a[0] == 'draft' and len(a) == 2 or a[0] == 'item' and len(a) > 2): sys.exit(__doc__)
     CMDS[a[0]][0](*a[1:])
