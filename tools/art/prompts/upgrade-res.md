@@ -36,7 +36,7 @@ Learn the subject, colours, size, direction and movement from the old sprite. A 
 5. **Test.** Run `tools/art/art test <id> v1` and open `v1/test.png`, at most three times. Correct the model until the shape reads well at game size.
 6. **Build.** Run `tools/art/art build <id> v1`. Do not open the images: the user compares in `tools/art/art see`.
 7. **Choose.** Run `tools/art/art use <id> v1`. It writes `active.tsv`, which the client reads.
-8. **Compare.** Tell the user that it is ready in `tools/art/art see`. To see it in the game: `JX_NEW_RES=1 ./start.sh -c`.
+8. **Compare.** Tell the user that it is ready in `tools/art/art see`. A skill opens in the view "in the game": the client itself plays the cast with the original and with the active version. To see it in the game: `JX_NEW_RES=1 ./start.sh -c`.
 9. **Record.** Write the user's verdict in `brief.md` and in `note` of `params.toml`.
 
 Commit and push as the root `AGENTS.md` says. Commit the approved version only.

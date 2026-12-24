@@ -32,6 +32,7 @@ mod quest_ui;
 mod rank_ui;
 mod rich_text;
 mod skill_layout;
+mod skill_scene;
 mod skill_tooltip;
 mod skill_ui;
 mod status_ui;
@@ -173,6 +174,51 @@ pub(crate) struct Player {
     stealth_t: f32,
     pending_oneshot_sfx: Option<PlayerAction>,
     hovered_npc: Option<u32>,
+}
+
+impl Player {
+    /// A player that stands at `pos`.
+    fn at(pos: Vec2) -> Self {
+        Self {
+            pos,
+            target: None,
+            path: VecDeque::new(),
+            path_goal: None,
+            path_retries: 0,
+            hold_replan_cd: 0.0,
+            last_click_cell: None,
+            jump: None,
+            jump_cd: 0.0,
+            dir: 0,
+            moving: false,
+            running: true,
+            sitting: false,
+            anim_t: 0.0,
+            prev_action: None,
+            attack_target: None,
+            pvp_target: None,
+            attack_skill: 53,
+            attack_once: false,
+            last_attack_skill: 53,
+            talk_target: None,
+            pickup_target: None,
+            obj_target: None,
+            attack_cd: 0.0,
+            skill_cds: HashMap::new(),
+            attack_anim_t: 0.0,
+            attack_anim_dur: 1.0,
+            attack_anim_init: false,
+            attack_anim_action: None,
+            attack_swing_seq: 0,
+            melee_combo_left: 0,
+            melee_combo_timer: 0.0,
+            melee_combo_interval: 0.2,
+            hurt_flash_t: 0.0,
+            stealth_t: 0.0,
+            pending_oneshot_sfx: None,
+            hovered_npc: None,
+        }
+    }
 }
 
 #[derive(Component)]
@@ -588,6 +634,9 @@ fn main() {
     let mut files = Files::scan(&root);
     if let Some(res) = new_res::NewRes::from_env() {
         files = files.with_new_res(res);
+    }
+    if let Some(cast) = skill_scene::Cast::from_args(&args) {
+        return skill_scene::write(files, &cast);
     }
     vi::load_dict(&files);
     let (cmd_tx, cmd_rx) = channel::<String>();
@@ -1992,43 +2041,8 @@ fn enter_game(
             Transform::from_xyz(x as f32, -(y as f32) / 2.0, world::depth(y as f32 / 2.0) + 0.0001),
             Visibility::Visible,
             Player {
-                pos: Vec2::new(x as f32, y as f32),
                 target: std::env::var_os("JX_MOVE_TEST").map(|_| Vec2::new(x as f32 + 320.0, y as f32 + 240.0)),
-                path: VecDeque::new(),
-                path_goal: None,
-                path_retries: 0,
-                hold_replan_cd: 0.0,
-                last_click_cell: None,
-                jump: None,
-                jump_cd: 0.0,
-                dir: 0,
-                moving: false,
-                running: true,
-                sitting: false,
-                anim_t: 0.0,
-                prev_action: None,
-                attack_target: None,
-                pvp_target: None,
-                attack_skill: 53,
-                attack_once: false,
-                last_attack_skill: 53,
-                talk_target: None,
-                pickup_target: None,
-                obj_target: None,
-                attack_cd: 0.0,
-                skill_cds: HashMap::new(),
-                attack_anim_t: 0.0,
-                attack_anim_dur: 1.0,
-                attack_anim_init: false,
-                attack_anim_action: None,
-                attack_swing_seq: 0,
-                melee_combo_left: 0,
-                melee_combo_timer: 0.0,
-                melee_combo_interval: 0.2,
-                hurt_flash_t: 0.0,
-                stealth_t: 0.0,
-                pending_oneshot_sfx: None,
-                hovered_npc: None,
+                ..Player::at(Vec2::new(x as f32, y as f32))
             },
         ))
         .with_children(|parent| {

@@ -2656,6 +2656,27 @@ pub struct SkillMissile {
     pub depth: u8,
 }
 
+impl SkillMissile {
+    /// True when the missile flies and is at most `distance` from `at`. One that falls must be down first.
+    pub fn reaches(&self, at: Vec2, distance: f32) -> bool {
+        let u = (self.t / self.duration).clamp(0.0, 1.0);
+        if self.t <= 0.0 || (self.height >= 200 && u < 0.95) {
+            return false;
+        }
+        let pos = match self.motion {
+            MissileMotion::Stationary => self.target_scene,
+            MissileMotion::Straight => self.start_scene.lerp(self.target_scene, u),
+            MissileMotion::CubicBezier { c1, c2 } => {
+                eval_cubic_bezier(self.start_scene, c1, c2, self.target_scene, u).0
+            }
+            MissileMotion::Orbit { center, radius, start_angle, sweep } => {
+                center + rotate_iso(Vec2::new(radius, 0.0), start_angle + u * sweep)
+            }
+        };
+        pos.distance(at) <= distance
+    }
+}
+
 #[derive(Component)]
 pub struct ImpactBurst {
     pub scene_pos: Vec2,
