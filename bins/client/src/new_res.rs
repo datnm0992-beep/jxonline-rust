@@ -234,9 +234,9 @@ mod tests {
         }
     }
 
-    /// Long Ngũ has five files. Apart from standing, an action takes as long as in the original.
+    /// Long Ngũ and Đệ tử Cái Bang have five files. Apart from standing, an action takes as long as in the original.
     #[test]
-    fn long_ngu_keeps_the_time_of_his_actions() {
+    fn five_actions_keep_the_time_of_the_original() {
         use crate::npcres::NpcAction::*;
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/client");
         if !root.is_dir() {
@@ -244,23 +244,36 @@ mod tests {
         }
         let old = Files::scan_with_pak(&root, None);
         let new = Files::scan_with_pak(&root, None).with_new_res(NewRes::load(Path::new(RES)));
-        let load = |f: &Files, action| {
-            let a = crate::npcres::NpcTables::load(f).action_anim(663, action).expect("action");
+        let load = |f: &Files, template: usize, action| {
+            let a = crate::npcres::NpcTables::load(f)
+                .action_anim(template, action)
+                .expect("action");
             let s = f.spr(&a.path).expect("sprite");
             (a.path, a.dirs, s.frames.len() / a.dirs, a.frame_secs)
         };
-        for (action, frames) in [(Stand, 32), (Walk, 32), (Attack, 24), (Hurt, 12), (Dead, 16)] {
-            let (o, n) = (load(&old, action), load(&new, action));
+        for (template, action, frames) in [
+            (663, Stand, 32),
+            (663, Walk, 32),
+            (663, Attack, 24),
+            (663, Hurt, 12),
+            (663, Dead, 16),
+            (103, Stand, 16),
+            (103, Walk, 51),
+            (103, Attack, 23),
+            (103, Hurt, 14),
+            (103, Dead, 22),
+        ] {
+            let (o, n) = (load(&old, template, action), load(&new, template, action));
             assert!(n.0.ends_with("@2x.spr"), "{}", n.0);
-            assert_eq!((n.1, n.2), (8, frames), "{action:?}");
+            assert_eq!((n.1, n.2), (8, frames), "{template} {action:?}");
             let (before, after) = (o.2 as f32 * o.3, n.2 as f32 * n.3);
-            // standing may take longer; the attack is shorter on purpose
+            // standing may take longer; the attack of Long Ngũ is shorter on purpose
             let good = match action {
                 Stand => true,
-                Attack => (0.5..before).contains(&after),
+                Attack if template == 663 => (0.5..before).contains(&after),
                 _ => (before - after).abs() < 0.03,
             };
-            assert!(good, "{action:?}: {before} s, then {after} s");
+            assert!(good, "{template} {action:?}: {before} s, then {after} s");
         }
     }
 }

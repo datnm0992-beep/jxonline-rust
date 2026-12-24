@@ -1,0 +1,3 @@
+file	Spr/npcres/enemy/enemy076/gai-bang-di-zi-bat@2x.spr	v1/sprite.spr
+cell	settings/npcres/普通npc资源.txt	NpcList	enemy076	Wound	gai-bang-di-zi-bat@2x.spr
+cell	settings/npcres/普通npc资源信息.txt	NpcList	enemy076	Wound	"112,8,62"

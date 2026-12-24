@@ -1,0 +1,33 @@
+id = "gai-bang-di-zi-wlk"
+name = "Đệ tử Cái Bang (đi)"
+kind = "file"    # compared with the original file below
+active = "v1"   # change it with: art use gai-bang-di-zi-wlk v1
+script = "../gai-bang-di-zi.py"   # the model; "art draft" and "art render" start it
+
+[install]
+file = "Spr/npcres/enemy/enemy076/enemy076_wlk.spr"   # the original
+as = "Spr/npcres/enemy/enemy076/gai-bang-di-zi-wlk@2x.spr"   # the new sprite has its own name; @2x means twice the pixels on the same area
+
+# the NPC tables must name the new file and its frames
+[[install.tables]]
+table = "settings/npcres/普通npc资源.txt"
+key_col = "NpcList"
+key = "enemy076"
+cells = { FightWalk = "gai-bang-di-zi-wlk@2x.spr", NormalWalk = "gai-bang-di-zi-wlk@2x.spr", FightRun = "gai-bang-di-zi-wlk@2x.spr", NormalRun = "gai-bang-di-zi-wlk@2x.spr", JunpFly = "gai-bang-di-zi-wlk@2x.spr" }
+
+[[install.tables]]
+table = "settings/npcres/普通npc资源信息.txt"
+key_col = "NpcList"
+key = "enemy076"
+cells = { FightWalk = '"{total},{dirs},{interval}"', NormalWalk = '"{total},{dirs},{interval}"', FightRun = '"{total},{dirs},{interval}"', NormalRun = '"{total},{dirs},{interval}"', JunpFly = '"{total},{dirs},{interval}"' }
+
+[sprite]   # canvas, size, center and ref are in sprite pixels: two for one pixel of the original
+canvas = 384
+size = [384, 228]
+center = [148, 178]
+ref = [148, 178]
+density = 2
+dirs = 8
+header_dirs = 8
+frames = 51
+interval = 31
