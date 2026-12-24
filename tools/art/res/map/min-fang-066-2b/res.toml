@@ -1,0 +1,18 @@
+id = "min-fang-066-2b"
+name = "Nhà tranh có cửa"
+kind = "file"    # the new sprite takes the place of the original file when JX_NEW_RES=1
+active = "v1"   # change it with: art use min-fang-066-2b v1
+
+[install]   # the address of the original file in the game data; the map and table files use this exact name
+file = "游戏资源/美术图素/城市/中原/室外/房屋/psd(fz)/house066-2/b.spr"
+
+[sprite]   # the game needs the same size, center, frame count and frame order as the original
+canvas = 352
+size = [236, 352]
+center = [0, 0]
+ref = [160, 192]
+density = 1
+dirs = 1
+header_dirs = 3
+frames = 3
+interval = 1
