@@ -243,24 +243,29 @@ def cast_of(r):   # the skill that the player casts to see this art: 363 is what
     if r.file: die(f'{r.id} is not a skill')
     rows = {s['SkillId']: s for s in Table(SKILLS).rows()}; i = r.id if r.id in rows else next((k for k, s in rows.items() if s['ChildSkillId'] == r.c['target']['key']), None) or die(f'no skill uses {r.id}')
     starts = lambda s: {s[k] for k in ('StartSkillId', 'FlySkillId', 'CollidSkillId', 'VanishedSkillId')} | ({s['ChildSkillId']} if s['SkillStyle'] in ('1', '2') else set())
-    seen = set()
+    seen = set(); i = r.c.get('cast', i)
     while i not in seen: seen.add(i); i = next((k for k, s in rows.items() if k not in seen and i in starts(s)), i)
     s = rows[i]   # the two schools of the series 2, Nga Mi and Thúy Yên, are women
     return dict(skill=i, name=s['SkillName'].strip(), sex=int(s['Series'] == '2'), reach=max(100, int(s['AttackRadius'] or 0)))
 BUILT = []
-def client():   # the same packages as start.sh, so that the two share one build
+def programs():   # client and server, the same packages as start.sh, so that the two share one build
     if not BUILT:
         q = subprocess.run('cargo build -p goddess -p bishop -p gameserver -p client'.split(), cwd=GAME, capture_output=True, text=True)
         if q.returncode: die('the client does not build: ' + next((l for l in q.stderr.splitlines() if l.startswith('error')), q.stderr[-300:]))
-        BUILT.append(Path(os.environ.get('CARGO_TARGET_DIR') or GAME / 'target') / 'debug/client')
-    return BUILT[0]
-def play_cast(r, turn, distance):   # the client plays the cast with the original and with the active art; see bins/client/src/skill_scene.rs
-    c = cast_of(r); c['distance'] = distance = max(40, min(distance, c['reach'])); out = WORK / f'cast-{r.id}'; exe = client(); run = []
+        d = Path(os.environ.get('CARGO_TARGET_DIR') or GAME / 'target') / 'debug'; BUILT.extend((d / 'client', d / 'gameserver'))
+    return BUILT
+def play_cast(r, turn, distance):   # the server plays the cast, the client draws it with the original and with the active art; see skill_scene.rs of both
+    c = cast_of(r); c['distance'] = distance = max(40, min(distance, c['reach'])); out = WORK / f'cast-{r.id}'; exe, server = programs(); run = []
+    data = Path(os.environ.get('JX_SERVER_DATA') or GAME / 'data/server')
+    if not data.is_dir(): die(f'no server data in {data}; set JX_SERVER_DATA')
+    q = subprocess.run([server, data, 'skill-scene', c['skill'], str(turn), str(distance)], cwd=GAME, capture_output=True, text=True, encoding='utf-8')
+    if q.returncode: die('the server cannot play the cast: ' + q.stderr.strip()[-300:])
+    out.mkdir(parents=True, exist_ok=True); (out / 'messages.txt').write_text(q.stdout, encoding='utf-8')
     for side, on in (('old', ''), ('new', str(ROOT / 'res'))):
         d = out / side; shutil.rmtree(d, ignore_errors=True)
-        run.append(subprocess.Popen([exe, DATA, 'skill-scene', c['skill'], str(c['sex']), str(turn), str(distance), d], cwd=GAME, env=os.environ | {'JX_NEW_RES': on}, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True))
+        run.append(subprocess.Popen([exe, DATA, 'skill-scene', out / 'messages.txt', str(c['sex']), d], cwd=GAME, env=os.environ | {'JX_NEW_RES': on}, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True))
     for err, q in [(q.communicate()[1], q) for q in run]:
-        if q.returncode: die('the client cannot play the cast: ' + err.strip()[-300:])
+        if q.returncode: die('the client cannot draw the cast: ' + err.strip()[-300:])
     return c
 
 def draw_map(what, world, again=True):   # a picture of the map with the old and the new art, without the game

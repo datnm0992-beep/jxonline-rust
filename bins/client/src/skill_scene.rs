@@ -1,7 +1,8 @@
 //! One cast of a skill without a window, for the skill preview of `tools/art/art see`.
 //!
-//! It runs the systems of the game itself, so the preview cannot differ from the game:
-//! `client DATA skill-scene SKILL SEX TURN DISTANCE OUT` writes `OUT/scene.json` and the sprites that it uses.
+//! It runs the systems of the game itself on the messages that `gameserver DATA skill-scene ...` printed
+//! into the file MESSAGES, so the preview cannot differ from the game:
+//! `client DATA skill-scene MESSAGES SEX OUT` writes `OUT/scene.json` and the sprites that it uses.
 //! `JX_NEW_RES` selects the art as in the game.
 
 use std::collections::HashMap;
@@ -11,29 +12,31 @@ use std::time::Duration;
 
 use bevy::prelude::*;
 
-use crate::files::{self, Files};
-use crate::hud_ui::{HudActions, PlayerStats, SkillCatalog, SkillEntry};
+use crate::files::Files;
+use crate::hud_ui::{HudActions, PlayerStats, SkillCatalog, SkillEntry, GAME_FPS};
 use crate::jx_features::{ImpactBurst, MissleCatalog, SkillMissile, StateGraphicCatalog};
 use crate::npcres::{dir8_from_screen, NpcAction, NpcTables, PlayerRes, PLAYER_PARTS};
-use crate::{AnimCache, Player, PlayerHorse, PlayerPart, PlayerShadow};
+use crate::server_missile::{MissileOp, ServerMissile};
+use crate::{AnimCache, NpcMark, Player, PlayerHorse, PlayerPart, PlayerShadow, RemotePlayers};
 
 const FPS: u32 = 60;
 /// The longest effects are cut at 3.2 s by `spawn_skill_visuals`, plus what they start.
-const MAX_FRAMES: usize = 8 * FPS as usize;
+const MAX_FRAMES: usize = 10 * FPS as usize;
 /// Frames after the last effect, before the cast repeats.
 const REST: usize = FPS as usize / 2;
-const SKILL_LEVEL: i32 = 20;
 /// Row of `NpcS.txt`: Gấu nâu, a common monster.
 const MONSTER: usize = 15;
-/// A missile this near to the monster hits it. The server decides this in the game.
-const HIT_DISTANCE: f32 = 40.0;
 
 pub struct Cast {
     skill: u16,
+    level: i32,
+    from: Vec2,
+    to: Vec2,
+    /// The server sends the missiles.
+    srv: bool,
     sex: i32,
-    /// Direction on the screen in 1/16 turns: 0 = down, 4 = left, 8 = up, 12 = right.
-    turn: u8,
-    distance: f32,
+    /// Tick and message, in order.
+    messages: Vec<(f32, String)>,
     out: PathBuf,
 }
 
@@ -43,22 +46,29 @@ impl Cast {
             return None;
         }
         let parsed = (|| {
-            Some(Self {
-                skill: args.get(3)?.parse().ok()?,
-                sex: args.get(4)?.parse().ok()?,
-                turn: args.get(5)?.parse().ok()?,
-                distance: args.get(6)?.parse().ok()?,
-                out: args.get(7)?.into(),
-            })
+            Self::read(&std::fs::read_to_string(args.get(3)?).ok()?, args.get(4)?.parse().ok()?, args.get(5)?.into())
         })();
-        Some(parsed.unwrap_or_else(|| fail("usage: client DATA skill-scene SKILL SEX TURN DISTANCE OUT")))
+        Some(parsed.unwrap_or_else(|| fail("usage: client DATA skill-scene MESSAGES SEX OUT")))
     }
 
-    /// Caster and monster in scene coordinates. The point between them is 0,0.
-    fn places(&self) -> (Vec2, Vec2) {
-        let (s, c) = (f32::from(self.turn) * std::f32::consts::TAU / 16.0).sin_cos();
-        let half = Vec2::new(-s, c * 2.0).normalize() * self.distance * 0.5;
-        (-half, half)
+    fn read(text: &str, sex: i32, out: PathBuf) -> Option<Self> {
+        let mut messages = text.lines().filter_map(|l| {
+            let (tick, message) = l.strip_prefix('@')?.split_once(' ')?;
+            Some((tick.parse::<f32>().ok()?, message.to_string()))
+        });
+        let (_, cast) = messages.next()?;
+        let f: Vec<&str> = cast.strip_prefix("cast ")?.split(' ').collect();
+        let at = |i: usize| Some(Vec2::new(f.get(i)?.parse().ok()?, f.get(i + 1)?.parse().ok()?));
+        Some(Self {
+            skill: f[0].parse().ok()?,
+            level: f.get(1)?.parse().ok()?,
+            from: at(2)?,
+            to: at(4)?,
+            srv: f.last() == Some(&"srv"),
+            sex,
+            messages: messages.collect(),
+            out,
+        })
     }
 }
 
@@ -69,6 +79,15 @@ fn fail(why: &str) -> ! {
 
 #[derive(Component)]
 struct Monster;
+
+/// The messages that are still to come.
+#[derive(Resource)]
+struct Messages {
+    skill: u16,
+    queue: std::collections::VecDeque<(f32, String)>,
+    /// Seconds since the last hit.
+    hurt: Option<f32>,
+}
 
 /// A sprite of one frame of the scene; `x`, `y` is its top left corner on the screen.
 struct Drawn {
@@ -82,7 +101,7 @@ struct Drawn {
 fn scene(files: Files, cast: &Cast) -> App {
     let skills = SkillCatalog::load(&files);
     let Some(meta) = skills.0.get(&cast.skill) else { fail("no such skill") };
-    let (from, to) = cast.places();
+    let (from, to) = (cast.from, cast.to);
     let res = PlayerRes::load(&files);
     let weapon = match meta.eqt_limit {
         limit @ 0..=5 => Some((0, limit, 5)),
@@ -113,8 +132,8 @@ fn scene(files: Files, cast: &Cast) -> App {
             ranged_weapon,
             skills: vec![SkillEntry {
                 id: cast.skill,
-                level: SKILL_LEVEL,
-                max_level: SKILL_LEVEL,
+                level: cast.level,
+                max_level: cast.level,
                 req_level: 0,
                 skill_style: 0,
                 is_aura: false,
@@ -127,15 +146,28 @@ fn scene(files: Files, cast: &Cast) -> App {
         .insert_resource(StateGraphicCatalog::load(&files))
         .insert_resource(NpcTables::load(&files))
         .insert_resource(crate::audio::Audio::silent())
-        .insert_resource(HudActions { pending_missiles: vec![(cast.skill, from, to)], ..default() })
+        .insert_resource(if cast.srv {
+            HudActions { pending_cast_effects: vec![(cast.skill, from, to)], ..default() }
+        } else {
+            HudActions { pending_missiles: vec![(cast.skill, from, to)], ..default() }
+        })
+        .insert_resource(Messages { skill: cast.skill, queue: cast.messages.iter().cloned().collect(), hurt: None })
         .insert_resource(skills)
         .insert_resource(files)
         .init_resource::<crate::dialog_ui::DialogState>()
-        .init_resource::<crate::RemotePlayers>()
+        .init_resource::<RemotePlayers>()
         .init_resource::<AnimCache>()
         .add_systems(
             Update,
-            (advance, crate::animate_player, crate::jx_features::tick_skill_missiles, animate_monster).chain(),
+            (
+                advance,
+                receive,
+                crate::animate_player,
+                crate::jx_features::tick_skill_missiles,
+                crate::server_missile::tick_server_missiles,
+                animate_monster,
+            )
+                .chain(),
         );
     let world = app.world_mut();
     let part = || (Sprite::default(), Transform::default(), Visibility::Hidden);
@@ -148,7 +180,7 @@ fn scene(files: Files, cast: &Cast) -> App {
         }
     });
     world
-        .spawn((Transform::from_xyz(to.x, -to.y * 0.5, crate::world::depth(to.y * 0.5)), Visibility::Visible))
+        .spawn((Transform::from_xyz(to.x, -to.y * 0.5, crate::world::depth(to.y * 0.5)), Visibility::Visible, NpcMark::at(1, MONSTER, to)))
         .with_children(|p| {
             p.spawn((part(), Monster));
         });
@@ -163,56 +195,77 @@ fn advance(time: Res<Time>, mut players: Query<&mut Player>) {
     }
 }
 
-/// The monster stands. The first missile that reaches it hits it, as the `Hit` message of the server does.
+/// Does with the messages of the server what the game does with them.
+fn receive(
+    time: Res<Time>,
+    mut messages: ResMut<Messages>,
+    mut remote: ResMut<RemotePlayers>,
+    mut actions: ResMut<HudActions>,
+    mut monsters: Query<(&mut NpcMark, &mut Transform)>,
+) {
+    let Ok((mut npc, mut tf)) = monsters.single_mut() else { return };
+    messages.hurt = messages.hurt.map(|t| t + time.delta_secs());
+    while messages.queue.front().is_some_and(|(tick, _)| *tick <= time.elapsed_secs() * GAME_FPS) {
+        let Some((_, line)) = messages.queue.pop_front() else { break };
+        let f: Vec<&str> = line.split_whitespace().collect();
+        let at = |i: usize| Some(Vec2::new(f.get(i)?.parse().ok()?, f.get(i + 1)?.parse().ok()?));
+        if let Some(op) = MissileOp::parse(&f) {
+            remote.missile_ops.push(op);
+        } else if f[0] == "hit" {
+            messages.hurt = Some(0.0);
+            if f.last() != Some(&"srv") {
+                actions.pending_hit_impacts.push((messages.skill, npc.render_pos));
+            }
+        } else if let ("mhit", Some(pos), Some(skill)) = (f[0], at(2), f.get(1).and_then(|s| s.parse().ok())) {
+            actions.pending_hit_impacts.push((skill, pos));
+        } else if let ("npc", Some(pos)) = (f[0], at(1)) {
+            npc.render_pos = pos;
+            tf.translation = Vec3::new(pos.x, -pos.y * 0.5, crate::world::depth(pos.y * 0.5));
+        }
+    }
+}
+
+/// The monster stands, or shows that it is hurt.
 #[allow(clippy::too_many_arguments)]
 fn animate_monster(
     time: Res<Time>,
     files: Res<Files>,
     tables: Res<NpcTables>,
-    stats: Res<PlayerStats>,
+    messages: Res<Messages>,
     mut cache: ResMut<AnimCache>,
     mut images: ResMut<Assets<Image>>,
-    mut actions: ResMut<HudActions>,
     players: Query<&Player>,
-    missiles: Query<(&SkillMissile, &Transform), Without<Monster>>,
+    npcs: Query<&NpcMark>,
     mut monsters: Query<(&mut Sprite, &mut Transform, &mut Visibility), With<Monster>>,
-    mut hurt_t: Local<Option<f32>>,
 ) {
-    let (Ok(player), Ok((mut sp, mut tf, mut vis))) = (players.single(), monsters.single_mut()) else { return };
-    let at = -player.pos;
-    if hurt_t.is_none() && missiles.iter().any(|(m, _)| m.delay <= 0.0 && m.reaches(at, HIT_DISTANCE)) {
-        *hurt_t = Some(0.0);
-        actions.pending_hit_impacts.push((stats.skills[0].id, at));
-    }
-    let hurt = tables.action_anim(MONSTER, NpcAction::Hurt).zip(*hurt_t).and_then(|(anim, t)| {
-        let frame = (t / anim.frame_secs) as usize;
-        let spr = files.spr(&anim.path)?;
-        (frame < (spr.frames.len() / anim.dirs).max(1)).then_some((anim, frame))
-    });
-    if let Some(t) = hurt_t.as_mut() {
-        *t += time.delta_secs();
-    }
-    let Some((anim, frame)) =
-        hurt.or_else(|| tables.stand_anim(MONSTER).map(|a| { let f = (time.elapsed_secs() / a.frame_secs) as usize; (a, f) }))
+    let (Ok(player), Ok(npc), Ok((mut sp, mut tf, mut vis))) = (players.single(), npcs.single(), monsters.single_mut())
     else {
         return;
     };
-    let Some(spr) = files.spr(&anim.path) else { return };
-    let per = (spr.frames.len() / anim.dirs).max(1);
-    let back = player.pos - at;
+    let frame_of = |action: NpcAction, t: f32| {
+        let anim = tables.action_anim(MONSTER, action)?;
+        let spr = files.spr(&anim.path)?;
+        let per = (spr.frames.len() / anim.dirs).max(1);
+        let frame = (t / anim.frame_secs) as usize;
+        Some((anim, spr, frame, per))
+    };
+    let hurt = messages.hurt.and_then(|t| frame_of(NpcAction::Hurt, t)).filter(|(_, _, frame, per)| frame < per);
+    let Some((anim, spr, frame, per)) = hurt.or_else(|| frame_of(NpcAction::Stand, time.elapsed_secs())) else { return };
+    let back = player.pos - npc.render_pos;
     let dir = crate::jx_features::dir_from_screen(back.x, back.y * 0.5, anim.dirs);
     crate::apply_spr_frame(&spr, &anim.path, dir * per + frame % per, 0.0, &mut cache, &mut images, &mut sp, &mut tf, &mut vis);
 }
 
 /// All frames of the cast, until nothing of it is left.
-fn play(app: &mut App) -> Vec<Vec<Drawn>> {
+fn play(app: &mut App, centre: Vec2) -> Vec<Vec<Drawn>> {
     let mut frames = Vec::new();
     let mut rest = 0;
     app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(Duration::from_secs(1) / FPS));
     while frames.len() < MAX_FRAMES && rest < REST {
         app.update();
         let world = app.world_mut();
-        let busy = world.query_filtered::<(), Or<(With<SkillMissile>, With<ImpactBurst>)>>().iter(world).count() > 0
+        let busy = world.query_filtered::<(), Or<(With<SkillMissile>, With<ServerMissile>, With<ImpactBurst>)>>().iter(world).count() > 0
+            || !world.resource::<Messages>().queue.is_empty()
             || world.query::<&Player>().iter(world).any(|p| p.attack_anim_t > 0.0);
         rest = if busy { 0 } else { rest + 1 };
         let mut drawn: Vec<Drawn> = Vec::new();
@@ -222,7 +275,7 @@ fn play(app: &mut App) -> Vec<Vec<Drawn>> {
             }
             let base = parent.and_then(|p| world.get::<Transform>(p.parent())).map_or(Vec3::ZERO, |t| t.translation);
             let at = base + tf.translation;
-            drawn.push(Drawn { image: sp.image.id(), x: at.x, y: -at.y, z: at.z, alpha: sp.color.alpha() });
+            drawn.push(Drawn { image: sp.image.id(), x: at.x - centre.x, y: -at.y - centre.y * 0.5, z: at.z, alpha: sp.color.alpha() });
         }
         drawn.sort_by(|a, b| a.z.total_cmp(&b.z));
         frames.push(drawn);
@@ -232,7 +285,7 @@ fn play(app: &mut App) -> Vec<Vec<Drawn>> {
 
 pub fn write(files: Files, cast: &Cast) {
     let mut app = scene(files.clone(), cast);
-    let frames = play(&mut app);
+    let frames = play(&mut app, (cast.from + cast.to) * 0.5);
     let names: HashMap<AssetId<Image>, (String, usize)> =
         app.world().resource::<AnimCache>().images.iter().map(|(k, h)| (h.id(), k.clone())).collect();
     let (mut sprites, mut json): (Vec<&str>, String) = (Vec::new(), String::new());
@@ -266,37 +319,41 @@ pub fn write(files: Files, cast: &Cast) {
 mod tests {
     use super::*;
 
-    fn cast(skill: u16) -> (App, Vec<Vec<Drawn>>) {
-        let cast = Cast { skill, sex: 0, turn: 12, distance: 240.0, out: PathBuf::new() };
-        let mut app = scene(Files::scan(&PathBuf::from("../../data/client")), &cast);
-        let frames = play(&mut app);
-        (app, frames)
-    }
-
-    #[test]
-    fn places_are_symmetric_and_follow_the_screen_direction() {
-        let at = |turn| Cast { skill: 1, sex: 0, turn, distance: 200.0, out: PathBuf::new() }.places();
-        let (from, to) = at(12);
-        assert!((to - Vec2::new(100.0, 0.0)).length() < 0.01 && (from + to).length() < 0.01);
-        let (from, to) = at(0);
-        assert!(to.y > 99.0 && from.y < -99.0, "0 is down on the screen");
-    }
-
-    /// 362 falls on the monster and then starts 363, so the preview of 362 shows both.
-    #[test]
-    fn the_scene_plays_a_skill_with_what_it_starts() {
-        if !PathBuf::from("../../data/client/settings").is_dir() {
-            return;
+    fn images_of(text: &str, skills: &[u16]) -> Option<Vec<usize>> {
+        let data = PathBuf::from("../../data/client");
+        if !data.join("settings").is_dir() {
+            return None;
         }
-        let (app, frames) = cast(362);
-        let missles = app.world().resource::<MissleCatalog>();
-        let skills = app.world().resource::<SkillCatalog>();
-        let used = &app.world().resource::<AnimCache>().images;
-        for skill in [362, 363] {
-            let path = files::key(&missles.for_skill(skills, skill).unwrap().fly_spr);
-            assert!(used.keys().any(|(p, _)| *p == path), "{skill} is not in the scene");
-        }
+        let cast = Cast::read(text, 0, PathBuf::new()).unwrap();
+        let mut app = scene(Files::scan(&data), &cast);
+        let frames = play(&mut app, (cast.from + cast.to) * 0.5);
         assert!(frames.len() < MAX_FRAMES, "the cast must end");
         assert!(frames[0].len() > 3, "caster and monster stand from the first frame");
+        let (missles, catalog) = (app.world().resource::<MissleCatalog>(), app.world().resource::<SkillCatalog>());
+        let used = &app.world().resource::<AnimCache>().images;
+        Some(skills.iter().map(|&skill| {
+            let path = crate::files::key(&missles.for_skill(catalog, skill).unwrap().fly_spr);
+            used.keys().filter(|(p, _)| *p == path).count()
+        }).collect())
+    }
+
+    /// 362 falls on the monster and then starts 363. The client flies both itself.
+    #[test]
+    fn a_skill_of_the_client_plays_with_what_it_starts() {
+        let text = "[WARN] x\n@0 cast 362 20 904 1024 1144 1024\n@14 hit 1 100 900 1000\n@14 mhit 362 1144 1024\n@55 end\n";
+        let Some(n) = images_of(text, &[362, 363]) else { return };
+        assert!(n.iter().all(|&n| n > 5), "{n:?}");
+    }
+
+    /// The missiles of 339 and 340 are only those that the server sends.
+    #[test]
+    fn a_skill_of_the_server_plays_its_messages() {
+        let cast = "@0 cast 339 20 904 1024 1144 1024 srv\n";
+        let shadow = "@0 mnew 1 9 339 20 904 1024 32.00 0.00 1 5 16 0\n@20 mend 1 1416 1024 expire\n";
+        let moon = "@11 mnew 2 9 340 20 1128 1024 0.00 0.00 0 5 16 0\n@31 mend 2 1128 1024 expire\n";
+        let Some(n) = images_of(&format!("{cast}{shadow}"), &[339, 340]) else { return };
+        assert!(n[0] > 5 && n[1] == 0, "{n:?}");
+        let n = images_of(&format!("{cast}{shadow}{moon}"), &[339, 340]).unwrap();
+        assert!(n[0] > 5 && n[1] > 5, "{n:?}");
     }
 }

@@ -704,6 +704,7 @@ struct SaveJob {
 
 mod combat_tick;
 mod commands;
+pub(crate) mod skill_scene;
 mod world_data;
 use combat_tick::*;
 pub(crate) use combat_tick::hit_deadly_pct;

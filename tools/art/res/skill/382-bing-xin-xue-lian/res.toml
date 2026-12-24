@@ -1,6 +1,7 @@
 id = "382"
 name = "Băng Tâm Tuyết Liên"
 active = "v1"   # change it with: art use 382 v1
+cast = "336"   # the skill that the player casts to see it; cuiyan.lua starts 382 from level 11 on
 
 [target]
 table = "settings/Missles.txt"

@@ -93,9 +93,9 @@ let cast = null, casting = 0;            // the scenes of the view "in the game"
 const STAGE = '51890,50870';             // the brick yard of Ba Lăng Huyện
 const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('No picture of the ground.')); i.src = src; });
 async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error(await r.text()); return r; }
-async function playCast(item) {          // the client itself plays the cast, so this is what the game shows
+async function playCast(item) {          // the game's own server and client play the cast
   const me = ++casting, id = encodeURIComponent(item.id), late = () => me !== casting || mode() !== 'game';
-  $('note').textContent = 'The client plays the cast. The first time it can take some minutes to build the client and to draw the ground.';
+  $('note').textContent = 'The game plays the cast. The first time it can take some minutes to build the game and to draw the ground.';
   try {
     const [c] = await Promise.all([get(`/cast/${id}/${$('dir').value}/${$('dist').value}`).then(r => r.json()), get(`/map/53/${STAGE}`)]);
     if (late()) return;

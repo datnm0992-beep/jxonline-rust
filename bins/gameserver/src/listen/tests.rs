@@ -1,3 +1,4 @@
+use super::skill_scene::world_with_role_from_root;
 use super::*;
 use std::path::Path;
 
@@ -729,55 +730,6 @@ fn world_with_role(acct: &str) -> Option<World> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");
     let root = DataRoot::open(path).ok()?;
     Some(world_with_role_from_root(acct, root))
-}
-
-fn world_with_role_from_root(acct: &str, root: DataRoot) -> World {
-    let player_tables = PlayerTables::load(&root);
-    let item_catalog = ItemCatalog::load(&root);
-    let data = jx_role::starter_role_data(acct, "Tester", 1, 0, 53);
-    let role = Role::from_role_data(&data, &player_tables, &item_catalog, &HashMap::new(), (53, 1, 1));
-    let account = Account { password: String::new(), role: Some(role), active_session: Some(1) };
-    World {
-        accounts: Mutex::new(HashMap::from([(acct.to_string(), account)])),
-        admin_card_accounts: Default::default(),
-        spawn_world: 53,
-        spawn_x: 1,
-        spawn_y: 1,
-        frames: AtomicU64::new(0),
-        projectiles: Mutex::new(Vec::new()),
-    missiles: Mutex::new(Vec::new()),
-        laid_traps: Default::default(),
-        next_session: AtomicU64::new(2),
-        push_txs: Mutex::new(HashMap::new()),
-        goddess: None,
-        ladder: Default::default(),
-        save_tx: None,
-        tickets: Default::default(),
-        online_count: Default::default(),
-        bishop_tx: None,
-        gold_templates: NpcGoldTemplateTable::load(&root),
-        quest_guide: QuestGuideIndex::build(&root, &[], &[], &HashMap::new()),
-        root: Mutex::new(root),
-        player_tables,
-        loaded_worlds: HashMap::new(),
-        indoor_worlds: HashSet::new(),
-        revive_positions: HashMap::new(),
-        default_revive: HashMap::new(),
-        npcs: Mutex::new(Vec::new()),
-        map_objs: Vec::new(),
-        item_catalog,
-        repair_params: Default::default(),
-        ground_items: Mutex::new(Vec::new()),
-        next_uid: AtomicU32::new(1),
-        obstacles: HashMap::new(),
-        trades: Default::default(),
-        teams: Default::default(),
-        missions: Default::default(),
-        traps: HashMap::new(),
-        trap_scripts: HashMap::new(),
-        safe_zones: HashMap::new(),
-        toggle_gate_tids: HashSet::new(),
-    }
 }
 
 fn add_role(world: &World, acct: &str, faction: &str) {

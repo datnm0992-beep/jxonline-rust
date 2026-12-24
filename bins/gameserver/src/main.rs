@@ -58,6 +58,9 @@ fn main() -> ExitCode {
         merged.push_str(&cli_admins.join(","));
         env::set_var("JX_ADMIN_CARD_ACCOUNTS", merged);
     }
+    if positional.get(1).is_some_and(|a| a == "skill-scene") {
+        return listen::skill_scene::print(&positional);
+    }
     let mut args = positional.into_iter();
     let data = args.next().unwrap_or_else(|| "data/server".to_string());
     let port = args

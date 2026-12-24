@@ -264,6 +264,28 @@ pub(crate) struct NpcMark {
     name: String,
 }
 
+impl NpcMark {
+    /// A living monster that stands at `pos`, for `skill_scene`.
+    fn at(id: u32, template: usize, pos: Vec2) -> Self {
+        Self {
+            id,
+            template,
+            kind: 0,
+            level: 1,
+            elite: 0,
+            hp: 1,
+            hp_max: 1,
+            action: NpcAction::Stand,
+            x: pos.x as i32,
+            y: pos.y as i32,
+            render_pos: pos,
+            move_speed: 0.0,
+            curse_state_ids: Vec::new(),
+            name: String::new(),
+        }
+    }
+}
+
 #[derive(Component)]
 struct GroundDropRoot;
 
