@@ -961,3 +961,9 @@ Decompile trực tiếp từ `re/dump/jx_linux_y` (6.0 Bạch Kim) bằng Ghidra
 - Bản gốc không có dòng "Thời gian giãn cách", "Số chiêu thức" và "Thời gian duy trì".
 - Bỏ phần chỉ có ở kỹ năng cấp 120: `skill_desc` và `skill_appendskill`.
 - Server gửi cấp cộng thêm từ trang bị bằng dòng `skill_bonus`, theo cùng cách tính với `effective_skill_level`.
+
+## Độ chính xác theo kỹ năng (#282)
+
+Server giữ công thức tính tỉ lệ trúng hiện có. Mỗi lần tung chiêu lưu độ chính xác nền và tổng phần trăm từ trang bị hoặc trạng thái. Khi ghép thêm attackrating_p của kỹ năng, cộng phần trăm trước khi nhân, chia nguyên theo hướng làm tròn xuống và giới hạn độ chính xác trong 0..=i32::MAX.
+
+Bẫy, đạn vòng và đạn tới chậm lấy chỉ số tại lúc tung chiêu. Sự kiện sinh đạn con dùng cùng chỉ số nền của lần tung chiêu đó, sau đó cộng phần trăm của kỹ năng con. Đích vẫn dùng phòng thủ và trạng thái tại thời điểm trúng. Khi IsUseAR tắt, đòn bỏ qua phép kiểm tra độ chính xác.

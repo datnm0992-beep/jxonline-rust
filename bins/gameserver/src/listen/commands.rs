@@ -1841,6 +1841,7 @@ pub(super) fn attack_player_target(world: &World, attacker_name: &str, target_ha
     let is_basic = CharacterStats::is_basic_attack(skill_id);
     let blow = crate::pk::Blow {
         eval: &eval,
+        attack_rating: attacker.stats.attack_rating_with(eval.ar_pct),
         is_melee: if is_basic { skill_id != 2 } else { sdef.map(|d| d.is_melee).unwrap_or(true) },
         // `KNpc::ReceiveDamage`: only `IsUseAR` of the skill decides if the hit is rolled.
         uses_ar: is_basic || sdef.is_some_and(|d| d.is_use_ar),
@@ -2050,7 +2051,7 @@ fn lay_trap(world: &World, name: &str, skill_id: u16) -> String {
     role.last_combat_tick = now;
     role.stat_dirty = true;
     let prev_temps = [28, 29, 30].map(|k| role.stats.task_temps.get(&k).copied().unwrap_or(0));
-    let player_ar = role.stats.attack_rating();
+    let attack_rating = role.stats.attack_rating_snapshot();
     let mut out = String::new();
     flush_pending(role, &world.player_tables, &mut out);
     out.push_str(&format!("ok cast {skill_id}\n"));
@@ -2076,7 +2077,7 @@ fn lay_trap(world: &World, name: &str, skill_id: u16) -> String {
         None,
         lv,
         &resolved,
-        player_ar,
+        attack_rating,
         seed,
         sdef.is_use_ar,
         eval_dmg.phys_dmg,
@@ -3051,7 +3052,7 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                     .stats
                     .attack_interval_ms(&world.player_tables, skill_id)
                     .clamp(180, 1200) as u32;
-                let player_ar = role.stats.attack_rating();
+                let attack_rating = role.stats.attack_rating_snapshot();
                 let seed = now ^ ((skill_id as u64) << 12) ^ (cx as u64);
                 let base_dmg = damage_roll(role.stats.damage_min(), role.stats.damage_max(), seed ^ 0xA55A);
                 let eval_dmg = {
@@ -3093,7 +3094,7 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                     cy,
                     lv,
                     d,
-                    player_ar,
+                    attack_rating,
                     seed,
                     uses_ar,
                     phys_base,
@@ -3413,7 +3414,8 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                     role.stats.snapshot_equip_elem_damage(&mut ev);
                     ev
                 };
-                let player_ar = role.stats.attack_rating_with(eval_dmg.ar_pct);
+                let attack_rating = role.stats.attack_rating_snapshot();
+                let player_ar = attack_rating.with_skill(eval_dmg.ar_pct);
                 let phys_base = eval_dmg.phys_dmg;
                 let elem_base = eval_dmg.elem_dmg;
                 let elem = eval_dmg.elem;
@@ -3557,7 +3559,7 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                         Some(npc_id),
                         skill_lv,
                         &resolved,
-                        player_ar,
+                        attack_rating,
                         seed,
                         uses_ar,
                         phys_base,
@@ -3621,14 +3623,13 @@ pub(super) fn command(line: &str, account: &mut Option<String>, session_id: u64,
                 let primary_step = {
                     let npc = &mut npcs[primary_idx];
                     let was_unaggroed = npc.aggro.is_none();
-                    if !uses_ar
-                        || check_hit_target(
-                            player_ar,
-                            (npc.def + npc.status.curse_def_add(now)).max(0),
-                            eval_dmg.ignore_def,
-                            seed,
-                        )
-                    {
+                    if crate::combat::attack_connects(
+                        uses_ar,
+                        player_ar,
+                        (npc.def + npc.status.curse_def_add(now)).max(0),
+                        eval_dmg.ignore_def,
+                        seed,
+                    ) {
                         let dmg = compute_npc_hit_damage(
                             npc,
                             now,
