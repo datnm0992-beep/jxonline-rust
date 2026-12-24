@@ -17,7 +17,7 @@ use crate::hud_ui::{HudActions, PlayerStats, SkillCatalog, SkillEntry, GAME_FPS}
 use crate::jx_features::{ImpactBurst, MissleCatalog, SkillMissile, StateGraphicCatalog};
 use crate::npcres::{dir8_from_screen, NpcAction, NpcTables, PlayerRes, PLAYER_PARTS};
 use crate::server_missile::{MissileOp, ServerMissile};
-use crate::{AnimCache, NpcMark, Player, PlayerHorse, PlayerPart, PlayerShadow, RemotePlayers};
+use crate::{AnimCache, NpcMark, Player, PlayerPart, PlayerShadow, RemotePlayers};
 
 const FPS: u32 = 60;
 /// The longest effects are cut at 3.2 s by `spawn_skill_visuals`, plus what they start.
@@ -174,7 +174,6 @@ fn scene(files: Files, cast: &Cast) -> App {
     let depth = crate::world::depth(from.y * 0.5) + 0.0001;
     world.spawn((player, Transform::from_xyz(from.x, -from.y * 0.5, depth), Visibility::Visible)).with_children(|p| {
         p.spawn((part(), PlayerShadow));
-        p.spawn((part(), PlayerHorse));
         for id in PLAYER_PARTS {
             p.spawn((part(), PlayerPart(id)));
         }

@@ -231,6 +231,10 @@ pub(crate) fn extract_timed_bonus_from_attrs(
         fire_enhance_p: get("fireenhance_p", &mut max_f),
         melee_ret_pct: get("meleedamagereturn_p", &mut max_f),
         range_ret_pct: get("rangedamagereturn_p", &mut max_f),
+        mana_shield_pct: get("manashield_p", &mut max_f),
+        mana_max_pct: get("manamax_p", &mut max_f),
+        // An aura gives mana on its own beat (`heal_mana`).
+        mana_regen: 0,
     };
     (bonus, max_f)
 }
@@ -665,6 +669,7 @@ pub(crate) mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn aura_pauses_in_safe_zone_resumes_outside_and_clears_on_death() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");
         let Ok(root) = jx_data::DataRoot::open(path) else { return };

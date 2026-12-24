@@ -8,6 +8,7 @@ mod boot;
 mod combat;
 #[cfg(test)]
 mod cuiyan_quest_tests;
+mod enchase;
 mod item;
 mod listen;
 mod lua_vm;
@@ -17,11 +18,15 @@ mod pak_overlay;
 mod pk;
 mod player;
 mod quest_guide;
+#[cfg(test)]
+mod quest_walk;
 mod replenish;
 mod team;
 mod trade;
 mod region;
 mod world;
+#[cfg(test)]
+mod wudang_quest_tests;
 
 use std::env;
 use std::io::Write;
@@ -130,6 +135,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn boots_the_gameserver_tree() {
         let Some(root) = server_data() else {
             return;
