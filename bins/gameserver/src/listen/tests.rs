@@ -793,6 +793,68 @@ fn world_with_role_from_root(acct: &str, root: DataRoot) -> World {
     }
 }
 
+#[test]
+fn issue274_physical_sources_reach_both_npc_and_pk_damage() {
+    use crate::player::{PlayerSkill, SkillDef};
+    if std::env::var_os("JX_LUA_LIB").is_none() {
+        return;
+    }
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/issue274");
+    let world = world_with_role_from_root("atk", DataRoot::open(fixture).unwrap());
+    add_role(&world, "def", "");
+    let tables = &world.player_tables;
+    let mut accounts = world.accounts.lock().unwrap();
+    let mut attacker = accounts.remove("atk").unwrap().role.unwrap();
+    let mut defender = accounts.remove("def").unwrap().role.unwrap();
+    let mut weapon = ItemCatalog::make_sect_gold_weapons("天忍教", &mut || 1).remove(0);
+    weapon.detail = 0;
+    weapon.magic.clear();
+    let verify = |attacker: &mut Role, defender: &mut Role, id, expected, base| {
+        let root = world.root.lock().unwrap();
+        let eval = SkillDef::evaluate_skill_damage_with_passives_and_weapon(
+            &root, Some(tables), &attacker.stats.skills, tables.skill_def(id), id,
+            base, 1, 0, Some(attacker.stats.equipped_weapon_code()), 7,
+        );
+        assert_eq!(eval.phys_dmg, expected, "skill {id}");
+        let mut npc = crate::aura::tests::make_test_npc(1, 53, 1, 1, 10_000);
+        assert_eq!(
+            compute_npc_hit_damage(&mut npc, 1, "atk", 1, &attacker.stats, &eval, eval.phys_dmg, eval.elem_dmg, eval.elem, 7),
+            expected,
+        );
+        defender.stats.life = defender.stats.life_max;
+        let resist = defender.stats.resistances(tables).0;
+        let after_res = crate::combat::mitigate_channel(expected, resist, 0, 0, crate::combat::MIN_RESIST_FLOOR, crate::combat::MAX_RESIST_CAP);
+        let blow = crate::pk::Blow { eval: &eval, is_melee: true, uses_ar: false, now: 1, seed: 7 };
+        assert_eq!(
+            crate::pk::strike(tables, attacker, "atk", defender, "def", &blow),
+            Some(tables.pk.scale(after_res)),
+        );
+    };
+    attacker.stats.skills.clear();
+    for (id, expected) in [(950, 130), (951, 150), (952, 130)] {
+        verify(&mut attacker, &mut defender, id, expected, 100);
+    }
+    attacker.stats.skills = [953, 954, 955, 957].map(|id| PlayerSkill { id, level: 1, exp: 0 }).into();
+    for (kind, expected, direct) in [(Some(3), 269, 209), (Some(0), 247, 165), (None, 258, 176)] {
+        attacker.stats.equipped[2] = kind.map(|kind| {
+            let mut item = weapon.clone();
+            item.particular = kind;
+            item
+        });
+        verify(&mut attacker, &mut defender, 951, expected, 100);
+        verify(&mut attacker, &mut defender, 956, direct, 100);
+    }
+    weapon.particular = 3;
+    weapon.magic = vec![
+        crate::item::MagicLine { attr_id: 121, val: 11, param3: 0 },
+        crate::item::MagicLine { attr_id: 126, val: 20, param3: 3 },
+        crate::item::MagicLine { attr_id: 126, val: 50, param3: 0 },
+    ];
+    attacker.stats.equipped[2] = Some(weapon);
+    let gear = attacker.stats.compute_equip_bonuses();
+    assert_eq!((gear.flat_dmg, gear.dmg_pct), (11, 20));
+}
+
 fn add_role(world: &World, acct: &str, faction: &str) {
     let data = jx_role::starter_role_data(acct, acct, 1, 0, 53);
     let mut role =

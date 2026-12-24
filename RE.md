@@ -640,6 +640,13 @@ Trích trực tiếp từ bảng `TLua_Funcs` (cặp `{const char *name, lua_CFu
 | `KNpc::CalcDamage` (`m_CurrentManaShield`) | `0x0809e790` | `nManaDmg = pct * dmg / 100`; tính **sau kháng**; nếu `mana >= nManaDmg` thì trừ cả `mana` lẫn `dmg`, nếu thiếu thì `mana = 0` và **không** giảm `dmg` |
 | `PhysicsArmorV`..`LightingArmorV` (`129..=133`) | Minh Phụng `KNpc.cpp:2156-2225` | `jx_linux_y` không còn `ProcessFunc[0x81..=0x85]`; giữ trong Rust để tương thích dữ liệu SHXT cũ |
 
+**Quy tắc triển khai Rust cho #274.** Trong mỗi nguồn kỹ năng hoặc bị động, dòng cộng thẳng khác 0 `physicsdamage_v` ưu tiên hơn `physicsenhance_p`. Hai nguồn riêng vẫn cộng đóng góp của từng nguồn. Đây là quyết định của phần triển khai Rust, chưa kiểm chứng thứ tự ưu tiên trên binary gốc.
+
+| Nguồn | Cộng thẳng | Phần trăm |
+|---|---|---|
+| Kỹ năng và từng bị động | `physicsdamage_v` cộng sau khi tính phần trăm của sát thương nền. `addphysicsdamage_v` cộng vào nền ngoại công. | `physicsenhance_p` nhân nền ngoại công. `addphysicsdamage_p` lọc theo mã vũ khí thật và cộng sau cộng hưởng. |
+| Trang bị | Mã 121 cộng vào thành phần sát thương trang bị. | Mã 126 lọc bằng cùng hàm mã vũ khí và nhân thành phần sát thương trang bị trước khi tính kỹ năng. |
+
 > Đã nối đầy đủ theo đúng `jx_linux_y` 6.0 Bạch Kim ở issue #96 (PR #98): `apply_mana_shield`, `apply_elemental_armor`, `apply_fatally_strike`, `roll_knockback`, `roll_stun_frames`, `CombatStatus::apply_poison_damage_reduce`, `cold_enhance` cộng vào `slow_frames` (`0x08092810`), và parse `129..=133` trong `compute_equip_bonuses`.
 
 ---

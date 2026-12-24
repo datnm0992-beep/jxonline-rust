@@ -276,18 +276,64 @@ pub fn cold_time_from_add_cold_damage_v(v: i32) -> u64 {
     }
 }
 
-/// `KMissle::GetNpcSearcher` (`0x0808bb00`) + `KRegionSearcher::GetNextNpcRound` (`0x0810a4c0`):
 /// Matches `KNpcAttribModify::AddPhysicsDamageP` (`0x080b18a0`):
 /// checks `abs(param3)` against the equipped weapon code (`-1` unarmed, `detail * 100 + particular`).
 pub fn weapon_matches_add_physics_damage_p(param3: i32, equipped_weapon_code: i32) -> bool {
-    let v = param3.unsigned_abs() as i32;
+    let v = param3.unsigned_abs();
     match v {
-        0..=5 | 10 => equipped_weapon_code == v,
+        0..=5 | 10 => equipped_weapon_code == v as i32,
         6 => true,
-        7 => equipped_weapon_code >= 100,
+        7 => (100..200).contains(&equipped_weapon_code),
         8 => (0..=99).contains(&equipped_weapon_code),
         9 => equipped_weapon_code == -1 || equipped_weapon_code == 10,
-        _ => true,
+        _ => false,
+    }
+}
+
+#[derive(Default)]
+struct PhysicalSkillDamage {
+    flat: Option<(i32, i32, i32)>,
+    percent: i32,
+    weapon_percent: i32,
+}
+
+#[cfg(test)]
+#[test]
+fn issue274_weapon_match_and_direct_slot_are_independent() {
+    let attrs = HashMap::from([
+        ("physicsdamage_v".into(), (30, 0, 35)),
+        ("physicsenhance_p".into(), (50, 0, 0)),
+        ("addphysicsdamage_p".into(), (20, 0, 3)),
+    ]);
+    for (weapon, bonus) in [(3, 20), (0, 0), (-1, 0)] {
+        let mut damage = PhysicalSkillDamage::default();
+        damage.add_source(&attrs, Some(weapon));
+        assert_eq!((damage.flat, damage.percent, damage.weapon_percent), (Some((30, 0, 35)), 0, bonus));
+    }
+    assert!(weapon_matches_add_physics_damage_p(9, -1));
+    assert!(!weapon_matches_add_physics_damage_p(9, 3));
+    assert!(!weapon_matches_add_physics_damage_p(i32::MIN, 3));
+}
+
+impl PhysicalSkillDamage {
+    fn add_source(&mut self, attrs: &HashMap<String, (i32, i32, i32)>, weapon: Option<i32>) {
+        // A source can fill the direct physical slot once. An explicit flat
+        // range wins over its percentage; the weapon bonus is a separate slot.
+        if let Some(&flat) = attrs.get("physicsdamage_v").filter(|&&(min, _, max)| min != 0 || max != 0) {
+            if let Some(total) = &mut self.flat {
+                total.2 = total.0.max(total.2) + flat.0.max(flat.2);
+                total.0 += flat.0;
+            } else {
+                self.flat = Some(flat);
+            }
+        } else if let Some(&(pct, _, _)) = attrs.get("physicsenhance_p") {
+            self.percent += pct;
+        }
+        if let Some(&(pct, _, kind)) = attrs.get("addphysicsdamage_p") {
+            if weapon.is_none_or(|code| weapon_matches_add_physics_damage_p(kind, code)) {
+                self.weapon_percent += pct;
+            }
+        }
     }
 }
 
@@ -776,6 +822,8 @@ impl SkillDef {
         }
 
         let mut attrs = eval_skill_script_attribs(root, &d.lvl_set_script, &d.lvl_settings, lv);
+        let mut physical = PhysicalSkillDamage::default();
+        physical.add_source(&attrs, weapon_code);
         let ar_pct = attrs.get("attackrating_p").map(|(v1, _, _)| *v1).unwrap_or(0);
         let has_skill_cold = attrs.get("colddamage_v").is_some_and(|(v1, _, _)| *v1 > 0);
         let mut passive_add_cold_time = 0u64;
@@ -794,13 +842,12 @@ impl SkillDef {
                 };
                 if pdef.skill_style == 3 {
                     let pattrs = eval_skill_script_attribs(root, &pdef.lvl_set_script, &pdef.lvl_settings, sk.level);
+                    physical.add_source(&pattrs, weapon_code);
                     if let Some(&(cv, _, _)) = pattrs.get("addcolddamage_v") {
                         passive_add_cold_time = passive_add_cold_time.max(cold_time_from_add_cold_damage_v(cv));
                     }
                     for (k, (pv1, pv2, pv3)) in pattrs {
-                        if k == "addphysicsdamage_p"
-                            && weapon_code.is_some_and(|wc| !weapon_matches_add_physics_damage_p(pv3, wc))
-                        {
+                        if matches!(k.as_str(), "addphysicsdamage_p" | "physicsdamage_v" | "physicsenhance_p") {
                             continue;
                         }
                         let entry = attrs.entry(k).or_insert((0, 0, 0));
@@ -827,7 +874,7 @@ impl SkillDef {
             }
         }
 
-        let is_outer = d.has_physics_enhance_attr(&attrs);
+        let is_outer = d.has_physics_enhance_attr(&attrs) || physical.percent != 0;
         let elem = Self::detect_element_from_attrs(&attrs, skill_id);
 
         let mut phys_dmg = 0i32;
@@ -837,31 +884,26 @@ impl SkillDef {
         let mut light_gap = 0i32;
 
         if is_outer {
-            let enh_pct = attrs
-                .get("physicsenhance_p")
-                .map(|(v1, _, _)| *v1)
-                .unwrap_or(0);
+            let enh_pct = physical.percent;
             let add_phys_v = attrs
                 .get("addphysicsdamage_v")
                 .map(|&t| Self::roll_triple(t, seed ^ 0x1102))
                 .unwrap_or(0);
             let phys_base_in = base_dmg.max(1) + add_phys_v;
             let mut outer_phys = (phys_base_in * (100 + enh_pct).max(0)) / 100;
-            if let Some(&t) = attrs.get("physicsdamage_v") {
+            if let Some(t) = physical.flat {
                 outer_phys += Self::roll_triple(t, seed ^ 0x1101);
             }
             // Mirrors `KNpc::CalcPhysicsAttribDamage` (`0x080925f0`): `GetWeaponEnhance()`
             // (`addphysicsdamage_p`, e.g. Bổng pháp) is added AFTER `synergy_pct`.
-            if let Some(&(pct, _, _)) = attrs.get("addphysicsdamage_p") {
-                weapon_enh_phys = (phys_base_in * pct) / 100;
-            }
+            weapon_enh_phys = (phys_base_in * physical.weapon_percent) / 100;
             phys_dmg = outer_phys.max(1);
         } else {
-            if let Some(&t) = attrs.get("physicsdamage_v") {
+            if let Some(t) = physical.flat {
                 elem_dmg += Self::roll_triple(t, seed ^ 0x2201);
             }
             // `KNpc::CalcPhysicsAttribDamage` (`0x080925f0`): only for a skill with physical damage.
-            let has_phys = attrs.get("physicsdamage_v").is_some_and(|(v1, _, _)| *v1 > 0);
+            let has_phys = physical.flat.is_some_and(|(v1, _, _)| v1 > 0);
             if let Some(&t) = attrs.get("addphysicsmagic_v").filter(|_| has_phys) {
                 passive_elem_dmg += Self::roll_triple(t, seed ^ 0x2202);
             }
@@ -2263,16 +2305,8 @@ impl CharacterStats {
                     126 => {
                         // Mirrors `KNpcAttribModify::AddPhysicsDamageP` (`jx_linux_y` `0x080b18a0` / `minhphung:153`):
                         // `param3.abs()`: 6=all, 7=range, 8=melee, 9=unarmed, 0..=5=specific melee particular.
-                        let wt = line.param3.abs();
-                        let matches = match wt {
-                            6 => true,
-                            7 => equipped_weapon.is_some_and(|w| w.detail == 1),
-                            8 => equipped_weapon.is_some_and(|w| w.detail == 0),
-                            9 => equipped_weapon.is_none(),
-                            0..=5 => equipped_weapon.is_some_and(|w| w.detail == 0 && w.particular == wt as u16),
-                            _ => false,
-                        };
-                        if matches {
+                        let weapon = equipped_weapon.map_or(-1, |_| self.equipped_weapon_code());
+                        if weapon_matches_add_physics_damage_p(line.param3, weapon) {
                             b.dmg_pct += line.val;
                         }
                     }
