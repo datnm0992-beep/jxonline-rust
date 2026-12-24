@@ -22,14 +22,15 @@ KIND = {
     'xiang-shu': dict(leaf='lobed', size=7.8, cover=2.9, lead=.96, cell=4),
     'fu-rong-shu': dict(leaf='maple', size=11.0, cover=3.1, lead=.80, cell=4, fruit='flower'),
     'pu-ti-shu': dict(leaf='oval', size=8.0, cover=2.0, lead=.60, cell=4),
-    'feng-shu': dict(leaf='maple', size=7.5, cover=3.2, lead=.70, cell=4, red=True),
-    'shan-shu': dict(leaf=((.030, .052, .030), (.020, .038, .024), (.05, .07, .035)), size=(6.5, .9), trunk=1.0, light=1.6),
+    'feng-shu': dict(leaf='star', size=13.5, cover=3.4, red=True),
+    'shan-shu': dict(size=5.6),
 }
 # half outlines of the leaves: (along the leaf, to the side), the leaf stalk is at 0,0
 SHAPE = {
     'oval': ((0, 0), (.25, .20), (.55, .25), (.85, .13), (1, 0)),
     'lobed': ((0, 0), (.12, .08), (.10, .44), (.34, .13), (.44, .56), (.60, .13), (.84, .36), (.80, .10), (1, 0)),
     'maple': ((0, 0), (-.08, .32), (.14, .15), (.22, .64), (.38, .18), (.74, .48), (.62, .11), (1, 0)),
+    'star': ((0, 0), (0.071, 0.268), (0.261, 0.108), (0.415, 0.543), (0.353, 0.108), (0.839, 0.421), (0.423, 0.046), (1, 0)),      # seven narrow points
 }
 K = KIND[next(k for k in KIND if k in RID)]
 
@@ -47,13 +48,6 @@ BARK = (.066, .046, .028)
 def unit(v): return v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9)
 
 
-def leaves(g, P, out, size, cols, droop=.35):
-    """One folded blade at each point of P. out is the direction away from the cluster."""
-    n = len(P); R = build3d.RNG; nn = unit(out * .7 + np.array([0, 0, .55]) + R.normal(0, .5, (n, 3))); d = unit(np.cross(nn, R.normal(0, 1, (n, 3))) + out * .5 - np.array([0, 0, droop])); s = unit(np.cross(nn, d)); k = R.uniform(.65, 1.25, (n, 1))
-    l, w = size[0] * k, size[1] * k / 2; V = np.stack([P, P + d * l * .45 + s * w + nn * .35, P + d * l, P + d * l * .45 - s * w + nn * .35], 1).reshape(-1, 3)
-    i = np.arange(n) * 4; F = np.concatenate([np.stack([i, i + 1, i + 2], 1), np.stack([i, i + 2, i + 3], 1)]).tolist(); g.add('leaf', V, F, np.repeat(cols, 4, 0), False, True)
-
-
 def limb(g, p, q, r0, r1, bend=.12, n=9, rough=.10):
     """A crooked branch in true space."""
     R = build3d.RNG; p, q = np.array(p, float), np.array(q, float); L = np.linalg.norm(q - p); t = np.linspace(0, 1, n)[:, None]; m = (p + q) / 2 + R.normal(0, bend * L, 3) * (1, 1, .5); P = (1 - t) ** 2 * p + 2 * t * (1 - t) * m + t * t * q
@@ -69,7 +63,7 @@ def roots(g, base, r):
 def blades(g, P, nn, d, size, cols):
     """Leaves with a real outline: lobed, pointed or oval, with a light rib in the middle and a small fold."""
     H = np.array(SHAPE[K['leaf']]); H = np.concatenate([H, (H[1:-1] * (1, -1))[::-1]]); m = len(H); n = len(P); s = unit(np.cross(nn, d)); d = np.cross(s, nn); k = (size * build3d.RNG.uniform(.70, 1.20, n))[:, None, None]
-    V = P[:, None] + k * (H[None, :, :1] * d[:, None] + H[None, :, 1:] * s[:, None] - .60 * np.abs(H[None, :, 1:]) * nn[:, None]); mid = P[:, None] + k * .42 * d[:, None] + .3 * nn[:, None]; V = np.concatenate([mid, V], 1).reshape(-1, 3)
+    V = P[:, None] + k * (H[None, :, :1] * d[:, None] + H[None, :, 1:] * s[:, None] - .60 * np.abs(H[None, :, 1:]) * nn[:, None]); mid = P[:, None] + k * (.28 if K['leaf'] == 'star' else .42) * d[:, None] + .3 * nn[:, None]; V = np.concatenate([mid, V], 1).reshape(-1, 3)
     i = (np.arange(n) * (m + 1))[:, None]; a = np.arange(m)[None]; F = np.stack([np.broadcast_to(i, (n, m)), i + 1 + a, i + 1 + (a + 1) % m], -1).reshape(-1, 3).tolist(); C = np.repeat(cols[:, None], m + 1, 1); C[:, 0] *= 1.30; C[:, 1:] *= build3d.RNG.uniform(.50, 1.30, (n, m, 1)); g.add('leaf', V, F, C.reshape(-1, 3), False, True)
 
 
@@ -138,34 +132,111 @@ def stamp(a, x, y, seed):
             if al[j, i] > .15 and 0 <= yy < a.shape[0] and 0 <= xx < a.shape[1]: q = 1. if al[j, i] > .8 else al[j, i]; base = a[yy, xx, :3] if a[yy, xx, 3] > 120 else C[j, i] * .75; a[yy, xx, :3] = base * (1 - q) + C[j, i] * q; a[yy, xx, 3] = max(a[yy, xx, 3], 255 if q > .45 else 0)
 
 
-def tube(g, P, r):
+def tube(g, P, r, col=BARK):
     T = unit(np.gradient(P, axis=0)); a = unit(np.cross(T, (.31, .83, .46))); b = np.cross(a, T); w = np.linspace(0, TAU, 6, endpoint=False); V = P[:, None] + np.asarray(r)[:, None, None] * (np.cos(w)[None, :, None] * a[:, None] + np.sin(w)[None, :, None] * b[:, None])
-    g.add('bark', V, [(i * 6 + j, i * 6 + (j + 1) % 6, (i + 1) * 6 + (j + 1) % 6, (i + 1) * 6 + j) for i in range(len(P) - 1) for j in range(6)], BARK, True, True)
+    g.add('bark', V, [(i * 6 + j, i * 6 + (j + 1) % 6, (i + 1) * 6 + (j + 1) % 6, (i + 1) * 6 + j) for i in range(len(P) - 1) for j in range(6)], col, True, True)
 
 
-def fir(g, base, cx, half, top):
-    R = build3d.RNG; H = top / .866; r = H * .019 + 1; limb(g, base, base + (cx * .3, 0, H * .99), r * 1.2, .5, .012, 14); roots(g, base, r * 1.2); z = H * .13; P, D, Q = [], [], []
-    while z < H * .985:
-        f = 1 - (z - H * .10) / (H * .90); L = half * (f ** .85) * R.uniform(.80, 1.08) + 3
-        for k in range(R.integers(6, 9)):
-            if R.random() < .10: continue                    # lost branches
-            w = R.uniform(0, TAU); l = L * R.uniform(.72, 1.08); d = np.array([math.cos(w), math.sin(w), 0]); a = base + (0, 0, z); q = a + d * l - (0, 0, l * R.uniform(.22, .42)); B = limb(g, a, q, .5 + r * .16 * f, .3, .04, 7)
-            n = int(l * 9); u = R.uniform(.12, 1, n); s = np.array([-d[1], d[0], 0]); sp = R.uniform(-1, 1, n) * (1.08 - u) * l * .34; p = a + (q - a) * u[:, None] + s * sp[:, None] - np.array([0, 0, 1]) * (np.abs(sp) * .35 + R.uniform(0, 2.5, n))[:, None]
-            P.append(p); D.append(unit(s * np.sign(sp)[:, None] + d * .9)); Q.append(np.array(K['leaf'])[R.choice(3, n, p=(.5, .35, .15))] * R.uniform(.65, 1.4, (n, 1)) * R.uniform(.8, 1.2) * K['light'])
-        z += H * .030 + 1.2 * f
-    P, D, Q = map(np.concatenate, (P, D, Q)); leaves(g, P, D, K['size'], Q, .5)
+def kinds(c):
+    """Leaf pixels and wood pixels, by colour."""
+    return (c[..., 0] > c[..., 1] * 1.45 + 4) if K.get('red') else (c[..., 1] > c[..., 0] + 2)
+
+
+def shades(c, lift=1.):
+    """Four mean colours of the leaves, from dark to light, in light values."""
+    lum = c.mean(1); q = np.percentile(lum, (0, 30, 60, 85, 100)); return (np.clip(np.array([c[(lum >= a) & (lum <= b)].mean(0) for a, b in zip(q, q[1:])]) * lift, 2, 250) / 255) ** 2.2 * 1.5
+
+
+def pick(pal, tone):
+    tone = np.clip(tone, 0, 2.99); a = tone.astype(int); f = (tone - a)[:, None]; return pal[a] * (1 - f) + pal[a + 1] * f
+
+
+def stem(im, solid):
+    """Where the trunk stands and how wide it is: the lowest rows with a wide run of wood. Leaves can hang lower than that."""
+    wood = solid & ~kinds(im[..., :3]) if K.get('red') else solid; best = []
+    for y in range(len(wood) - 1, len(wood) // 2, -1):
+        e = np.diff(np.concatenate([[0], wood[y].astype(int), [0]])); a, b = np.nonzero(e == 1)[0], np.nonzero(e == -1)[0]
+        if len(a) and (b - a).max() >= 9: k = np.argmax(b - a); best.append((y, (a[k] + b[k]) / 2, b[k] - a[k]))
+        if len(best) == 30: break
+    best = np.array(best); return float(np.median(best[4:, 1])), float(best[0, 0]), float(np.percentile(best[8:, 2], 40)) / 2
+
+
+def maple(g, im, solid, foot, y1, r, base):
+    """A maple with flat layers of leaves and air between them. From the picture come only numbers: where the layers are (blurred), how light they are (blurred) and four colours."""
+    R = build3d.RNG; c = im[..., :3]; red = solid & kinds(c); room = blur(red.astype(float), 3); lum = blur(c.mean(-1) * red, 4) / np.maximum(blur(red.astype(float), 4), .05); ys, xs = np.nonzero(room > .42); pal = shades(c[red]); pal[0] *= .55; lo, hi = np.percentile(lum[ys, xs], (4, 96)); top = np.percentile(ys, .5)
+    # depth: a crown is round, seen from the front; a layer that hangs lower than the foot of the tree must be in front of it
+    mid, wide = xs.mean(), (np.percentile(xs, 98) - np.percentile(xs, 2)) / 2
+    def back(x, y, u): b = u * .55 * wide * np.sqrt(np.clip(1 - ((x - mid) / wide) ** 2, .04, 1)); return np.minimum(b, 2 * (y1 - y) - 40)
+    def place(x, y, b): return np.stack([base[0] + x - foot, base[1] + b, np.maximum((y1 - y - b / 2) / .866, 4)], -1)
+    def spread(gap, n=9000):
+        L = []
+        for i in R.permutation(len(xs))[:n]:
+            if all((xs[i] - a) ** 2 + (1.7 * (ys[i] - b)) ** 2 > gap * gap for a, b in L): L.append((xs[i], ys[i]))
+        return np.array(L, float)
+    # one depth for each layer, so that a layer stays flat
+    pads = spread(44); deep = back(pads[:, 0], pads[:, 1], R.uniform(-1, .75, len(pads))); near = lambda x, y: np.argmin((x[:, None] - pads[:, 0]) ** 2 + 3 * (y[:, None] - pads[:, 1]) ** 2, 1)
+    T = spread(9.5); w = near(T[:, 0], T[:, 1]); tb = np.minimum(deep[w] + 1.2 * (pads[w, 1] - T[:, 1]), 2 * (y1 - T[:, 1]) - 36); tip = place(T[:, 0], T[:, 1] - 2, tb)
+    # wood: a crooked trunk, a limb to each layer, then twigs
+    H = (y1 - top) / .866; lean = np.array([(mid - foot) * .35, 0, H * .66]); u = np.linspace(0, 1, 18)[:, None]; wood = base + lean * np.concatenate([u ** 1.2, u, u], 1); wood[2:, 0] += 3.0 * np.sin(5 * u[2:, 0] + R.uniform(0, 6)) + R.normal(0, .5, 16); tube(g, wood, r * (1.05 + .22 * np.exp(-u[:, 0] * 22) - .80 * u[:, 0] ** .8)); roots(g, base, r * .80)
+    N = list(wood); up = [-1] + list(range(len(wood) - 1)); far = [0.] * len(N); bits = []; load = {}
+    def grow(e, bow, lift, steps=7):
+        A = np.array(N); L = np.linalg.norm(A - e, axis=1); cost = L + .30 * np.array(far) + 1.6 * np.maximum(0, A[:, 2] + lift - e[2]) + 900 * (A[:, 2] < base[2] + H * .16); k = int(np.argmin(cost)); a = A[k]; L = L[k]; m = (a + e) / 2 + R.normal(0, .06 * L, 3) + (0, 0, bow * L); was, line = k, [k]
+        for t in np.linspace(0, 1, steps)[1:]: N.append((1 - t) ** 2 * a + 2 * t * (1 - t) * m + t * t * e + (R.normal(0, .012 * L, 3) if t < 1 else 0)); up.append(was); far.append(far[k] + t * L); was = len(N) - 1; line.append(was)
+        bits.append(line)
+    for i in np.argsort(np.hypot(pads[:, 0] - foot, .6 * (pads[:, 1] - y1))): grow(place(pads[i, 0], pads[i, 1] + 1, deep[i]) - (0, 0, 3), .20, 44, 9)
+    for i in R.permutation(len(T))[:150]: grow(tip[i], .05, 2)
+    n = np.zeros(len(N)); n[[l[-1] for l in bits]] = 1
+    for i in range(len(N) - 1, 0, -1): n[up[i]] += n[i]
+    for l in bits: q = np.minimum(.42 * np.sqrt(n[l]) + .16, r * .58); q[0] = q[1]; tube(g, np.array([N[i] for i in l]), q)
+    # leaves: flat in the layer, the points hang outward and down at its lower edge
+    S = K['size']; m = S * .55; n = int(K['cover'] * len(xs) / (.20 * S * S)); i = R.integers(0, len(xs), n * 2); x, y = xs[i] + R.uniform(0, 1, n * 2), ys[i] + R.uniform(0, 1, n * 2); ok = np.nonzero((y > m * .7) & (x > m * .8) & (x < room.shape[1] - m * .8))[0][:n]; x, y = x[ok], y[ok]; n = len(ok); w = near(x, y); X, Y = x.astype(int), y.astype(int)
+    b = np.minimum(deep[w] + 1.2 * (pads[w, 1] - y) + R.normal(0, 3, n), 2 * (y1 - y) - 30); P = place(x, y, b); side = np.sign(x - pads[w, 0]) * np.clip(np.abs(x - pads[w, 0]) / 24, 0, 1); d = unit(np.stack([side, np.full(n, -.55), np.full(n, -.45)], -1) + R.normal(0, .50, (n, 3))); nn = unit(np.array((-.10, -.24, 1.)) + R.normal(0, .22, (n, 3)))
+    blades(g, P - d * S * .35, nn, d, S, pick(pal, 3.0 * (lum[Y, X] - lo) / (hi - lo) + R.normal(0, .55, n)) * R.uniform(.80, 1.20, (n, 1)))
+
+
+def fir(g, im, solid, foot, y1, r, base):
+    """An open fir: rings of brown branches with side twigs, thin needles, a bare foot and a bare top. From the picture come only numbers: the width at each height and four colours."""
+    R = build3d.RNG; c = im[..., :3]; pal = shades(c[solid & kinds(c)]); pal = np.clip(pal.mean(1, keepdims=True) + 1.35 * (pal - pal.mean(1, keepdims=True)), .001, 1) * np.array(((.75, .75, .75), (.90, .98, .94), (.95, 1.15, 1.08), (1.25, 1.80, 1.60))); ys, xs = np.nonzero((im[..., 3] > 70) & (c.max(-1) > 26)); top = np.percentile(ys, .02); H = (y1 - top) / .866; reach = np.zeros((2, 60))
+    for k in range(60):                                  # how far the branches go to the left and to the right
+        x = xs[np.abs(ys - (y1 - (k + .5) / 60 * (y1 - top))) < 6] - foot; reach[:, k] = (max(3, -np.percentile(x, .6)), max(3, np.percentile(x, 99.4))) if len(x) else 3
+    low = .30; TRUNK, TWIG = (.026, .015, .009), (.075, .056, .036); wide = lambda z, s: float(np.interp(z / H * 60 - .5, np.arange(60), reach[s])); u = np.linspace(0, 1, 26); wood = base + np.stack([1.2 * np.sin(4 * u + R.uniform(0, 6)) * u, 0 * u, H * u], -1); tube(g, wood, np.maximum(r * (1.0 + .22 * np.exp(-u * 30) - .97 * u ** .80), .7), TRUNK); roots(g, base, r * .90); P, D, C = [], [], []
+    def needles(a, b, n, tone, full=1.):                 # needles on both sides of the twig a-b; they point forward and hang a little
+        t = R.uniform(.12, 1.02, n)[:, None]; d = unit(b - a); s = unit(np.cross(d, (0, 0, 1.))); q = np.where(R.random(n) < .5, 1, -1)[:, None]; P.append(a + (b - a) * t); D.append(unit(d * .95 + s * q * R.uniform(.25, .75, (n, 1)) + np.stack([0 * t[:, 0], 0 * t[:, 0], R.uniform(-.55, .15, n)], -1))); C.append(tone + R.normal(0, .95, n) + .7 * t[:, 0])
+    z = H * low
+    while z < H * .94:
+        f = (H - z) / (H * (1 - low)); turn = R.uniform(0, TAU); m = 7 if f > .25 else 5
+        for k in range(m):
+            if R.random() < .06: continue                # lost branches
+            w = turn + TAU * k / m + R.uniform(-.25, .25); l = (wide(z, int(math.cos(w) > 0)) + 3); l = min(l, 6 + 225 * f ** 1.2) * R.uniform(.86, 1.10); rise = l * ((.62 if f > .13 else 1.05) * (1 - f) ** 2.2 - (.16 + .10 * max(0, -math.sin(w))) * f + R.uniform(-.06, .06)); d = np.array([math.cos(w), math.sin(w), 0.]); a = base + (0, 0, z); t = np.linspace(0, 1, 8)[:, None]; B = a + d * l * t + np.array([0, 0, 1.]) * (rise * t + l * .10 * np.sin(math.pi * t)) + R.normal(0, .010 * l, (8, 3)) * t
+            tube(g, B, (.55 + r * .085 * f) * (1 - .62 * t[:, 0]), TWIG); front = -math.sin(w); at = lambda q: np.array([np.interp(q, t[:, 0], B[:, i]) for i in range(3)]); tone = 1.15 + .50 * front + R.normal(0, .45); s = np.array([-d[1], d[0], 0.])
+            if f < .13: needles(at(.2), at(.95), 5, tone); continue     # the top is almost bare
+            for q in np.arange(.20 + .06 * R.random(), .98, 6.4 / l):  # side twigs, long in the middle of the branch
+                for e in (-1, 1):
+                    if R.random() < .10: continue
+                    o = at(q); v = l * (.30 * math.sin(math.pi * min(1, .25 + .75 * q)) + .06) * R.uniform(.7, 1.15); b = o + v * unit(d * .85 + s * e * .75 - np.array([0, 0, R.uniform(.12, .42)])); needles(o, b, int(v * .50) + 2, tone)
+                    if v > 7: tube(g, np.stack([o, (o + b) / 2 + (0, 0, .4), b]), np.array((.40, .32, .18)), TWIG)
+            needles(at(.55), at(1.), int(l * .20) + 3, tone + .3)
+        z += H * .025 + 2.6 * f + R.uniform(0, 1.8)
+    P, D, C = map(np.concatenate, (P, D, C)); n = len(P); l = K['size'] * R.uniform(.65, 1.25, (n, 1)); s = unit(np.cross(D, R.normal(0, 1, (n, 3)) + (0, -.6, .6))) * .42; V = np.stack([P - s * .5, P + s * .5, P + D * l * .6 + s, P + D * l, P + D * l * .6 - s], 1).reshape(-1, 3); i = np.arange(n)[:, None] * 5
+    g.add('leaf', V, (i + np.arange(5)).tolist(), np.repeat(pick(pal, C) * R.uniform(.75, 1.25, (n, 1)), 5, 0), False, True)
+
+
+OWN = maple if 'feng-shu' in RID else fir if 'shan-shu' in RID else None
+if OWN:                                                   # the foot of these trees is dark bark, without the dust of the other trees
+    foot_mix = next(n for n in MAT['bark'].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Base Color'].links[0].from_node; foot_mix.inputs[7].default_value = (.020, .013, .008, 1)
 
 
 def main():
     src = A['load'](A['original'](A['res'](RID))); W, H = src['size']; cx0, cy0 = src['ref']; setup(W, H, SAMPLES)
-    sun = [o for o in SC.objects if o.type == 'LIGHT'][0]; sun.data.angle = math.radians(9); sun.rotation_euler = Vector((-.20, -.58, 1) if 'shan-shu' not in RID else (-1, -.55, 2.5)).to_track_quat('Z', 'Y').to_euler()
+    sun = [o for o in SC.objects if o.type == 'LIGHT'][0]; sun.data.angle = math.radians(9); sun.rotation_euler = Vector((-.20, -.58, 1) if 'shan-shu' not in RID else (-.22, -.36, 1)).to_track_quat('Z', 'Y').to_euler()
     bpy.ops.mesh.primitive_plane_add(size=6000); ground = bpy.context.object; ground.is_shadow_catcher = True; ims, want, got, shade, fruit = {}, [], [], [], {}
     for f in range(src['n']):
-        w, h, ox, oy, px = src['frame'](f); ox += cx0; oy += cy0; im = np.array([p or (0, 0, 0, 0) for p in px], float).reshape(h, w, 4); solid = im[..., 3] > 200; want.append(im[solid][:, :3]); shade.append(im[..., 3][(im[..., 3] > 20) & ~solid])
+        w, h, ox, oy, px = src['frame'](f); ox += cx0; oy += cy0; im = np.array([p or (0, 0, 0, 0) for p in px], float).reshape(h, w, 4); solid = im[..., 3] > 200; want.append(im[solid][:, :3]); shade.append(im[..., 3][(im[..., 3] > 20) & ~solid & ((im[..., :3].max(-1) < 26) | (OWN is not fir))])
         if ONLY and f not in ONLY: continue
-        ys, xs = np.nonzero(solid); y1 = np.percentile(ys, 99.9); foot = xs[ys > y1 - 5].mean(); l, r = np.percentile(xs, (1, 99)); t = np.percentile(ys, .7)
+        ys, xs = np.nonzero(solid); y1 = np.percentile(ys, 99.9); foot = xs[ys > y1 - 5].mean()
         build3d.RNG = np.random.default_rng([f, *RID.encode()]); ORG[:] = [0, 0]; GROUPS.clear(); g = Batch('all')
-        base = np.array([ox + foot, -2 * (oy + y1 - 2), 0.]); spots = fir(g, base, (l + r) / 2 - foot, (r - l) / 2, y1 - t) if 'shan-shu' in RID else grown(g, im, solid, foot, y1, base); fruit[f] = [(ox + x, oy + y) for x, y in spots or ()]; g.out()
+        if OWN: foot, y1, thick = stem(im, solid)
+        base = np.array([ox + foot, -2 * (oy + y1 - 2), 0.]); spots = OWN(g, im, solid, foot, y1, thick, base) if OWN else grown(g, im, solid, foot, y1, base); fruit[f] = [(ox + x, oy + y) for x, y in spots or ()]; g.out()
         a = shot(f'{RID}-{f}', W, H, sharp=.6, grain=.03); yy, xx = np.mgrid[0:H, 0:W] + .5; edge = np.minimum.reduce([(W - xx) / 40, (yy - oy) / 10, (H - yy) / 14, (xx - ox) / 14])
         dark = a[..., :3].max(-1) < 8; a[..., 3] = np.where(dark, np.clip(a[..., 3] - 34, 0, 255) * np.clip(edge, 0, 1) * 1, a[..., 3]); a[:oy] = 0; a[:, :ox] = 0; ims[f] = a; got.append(a[(a[..., 3] > 200) & ~dark][:, :3])
         for o in [o for o in SC.objects if o.type == 'MESH' and o is not ground]: me = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
@@ -174,8 +245,14 @@ def main():
     want, got = np.concatenate(want), np.concatenate(got); lw, lg = want.mean(0), got.mean(0); gam = np.clip((want.std() / want.mean()) / (got.std() / got.mean()), 1.0, 1.6)   # the same mean colour and a similar contrast
     adj = lambda x: 255 * (np.clip(x, 0, 255) / 255) ** gam
     k = lw / adj(got).mean(0); print('TONE', RID, 'old', lw.round(), 'raw', lg.round(), 'gamma', round(float(gam), 2), 'gain', k.round(2))
+    if OWN:                                               # leaves and wood each get the mean colour and the contrast that they have in the original
+        for part in (True, False):
+            sel = lambda x: x[kinds(x) == part]; w0, g0 = sel(want), sel(got); gm = float(np.clip((w0.mean(1).std() / w0.mean()) / (g0.mean(1).std() / g0.mean()), .8, 1.7)); fix = lambda x: 255 * (np.clip(x, 0, 255) / 255) ** gm; kk = w0.mean(0) / fix(g0).mean(0); print('PART', 'leaf' if part else 'wood', w0.mean(0).round(), g0.mean(0).round(), round(gm, 2), kk.round(2), len(w0) / len(want), len(g0) / len(got))
+            for f, a in ims.items(): m = kinds(a[..., :3]) == part; m &= a[..., :3].max(-1) >= 8; v = fix(a[..., :3][m]) * kk; v = v if part or OWN is maple else .35 * v + .65 * v.mean(1, keepdims=True) * np.array((1.08, 1.07, .85)); a[..., :3][m] = np.clip(v, 0, 255)   # the sky makes dark bark blue
+        for f, a in ims.items(): save(RID, f, a, W, H)
+        return
     for f, a in ims.items():                              # the colour correction is for the leaves; wood gets only the brightness, a little warmer
-        leaf = 1 if K.get('red') or 'shan-shu' in RID else np.clip((a[..., 1:2] - a[..., :1]) / 22, 0, 1); a[..., :3] = np.clip(adj(a[..., :3]) * (k * leaf + k.mean() * .68 * np.array((1.06, .98, .88)) * (1 - leaf)), 0, 255)
+        leaf = np.clip((a[..., 1:2] - a[..., :1]) / 22, 0, 1); a[..., :3] = np.clip(adj(a[..., :3]) * (k * leaf + k.mean() * .68 * np.array((1.06, .98, .88)) * (1 - leaf)), 0, 255)
         for n, (x, y) in enumerate(fruit[f]): stamp(a, x, y, [f, n])
         save(RID, f, a, W, H)
 
