@@ -229,6 +229,12 @@ pub(crate) fn extract_timed_bonus_from_attrs(
         add_fire_dmg: get("addfiredamage_v", &mut max_f),
         add_fire_magic: get("addfiremagic_v", &mut max_f),
         fire_enhance_p: get("fireenhance_p", &mut max_f),
+        melee_ret_pct: get("meleedamagereturn_p", &mut max_f),
+        range_ret_pct: get("rangedamagereturn_p", &mut max_f),
+        mana_shield_pct: get("manashield_p", &mut max_f),
+        mana_max_pct: get("manamax_p", &mut max_f),
+        // An aura gives mana on its own beat (`heal_mana`).
+        mana_regen: 0,
     };
     (bonus, max_f)
 }
@@ -618,7 +624,7 @@ pub(crate) fn apply_aura_buff_now(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::combat::NpcGoldTemplateTable;
     use crate::listen::Role;
@@ -626,7 +632,7 @@ mod tests {
     use std::path::Path;
     use std::time::Instant;
 
-    fn make_test_npc(id: u32, world: i32, x: i32, y: i32, hp: i32) -> NpcInstance {
+    pub(crate) fn make_test_npc(id: u32, world: i32, x: i32, y: i32, hp: i32) -> NpcInstance {
         NpcInstance {
             id,
             world,
@@ -749,6 +755,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(no_server_data, ignore = "cần data/server")]
     fn aura_pauses_in_safe_zone_resumes_outside_and_clears_on_death() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/server");
         let Ok(root) = jx_data::DataRoot::open(path) else { return };
