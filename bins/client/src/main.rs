@@ -34,6 +34,7 @@ mod skill_tooltip;
 mod skill_ui;
 mod status_ui;
 mod shop_layout;
+mod trade_ui;
 mod store_box_layout;
 mod store_box_ui;
 mod ui;
@@ -426,6 +427,8 @@ pub(crate) struct TradeUiState {
     pub(crate) their_cash: i32,
     pub(crate) my_locked: bool,
     pub(crate) their_locked: bool,
+    pub(crate) my_confirmed: bool,
+    pub(crate) their_confirmed: bool,
     pub(crate) pending_invite: Option<(u32, String)>,
 }
 
@@ -732,7 +735,7 @@ fn main() {
                         p0_ui::handle_p0_buttons_and_keys,
                         store_box_ui::update_store_box,
                         quest_ui::update_quest_input,
-                        inv_ui::update_inventory_ui,
+                        (trade_ui::window, inv_ui::update_inventory_ui).chain(),
                         (skill_ui::update_skill_ui, hud_ui::sync_button_states).chain(),
                         hud_ui::update_ui_input,
                         minimap::update_minimap_input,
@@ -1118,6 +1121,8 @@ fn network(
                     trade_ui.their_cash = 0;
                     trade_ui.my_locked = false;
                     trade_ui.their_locked = false;
+                    trade_ui.my_confirmed = false;
+                    trade_ui.their_confirmed = false;
                     trade_ui.pending_invite = None;
                     chat.push_sys(format!("Mở giao dịch với [{}]. Gõ /dua [uid] [sl] để đưa đồ, /tien [số] để đưa tiền, /khoa để khóa và /huy để hủy.", trade_ui.other));
                 }
@@ -1150,6 +1155,10 @@ fn network(
                         chat.push_sys(format!("[{}] đã khóa giao dịch.", if side == "me" { "Bạn" } else { &trade_ui.other }));
                     }
                 }
+                "trade_confirmed" if parts.len() >= 3 => {
+                    if parts[1] == "me" { trade_ui.my_confirmed = parts[2] == "1"; }
+                    if parts[1] == "them" { trade_ui.their_confirmed = parts[2] == "1"; }
+                }
                 "trade_result" => {
                     let outcome = parts.get(1).copied().unwrap_or("");
                     let reason = parts.get(2).copied().unwrap_or("");
@@ -1166,6 +1175,8 @@ fn network(
                     trade_ui.their_items.clear();
                     trade_ui.my_locked = false;
                     trade_ui.their_locked = false;
+                    trade_ui.my_confirmed = false;
+                    trade_ui.their_confirmed = false;
                 }
                 _ => {}
             }

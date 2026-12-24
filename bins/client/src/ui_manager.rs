@@ -65,6 +65,7 @@ pub enum UiSurfaceKind {
     InventoryPanel,
     SkillsPanel,
     StoreBoxPanel,
+    TradePanel,
     SkillPicker,
     WorldMapModal,
     ShopModal,

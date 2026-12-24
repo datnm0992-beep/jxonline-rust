@@ -453,7 +453,7 @@ fn submit(
     let target_name = rest.split_once(' ').map(|(_, v)| v.trim().to_string()).unwrap_or_default();
     match cmd.as_str() {
         "giup" | "help" => {
-            chat.push_sys("Lệnh: /gd [tên] mở giao dịch · /tui xem túi đồ · /dua [uid] [sl] đưa đồ · /lay [uid] lấy lại · /tien [số] đưa tiền · /khoa khóa · /nhan đồng ý · /tu từ chối · /huy hủy");
+            chat.push_sys("Giao dịch: Ctrl+Shift+T mở cửa sổ · /gd [tên] gửi lời mời · /tui xem túi đồ · /dua [uid] [sl] đưa đồ · /lay [uid] lấy lại · /tien [số] đưa tiền · /khoa khóa · /nhan đồng ý · /tu từ chối · /huy hủy");
         }
         "tui" => {
             if inv.bag.is_empty() {
